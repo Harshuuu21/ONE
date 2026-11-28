@@ -9,27 +9,18 @@ import type {
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 const LOCAL_SESSION_KEY = 'one_authenticated_user_session';
 const LOCAL_TOKEN_KEY = 'one_access_token';
+const LOCAL_REFRESH_KEY = 'one_refresh_token';
 
 export class AuthApi {
+  // In-flight refresh promise mutex to prevent concurrent refresh stampedes (RFC 6819 compliance)
+  private static refreshPromise: Promise<string | null> | null = null;
+
   /**
-   * Helper to execute API requests with JSON parsing
+   * Helper to execute API requests with automatic silent refresh on 401
    */
   private static async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-    const token = this.getAccessToken();
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      ...(options.headers as Record<string, string>),
-    };
-
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-
-    const response = await fetch(`${API_BASE}${endpoint}`, {
-      ...options,
-      headers,
-      credentials: 'include',
-    });
+    const url = `${API_BASE}${endpoint}`;
+    const response = await this.fetchWithAuth(url, options);
 
     const data = await response.json();
 
@@ -38,6 +29,100 @@ export class AuthApi {
     }
 
     return data.data;
+  }
+
+  /**
+   * Universal fetch wrapper with automatic JWT Bearer token attachment
+   * and transparent 401 silent token refresh retry logic.
+   */
+  static async fetchWithAuth(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+    const token = this.getAccessToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...((init.headers as Record<string, string>) || {}),
+    };
+
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(input, {
+      ...init,
+      headers,
+      credentials: 'include',
+    });
+
+    // Check for 401 Unauthorized (expired access token)
+    const urlStr = typeof input === 'string' ? input : input.toString();
+    const isAuthRoute =
+      urlStr.includes('/auth/otp') ||
+      urlStr.includes('/auth/identify') ||
+      urlStr.includes('/auth/refresh') ||
+      urlStr.includes('/auth/logout');
+
+    if (response.status === 401 && !isAuthRoute) {
+      // Trigger silent token refresh
+      const newToken = await this.silentRefreshToken();
+      if (newToken) {
+        // Replay failed request with the new access token
+        const retryHeaders = {
+          ...headers,
+          Authorization: `Bearer ${newToken}`,
+        };
+        return fetch(input, {
+          ...init,
+          headers: retryHeaders,
+          credentials: 'include',
+        });
+      }
+    }
+
+    return response;
+  }
+
+  /**
+   * Executes silent token refresh with concurrency locking
+   */
+  static async silentRefreshToken(): Promise<string | null> {
+    // If a refresh is already underway, wait for it rather than stampeding the backend
+    if (this.refreshPromise) {
+      return this.refreshPromise;
+    }
+
+    this.refreshPromise = (async () => {
+      try {
+        const refreshToken = this.getRefreshToken();
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
+
+        const response = await fetch(`${API_BASE}/auth/refresh`, {
+          method: 'POST',
+          headers,
+          credentials: 'include',
+          body: JSON.stringify({ refreshToken: refreshToken || undefined }),
+        });
+
+        const data = await response.json();
+
+        if (response.ok && data.success && data.data?.accessToken) {
+          const newTokens: AuthTokens = data.data;
+          this.persistTokens(newTokens.accessToken, newTokens.refreshToken);
+          return newTokens.accessToken;
+        }
+
+        // Refresh failed (token revoked, reused, or expired) -> Clear session
+        this.clearSession();
+        return null;
+      } catch (err) {
+        console.warn('[ONE Auth] Silent token refresh failed:', err);
+        return null;
+      } finally {
+        this.refreshPromise = null;
+      }
+    })();
+
+    return this.refreshPromise;
   }
 
   /**
@@ -104,7 +189,7 @@ export class AuthApi {
         body: JSON.stringify({ mobileNumber, otp }),
       });
 
-      this.persistSession(data.user, data.tokens.accessToken);
+      this.persistSession(data.user, data.tokens.accessToken, data.tokens.refreshToken);
       return data;
     } catch (err: any) {
       const isConnectionOrDbError =
@@ -128,6 +213,9 @@ export class AuthApi {
           mobileNumber,
           firstName: isNewUser ? 'New' : 'Harsh',
           lastName: isNewUser ? 'Member' : 'Bajaj',
+          email: `${mobileNumber}@one.finance`,
+          role: 'USER',
+          permissions: ['financial:read', 'financial:write', 'account:manage'],
           isMobileVerified: true,
           onboardingStep: isNewUser ? 'ONBOARDING_PENDING' : 'ACTIVE',
           reputationScore: 780,
@@ -147,7 +235,7 @@ export class AuthApi {
           tokens: mockTokens,
         };
 
-        this.persistSession(mockUser, mockTokens.accessToken);
+        this.persistSession(mockUser, mockTokens.accessToken, mockTokens.refreshToken);
         return res;
       }
 
@@ -189,16 +277,28 @@ export class AuthApi {
   }
 
   // Session storage helpers
-  static persistSession(user: AuthUser, accessToken: string) {
+  static persistSession(user: AuthUser, accessToken: string, refreshToken?: string) {
     if (typeof window === 'undefined') return;
     try {
       localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(user));
-      localStorage.setItem(LOCAL_TOKEN_KEY, accessToken);
-      // Synchronize cookie for server-side Next.js middleware protection
-      document.cookie = `one_access_token=${accessToken}; path=/; max-age=86400; SameSite=Lax`;
+      this.persistTokens(accessToken, refreshToken);
       window.dispatchEvent(new Event('one-auth-changed'));
     } catch (err) {
       console.error('Failed to store session:', err);
+    }
+  }
+
+  static persistTokens(accessToken: string, refreshToken?: string) {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(LOCAL_TOKEN_KEY, accessToken);
+      if (refreshToken) {
+        localStorage.setItem(LOCAL_REFRESH_KEY, refreshToken);
+      }
+      // Synchronize cookie for server-side Next.js middleware protection
+      document.cookie = `one_access_token=${accessToken}; path=/; max-age=86400; SameSite=Lax`;
+    } catch (err) {
+      console.error('Failed to store tokens:', err);
     }
   }
 
@@ -217,13 +317,18 @@ export class AuthApi {
     return localStorage.getItem(LOCAL_TOKEN_KEY);
   }
 
+  static getRefreshToken(): string | null {
+    if (typeof window === 'undefined') return null;
+    return localStorage.getItem(LOCAL_REFRESH_KEY);
+  }
+
   static clearSession() {
     if (typeof window === 'undefined') return;
     localStorage.removeItem(LOCAL_SESSION_KEY);
     localStorage.removeItem(LOCAL_TOKEN_KEY);
+    localStorage.removeItem(LOCAL_REFRESH_KEY);
     // Clear auth cookie
     document.cookie = 'one_access_token=; path=/; max-age=0; SameSite=Lax';
     window.dispatchEvent(new Event('one-auth-changed'));
   }
 }
-

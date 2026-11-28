@@ -1,8 +1,22 @@
 // Clean Domain Types for ONE Authentication & Passkey Architecture
 
+export type UserRole = 'USER' | 'ADMIN';
+
+export type Permission =
+  | 'financial:read'
+  | 'financial:write'
+  | 'financial:transfer'
+  | 'account:manage'
+  | 'admin:read'
+  | 'admin:write'
+  | 'admin:all';
+
 export interface AuthUser {
   id: string;
   mobileNumber: string;
+  email?: string | null;
+  role?: UserRole;
+  permissions?: Permission[];
   firstName?: string | null;
   lastName?: string | null;
   isMobileVerified: boolean;
