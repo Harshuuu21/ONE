@@ -7,7 +7,7 @@ import { SceneHeader } from '@/components/common/scene-header';
 import { Search, Sparkles, RefreshCw } from 'lucide-react';
 import { OneOrb } from '@/components/common/one-mark';
 import { SavingsService } from '../services/savings.service';
-import { DemoDataBadge } from '@/components/demo-data/DemoDataBadge';
+
 import {
   TransactionCategoryEditor,
   EditableTransaction,
@@ -139,7 +139,7 @@ export function TransactionsScene() {
                       {tx.paymentMethod}
                     </span>
                   )}
-                  {tx.isDemo && <DemoDataBadge />}
+
                 </div>
               </div>
               <p className={`font-serif text-lg font-medium ${tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground'}`}>

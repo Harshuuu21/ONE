@@ -10,7 +10,7 @@ import { AccountDiscoveryList } from '@/features/bank-accounts/components/Accoun
 import { AAProvider } from '@/features/account-aggregator/types';
 import { ShieldCheck, X, Sparkles } from 'lucide-react';
 import { useDemoData } from '@/hooks/useDemoData';
-import { DemoDataBadge } from '@/components/demo-data/DemoDataBadge';
+
 
 export function WalletView() {
   const {

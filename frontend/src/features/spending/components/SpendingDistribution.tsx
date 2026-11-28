@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, RefreshCw, X, AlertCircle, Wand2 } from 'lucide-react';
+import { Sparkles, RefreshCw, X, AlertCircle } from 'lucide-react';
 import { useSpendingDistribution } from '../hooks/useSpendingDistribution';
 import { PERIOD_LABELS } from '../utils/spendingChart.utils';
 import { SpendingDonutChart } from './SpendingDonutChart';
@@ -10,7 +10,7 @@ import { SpendingCategoryLegend } from './SpendingCategoryLegend';
 import { SpendingPeriodSelector } from './SpendingPeriodSelector';
 import { SpendingEmptyState } from './SpendingEmptyState';
 import { SpendingLoadingState } from './SpendingLoadingState';
-import { SpendingDemoLabel } from './SpendingDemoLabel';
+
 
 export function SpendingDistribution() {
   const {
@@ -43,7 +43,7 @@ export function SpendingDistribution() {
               <Sparkles className="h-3 w-3" />
               Category Insights
             </span>
-            {isDemo && <SpendingDemoLabel />}
+
           </div>
           <h2 className="mt-2 text-xl md:text-2xl font-serif font-semibold text-foreground dark:text-white tracking-tight">
             Spending Distribution
@@ -73,20 +73,7 @@ export function SpendingDistribution() {
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
 
-          {/* Development-Only Demo Data Regeneration (Section 10B) */}
-          {isDemo && (
-            <button
-              type="button"
-              onClick={() => regenerateDemoData()}
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-full border border-teal-500/20 bg-teal-500/10 px-2.5 py-1.5 text-xs font-medium text-teal-300 hover:bg-teal-500/20 transition disabled:opacity-50"
-              title="Development only: Regenerate synthetic demo transactions"
-              aria-label="Regenerate synthetic demo transactions"
-            >
-              <Wand2 className="h-3 w-3" />
-              <span className="hidden md:inline text-[11px]">Regenerate Demo</span>
-            </button>
-          )}
+
         </div>
       </div>
 
