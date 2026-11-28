@@ -9,7 +9,6 @@ import { SceneHeader } from '@/components/common/scene-header'
 
 import { useAuth } from '@/hooks/useAuth'
 import { useDemoData } from '@/hooks/useDemoData'
-import { DemoDataBanner } from '@/components/demo-data/DemoDataBanner'
 import { SpendingDistribution } from '@/features/spending'
 
 const ICONS = {
@@ -41,7 +40,7 @@ function getTimeGreeting() {
 
 export function BriefingScene() {
   const { user } = useAuth()
-  const { summary, isResetting, resetDemoData } = useDemoData()
+  const { summary } = useDemoData()
   const [timeContext, setTimeContext] = useState(getTimeGreeting)
 
   useEffect(() => {
@@ -109,15 +108,6 @@ export function BriefingScene() {
 
   return (
     <div>
-      {/* Demo Data Environment Banner */}
-      {summary && (
-        <DemoDataBanner
-          persona={summary.persona}
-          onReset={resetDemoData}
-          isResetting={isResetting}
-        />
-      )}
-
       <SceneHeader eyebrow={timeContext.eyebrow} title={greeting} />
 
       {/* the headline insight */}
