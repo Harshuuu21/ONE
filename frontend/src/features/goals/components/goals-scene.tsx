@@ -1,116 +1,412 @@
-'use client'
+'use client';
 
-import { useState } from 'react'
-import Image from 'next/image'
-import { AnimatePresence, motion } from 'motion/react'
-import { Plus, Sparkles } from 'lucide-react'
-import { goals, currency, type Goal } from '@/lib/one-data'
-import { SceneHeader } from '@/components/common/scene-header'
-import { CreateGoalModal } from './create-goal-modal'
-function GoalCard({ goal, onContribute }: { goal: Goal; onContribute: (g: Goal) => void }) {
-  const pct = Math.round((goal.saved / goal.target) * 100)
+import React, { useState } from 'react';
+import Image from 'next/image';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  Plus,
+  Sparkles,
+  TrendingUp,
+  Target,
+  Clock,
+  Trash2,
+  RefreshCw,
+  Sliders,
+  CheckCircle,
+  HelpCircle,
+} from 'lucide-react';
+import { SceneHeader } from '@/components/common/scene-header';
+import { formatCurrency } from '@/lib/utils/currency';
+import { useGoals } from '../hooks/useGoals';
+import { CreateGoalModal } from './create-goal-modal';
+import { GoalForecastModal } from './goal-forecast-modal';
+import type { Goal } from '../types';
+
+function GoalCard({
+  goal,
+  onContribute,
+  onForecast,
+  onDelete,
+  isContributing,
+}: {
+  goal: Goal;
+  onContribute: (g: Goal) => void;
+  onForecast: (g: Goal) => void;
+  onDelete: (id: string) => void;
+  isContributing: boolean;
+}) {
+  const pct = goal.target > 0 ? Math.min(100, Math.round((goal.saved / goal.target) * 100)) : 0;
+  const isCompleted = goal.isCompleted || pct >= 100;
+
   return (
     <motion.div
       layout
-      className="group relative overflow-hidden rounded-3xl border border-border bg-card"
+      initial={{ opacity: 0, y: 15 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.95 }}
+      className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-border bg-card shadow-sm hover:shadow-md transition-all duration-300 dark:border-white/10 dark:bg-slate-900/70"
     >
-      <div className="relative h-40 overflow-hidden">
+      {/* Hero Image Container */}
+      <div className="relative h-44 w-full overflow-hidden">
         <Image
-          src={goal.image || '/placeholder.svg'}
+          src={goal.image || 'https://images.unsplash.com/photo-1579621970563-ebec7560ff3e?w=800&auto=format&fit=crop&q=80'}
           alt={goal.title}
           fill
+          sizes="(max-width: 768px) 100vw, 50vw"
           className="object-cover transition-transform duration-700 group-hover:scale-105"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
+        {/* Soft Ambient Gradient */}
+        <div className="absolute inset-0 bg-gradient-to-t from-card via-card/40 to-transparent dark:from-slate-900 dark:via-slate-900/40" />
+
+        {/* Category Pill & Quick Delete */}
+        <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/40 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
+            <span>{goal.emoji || '🎯'}</span>
+            <span>{goal.category || 'General'}</span>
+          </span>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(goal.id);
+            }}
+            className="rounded-full bg-black/40 p-1.5 text-white/80 opacity-0 group-hover:opacity-100 hover:bg-red-500/80 hover:text-white backdrop-blur-md transition-all"
+            title="Delete goal"
+            aria-label="Delete goal"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
+        </div>
+
+        {/* Goal Title & Tone */}
         <div className="absolute bottom-3 left-4 right-4">
-          <p className="font-serif text-xl font-medium text-foreground">{goal.title}</p>
-          <p className="text-sm text-muted-foreground">{goal.tone}</p>
+          <div className="flex items-center justify-between">
+            <h3 className="font-serif text-xl font-semibold tracking-tight text-foreground dark:text-white truncate">
+              {goal.title}
+            </h3>
+            {isCompleted && (
+              <span className="flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                <CheckCircle className="size-3" />
+                Done
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 text-xs text-muted-foreground dark:text-slate-300 truncate">
+            {goal.tone}
+          </p>
         </div>
       </div>
-      <div className="p-5">
-        <div className="flex items-end justify-between">
-          <p className="font-serif text-2xl font-medium tracking-tight">
-            {currency(goal.saved)}
-          </p>
-          <p className="text-sm text-muted-foreground">of {currency(goal.target)}</p>
+
+      {/* Goal Details & Progress Body */}
+      <div className="p-5 flex-1 flex flex-col justify-between">
+        <div>
+          {/* Target / Saved */}
+          <div className="flex items-baseline justify-between">
+            <span className="font-mono text-2xl font-bold tracking-tight text-foreground dark:text-white">
+              {formatCurrency(goal.saved)}
+            </span>
+            <span className="text-xs text-muted-foreground dark:text-slate-400">
+              of <strong className="font-mono text-foreground/85 dark:text-slate-200">{formatCurrency(goal.target)}</strong>
+            </span>
+          </div>
+
+          {/* Progress Bar */}
+          <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-secondary dark:bg-white/10">
+            <motion.div
+              className={`h-full rounded-full ${isCompleted ? 'bg-emerald-500' : 'bg-teal-500 dark:bg-teal-400'}`}
+              initial={{ width: 0 }}
+              animate={{ width: `${pct}%` }}
+              transition={{ duration: 0.9, ease: 'easeOut' }}
+            />
+          </div>
+
+          {/* Timeline & Status */}
+          <div className="mt-2.5 flex items-center justify-between text-xs text-muted-foreground dark:text-slate-400">
+            <span className="font-semibold text-foreground/85 dark:text-slate-300">{pct}% achieved</span>
+            <span className="flex items-center gap-1">
+              <Clock className="size-3" />
+              {isCompleted ? 'Goal fully funded' : `~${goal.etaMonths} months left`}
+            </span>
+          </div>
         </div>
-        <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-secondary">
-          <motion.div
-            className="h-full rounded-full bg-primary"
-            initial={{ width: 0 }}
-            whileInView={{ width: `${pct}%` }}
-            viewport={{ once: true }}
-            transition={{ duration: 1, ease: 'easeOut' }}
-          />
-        </div>
-        <div className="mt-3 flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            {pct}% · about {goal.etaMonths} months left
-          </p>
+
+        {/* Action Buttons */}
+        <div className="mt-5 flex items-center justify-between gap-2 pt-3 border-t border-border/70 dark:border-white/5">
           <button
-            onClick={() => onContribute(goal)}
-            className="rounded-full bg-secondary px-3.5 py-1.5 text-sm font-medium text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+            type="button"
+            onClick={() => onForecast(goal)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted hover:border-border dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08] transition"
+            title="Simulate savings pace"
           >
-            Add {currency(goal.monthly)}
+            <Sliders className="size-3" />
+            <span>Forecast</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onContribute(goal)}
+            disabled={isContributing || isCompleted}
+            className="inline-flex items-center gap-1.5 rounded-full bg-teal-500 hover:bg-teal-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:shadow transition disabled:opacity-50"
+          >
+            {isContributing ? (
+              <span>Adding...</span>
+            ) : isCompleted ? (
+              <span>Completed</span>
+            ) : (
+              <span>Add {formatCurrency(goal.monthly)}</span>
+            )}
           </button>
         </div>
       </div>
     </motion.div>
-  )
+  );
 }
 
 export function GoalsScene() {
-  const [celebrate, setCelebrate] = useState<Goal | null>(null)
-  const [activeGoals, setActiveGoals] = useState<Goal[]>(goals)
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-
-  const handleCreateGoal = (newGoal: Goal) => {
-    setActiveGoals((prev) => [...prev, newGoal])
-  }
+  const {
+    filteredGoals,
+    categories,
+    categoryFilter,
+    setCategoryFilter,
+    loading,
+    error,
+    actionLoading,
+    metrics,
+    fetchGoals,
+    handleCreateGoal,
+    handleContribute,
+    handleUpdateGoal,
+    handleDeleteGoal,
+    handleRegenerate,
+    isCreateModalOpen,
+    setIsCreateModalOpen,
+    forecastModalGoal,
+    setForecastModalGoal,
+    celebrateGoal,
+    setCelebrateGoal,
+  } = useGoals();
 
   return (
-    <div>
-      <SceneHeader
-        eyebrow="Life goals"
-        title="You don't save for money. You save for this."
-        subtitle="Every goal is a dream with a plan attached. ONE keeps each one moving, quietly, in the background."
-      />
+    <div className="space-y-6">
+      {/* Scene Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <SceneHeader
+          eyebrow="Life goals"
+          title="You don't save for money. You save for this."
+          subtitle="Every goal is a dream with a plan attached. ONE keeps each one moving, quietly, in the background."
+        />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {activeGoals.map((g) => (
-          <GoalCard key={g.id} goal={g} onContribute={setCelebrate} />
-        ))}
-
-        <div className="grid grid-cols-2 gap-4">
-          <button 
-            onClick={() => setIsCreateModalOpen(true)}
-            className="flex min-h-[7rem] items-center justify-center gap-2 rounded-3xl border border-dashed border-border bg-card/40 p-5 text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+        {/* Top Control Buttons */}
+        <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => handleRegenerate()}
+            disabled={actionLoading === 'regenerating'}
+            className="inline-flex items-center gap-1.5 rounded-full border border-teal-500/30 bg-teal-500/10 px-3.5 py-2 text-xs font-medium text-teal-600 dark:text-teal-400 hover:bg-teal-500/20 transition disabled:opacity-50"
+            title="Shuffle/Regenerate demo goals (each user gets unique goals)"
           >
-            <Plus className="size-5" />
-            <span className="font-medium">Dream up a new goal</span>
+            <RefreshCw className={`size-3.5 ${actionLoading === 'regenerating' ? 'animate-spin' : ''}`} />
+            <span>Shuffle Goals</span>
           </button>
 
-          <button className="flex flex-col min-h-[7rem] items-center justify-center gap-2 rounded-3xl border border-primary/30 bg-accent p-5 text-accent-foreground transition-colors hover:border-primary/50">
-            <div className="flex items-center gap-2 font-medium">
-              <Sparkles className="size-4" />
-              <span>AI Goal Forecasting</span>
-            </div>
-            <span className="text-xs text-center text-accent-foreground/80">
-              See what happens if you increase monthly savings by ₹50.
-            </span>
+          <button
+            type="button"
+            onClick={() => setIsCreateModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-teal-500 hover:bg-teal-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:shadow transition"
+          >
+            <Plus className="size-4" />
+            <span>New Goal</span>
           </button>
         </div>
       </div>
 
-      {/* celebration wow moment */}
+      {/* Metrics Banner */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 rounded-3xl border border-border bg-card p-5 shadow-xs dark:border-white/10 dark:bg-slate-900/60">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground dark:text-slate-400">
+            Total Target
+          </p>
+          <p className="mt-1 font-mono text-xl md:text-2xl font-bold text-foreground dark:text-white">
+            {formatCurrency(metrics.totalTarget)}
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground dark:text-slate-400">
+            Total Saved
+          </p>
+          <p className="mt-1 font-mono text-xl md:text-2xl font-bold text-teal-600 dark:text-teal-400">
+            {formatCurrency(metrics.totalSaved)}
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground dark:text-slate-400">
+            Overall Progress
+          </p>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="font-mono text-xl md:text-2xl font-bold text-foreground dark:text-white">
+              {metrics.overallProgress}%
+            </span>
+            <span className="text-xs text-muted-foreground dark:text-slate-400">
+              ({metrics.count} goals)
+            </span>
+          </div>
+        </div>
+
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground dark:text-slate-400">
+            Monthly Pacing
+          </p>
+          <p className="mt-1 font-mono text-xl md:text-2xl font-bold text-foreground dark:text-white">
+            {formatCurrency(metrics.totalMonthly)}<span className="text-xs font-normal text-muted-foreground">/mo</span>
+          </p>
+        </div>
+      </div>
+
+      {/* Category Filter Pills */}
+      {categories.length > 2 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {categories.map((cat) => {
+            const isSelected = categoryFilter.toLowerCase() === cat.toLowerCase();
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`rounded-full px-4 py-1.5 text-xs font-medium transition whitespace-nowrap ${
+                  isSelected
+                    ? 'bg-teal-500 text-white dark:bg-teal-600 font-semibold shadow-xs'
+                    : 'border border-border/80 bg-muted/40 text-muted-foreground hover:bg-muted dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300'
+                }`}
+              >
+                {cat === 'ALL' ? 'All Life Goals' : cat}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Error state */}
+      {error && (
+        <div className="rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-xs text-red-600 dark:text-red-400 flex items-center justify-between">
+          <span>{error}</span>
+          <button
+            onClick={() => fetchGoals()}
+            className="font-semibold underline ml-3"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Main Goals Grid */}
+      {loading ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="h-72 rounded-3xl border border-border bg-card p-5 animate-pulse dark:border-white/5 dark:bg-slate-900/40"
+            />
+          ))}
+        </div>
+      ) : filteredGoals.length === 0 ? (
+        /* Empty State */
+        <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-border bg-card/40 p-12 text-center dark:border-white/10 dark:bg-slate-900/30">
+          <div className="flex size-14 items-center justify-center rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-400">
+            <Target className="size-7" />
+          </div>
+          <h3 className="mt-4 font-serif text-xl font-semibold text-foreground dark:text-white">
+            No goals found in this view
+          </h3>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground dark:text-slate-400">
+            {categoryFilter !== 'ALL'
+              ? `You don't have any goals under ${categoryFilter} yet.`
+              : 'Every dream starts with a plan. Create your first goal now.'}
+          </p>
+          <div className="mt-5 flex items-center gap-3">
+            {categoryFilter !== 'ALL' ? (
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('ALL')}
+                className="rounded-full border border-border px-4 py-2 text-xs font-medium text-foreground hover:bg-muted dark:border-white/10 dark:text-white"
+              >
+                View all goals
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsCreateModalOpen(true)}
+                className="rounded-full bg-teal-500 hover:bg-teal-600 px-5 py-2 text-xs font-semibold text-white shadow transition"
+              >
+                Dream up a goal
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {filteredGoals.map((g) => (
+            <GoalCard
+              key={g.id}
+              goal={g}
+              onContribute={(goal) => handleContribute(goal)}
+              onForecast={(goal) => setForecastModalGoal(goal)}
+              onDelete={(id) => handleDeleteGoal(id)}
+              isContributing={actionLoading === g.id}
+            />
+          ))}
+
+          {/* Quick Action Tiles */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Create Goal Action Card */}
+            <button
+              type="button"
+              onClick={() => setIsCreateModalOpen(true)}
+              className="flex min-h-[9rem] flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-border bg-card/40 p-5 text-muted-foreground transition hover:border-teal-500/50 hover:bg-teal-500/5 hover:text-foreground dark:border-white/10 dark:bg-slate-900/40 dark:hover:border-teal-400/50 dark:hover:text-white"
+            >
+              <div className="flex size-10 items-center justify-center rounded-full bg-muted dark:bg-white/[0.04]">
+                <Plus className="size-5 text-teal-600 dark:text-teal-400" />
+              </div>
+              <span className="font-serif text-base font-semibold text-foreground dark:text-white">
+                Dream up a new goal
+              </span>
+              <span className="text-xs text-muted-foreground dark:text-slate-400">
+                Custom targets, dates & pacing
+              </span>
+            </button>
+
+            {/* AI Goal Forecasting Card */}
+            <button
+              type="button"
+              onClick={() => {
+                const targetGoal = filteredGoals[0] || null;
+                if (targetGoal) setForecastModalGoal(targetGoal);
+              }}
+              className="flex min-h-[9rem] flex-col items-center justify-center gap-2 rounded-3xl border border-teal-500/20 bg-teal-500/10 p-5 text-teal-800 dark:bg-teal-500/15 dark:text-teal-200 transition hover:border-teal-500/40 hover:bg-teal-500/20"
+            >
+              <div className="flex items-center gap-2 font-semibold">
+                <Sparkles className="size-4 text-teal-600 dark:text-teal-400" />
+                <span className="font-serif text-base">AI Goal Forecasting</span>
+              </div>
+              <span className="text-xs text-center text-teal-700/80 dark:text-teal-300/80 max-w-xs">
+                Simulate increasing monthly savings and see how many months you save.
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Celebration Wow Moment Overlay */}
       <AnimatePresence>
-        {celebrate && (
+        {celebrateGoal && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-6 backdrop-blur-sm"
-            onClick={() => setCelebrate(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6 backdrop-blur-md"
+            onClick={() => setCelebrateGoal(null)}
           >
             <motion.div
               initial={{ scale: 0.85, y: 20, opacity: 0 }}
@@ -118,50 +414,75 @@ export function GoalsScene() {
               exit={{ scale: 0.9, opacity: 0 }}
               transition={{ type: 'spring', stiffness: 300, damping: 26 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-border bg-card p-8 text-center"
+              className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-border bg-card p-8 text-center shadow-2xl dark:border-white/15 dark:bg-slate-900"
             >
-              {/* confetti-ish particles */}
-              {Array.from({ length: 14 }).map((_, i) => (
+              {/* Confetti particles */}
+              {Array.from({ length: 16 }).map((_, i) => (
                 <motion.span
                   key={i}
                   className="absolute left-1/2 top-1/3 size-2 rounded-full"
-                  style={{ backgroundColor: i % 2 ? 'var(--gold)' : 'var(--primary)' }}
+                  style={{ backgroundColor: i % 2 ? '#14B8A6' : '#F59E0B' }}
                   initial={{ opacity: 1, x: 0, y: 0, scale: 1 }}
                   animate={{
                     opacity: 0,
-                    x: (Math.random() - 0.5) * 280,
-                    y: (Math.random() - 0.5) * 220,
+                    x: (Math.random() - 0.5) * 300,
+                    y: (Math.random() - 0.5) * 240,
                     scale: 0,
                   }}
                   transition={{ duration: 1.1, delay: 0.1, ease: 'easeOut' }}
                 />
               ))}
-              <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-gold/20 text-gold-foreground">
-                <Sparkles className="size-6" />
+
+              <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-teal-500/20 text-teal-600 dark:text-teal-400">
+                <Sparkles className="size-7" />
               </div>
-              <p className="font-serif text-2xl font-medium tracking-tight">
-                {currency(celebrate.monthly)} added
+
+              <p className="font-mono text-2xl font-bold tracking-tight text-foreground dark:text-white">
+                +{formatCurrency(celebrateGoal.amount)} added
               </p>
-              <p className="mt-2 leading-relaxed text-muted-foreground">
-                {celebrate.title} just moved closer. At this pace you&apos;re ahead of
-                schedule — I&apos;ll keep watching for ways to speed it up.
+
+              <h4 className="mt-1 font-serif text-lg font-semibold text-foreground dark:text-white">
+                {celebrateGoal.goal.title}
+              </h4>
+
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground dark:text-slate-300">
+                Your dream just moved closer. Now at{' '}
+                <strong className="text-teal-600 dark:text-teal-400">
+                  {formatCurrency(celebrateGoal.goal.saved)}
+                </strong>{' '}
+                of {formatCurrency(celebrateGoal.goal.target)}.
               </p>
+
               <button
-                onClick={() => setCelebrate(null)}
-                className="mt-6 w-full rounded-full bg-primary py-3 font-medium text-primary-foreground transition-transform hover:scale-[1.02] active:scale-95"
+                type="button"
+                onClick={() => setCelebrateGoal(null)}
+                className="mt-6 w-full rounded-full bg-teal-500 hover:bg-teal-600 py-3 font-semibold text-white shadow-md transition-transform hover:scale-[1.02] active:scale-95"
               >
-                Beautiful
+                Keep Going
               </button>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <CreateGoalModal 
+      {/* Modals */}
+      <CreateGoalModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         onSubmit={handleCreateGoal}
       />
+
+      <GoalForecastModal
+        goal={forecastModalGoal}
+        onClose={() => setForecastModalGoal(null)}
+        onApplyPace={async (goalId, newPace) => {
+          await handleUpdateGoal(goalId, {
+            monthly: newPace,
+            monthlyPace: newPace,
+          });
+        }}
+      />
     </div>
-  )
+  );
 }
+export default GoalsScene;

@@ -7,7 +7,7 @@ export class GoalController {
   static async listGoals(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
       const goals = await GoalService.listUserGoals(req.user!.id);
-      return sendSuccess(res, goals, 'Goals retrieved');
+      return sendSuccess(res, goals, 'Goals retrieved successfully');
     } catch (error) {
       next(error);
     }
@@ -31,10 +31,29 @@ export class GoalController {
     }
   }
 
+  static async contributeGoal(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const amount = Number(req.body.amount);
+      const goal = await GoalService.contributeGoal(req.user!.id, req.params.id as string, amount);
+      return sendSuccess(res, goal, 'Contribution added successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async deleteGoal(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
       await GoalService.deleteGoal(req.user!.id, req.params.id as string);
       return sendSuccess(res, null, 'Goal deleted successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async regenerateGoals(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const goals = await GoalService.regenerateGoals(req.user!.id);
+      return sendSuccess(res, goals, 'Goals regenerated successfully');
     } catch (error) {
       next(error);
     }
