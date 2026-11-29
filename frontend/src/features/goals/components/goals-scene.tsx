@@ -5,7 +5,6 @@ import Image from 'next/image';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Plus,
-  Sparkles,
   TrendingUp,
   Target,
   Clock,
@@ -60,9 +59,8 @@ function GoalCard({
 
         {/* Category Pill & Quick Delete */}
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/40 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
-            <span>{goal.emoji || '🎯'}</span>
-            <span>{goal.category || 'General'}</span>
+          <span className="rounded-full bg-white/90 dark:bg-slate-800/90 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 backdrop-blur-sm shadow-sm">
+            {goal.category || 'Savings'}
           </span>
 
           <button
@@ -340,7 +338,7 @@ export function GoalsScene() {
                 onClick={() => setIsCreateModalOpen(true)}
                 className="rounded-full bg-teal-500 hover:bg-teal-600 px-5 py-2 text-xs font-semibold text-white shadow transition"
               >
-                Dream up a goal
+                Create your first goal
               </button>
             )}
           </div>
@@ -370,10 +368,10 @@ export function GoalsScene() {
                 <Plus className="size-5 text-teal-600 dark:text-teal-400" />
               </div>
               <span className="font-serif text-base font-semibold text-foreground dark:text-white">
-                Dream up a new goal
+                Create a new goal
               </span>
               <span className="text-xs text-muted-foreground dark:text-slate-400">
-                Custom targets, dates & pacing
+                Set your target, timeline & monthly pace
               </span>
             </button>
 
@@ -387,11 +385,11 @@ export function GoalsScene() {
               className="flex min-h-[9rem] flex-col items-center justify-center gap-2 rounded-3xl border border-teal-500/20 bg-teal-500/10 p-5 text-teal-800 dark:bg-teal-500/15 dark:text-teal-200 transition hover:border-teal-500/40 hover:bg-teal-500/20"
             >
               <div className="flex items-center gap-2 font-semibold">
-                <Sparkles className="size-4 text-teal-600 dark:text-teal-400" />
-                <span className="font-serif text-base">AI Goal Forecasting</span>
+                <TrendingUp className="size-4 text-teal-600 dark:text-teal-400" />
+                <span className="font-serif text-base">Goal Forecasting</span>
               </div>
               <span className="text-xs text-center text-teal-700/80 dark:text-teal-300/80 max-w-xs">
-                Simulate increasing monthly savings and see how many months you save.
+                Adjust your monthly savings pace and see when you'll reach your target.
               </span>
             </button>
           </div>
@@ -417,24 +415,24 @@ export function GoalsScene() {
               className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-border bg-card p-8 text-center shadow-2xl dark:border-white/15 dark:bg-slate-900"
             >
               {/* Confetti particles */}
-              {Array.from({ length: 16 }).map((_, i) => (
+              {Array.from({ length: 8 }).map((_, i) => (
                 <motion.span
                   key={i}
-                  className="absolute left-1/2 top-1/3 size-2 rounded-full"
-                  style={{ backgroundColor: i % 2 ? '#14B8A6' : '#F59E0B' }}
-                  initial={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+                  className="absolute left-1/2 top-1/3 size-1.5 rounded-full"
+                  style={{ backgroundColor: i % 2 ? '#14B8A6' : '#F59E0B', opacity: 0.7 }}
+                  initial={{ opacity: 0.7, x: 0, y: 0, scale: 1 }}
                   animate={{
                     opacity: 0,
-                    x: (Math.random() - 0.5) * 300,
-                    y: (Math.random() - 0.5) * 240,
+                    x: (Math.random() - 0.5) * 200,
+                    y: (Math.random() - 0.5) * 160,
                     scale: 0,
                   }}
-                  transition={{ duration: 1.1, delay: 0.1, ease: 'easeOut' }}
+                  transition={{ duration: 0.9, delay: 0.1, ease: 'easeOut' }}
                 />
               ))}
 
               <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-teal-500/20 text-teal-600 dark:text-teal-400">
-                <Sparkles className="size-7" />
+                <CheckCircle className="size-7" />
               </div>
 
               <p className="font-mono text-2xl font-bold tracking-tight text-foreground dark:text-white">

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, RefreshCw, X, AlertCircle } from 'lucide-react';
+import { RefreshCw, X, AlertCircle } from 'lucide-react';
 import { useSpendingDistribution } from '../hooks/useSpendingDistribution';
 import { PERIOD_LABELS } from '../utils/spendingChart.utils';
 import { SpendingDonutChart } from './SpendingDonutChart';
@@ -31,16 +31,13 @@ export function SpendingDistribution() {
 
   return (
     <div className="relative overflow-hidden rounded-3xl border border-border bg-card p-6 md:p-8 shadow-sm dark:border-white/10 dark:bg-slate-900/60 dark:shadow-2xl backdrop-blur-xl transition-colors">
-      {/* Background Ambience Glow */}
-      <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-teal-500/10 blur-3xl" />
-      <div className="pointer-events-none absolute -left-20 -bottom-20 h-64 w-64 rounded-full bg-blue-500/10 blur-3xl" />
+
 
       {/* Header & Controls */}
       <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border dark:border-white/10 pb-6">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-500/10 px-2.5 py-0.5 text-xs font-semibold text-teal-600 dark:text-teal-400 border border-teal-500/20">
-              <Sparkles className="h-3 w-3" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground dark:text-slate-400">
               Category Insights
             </span>
 

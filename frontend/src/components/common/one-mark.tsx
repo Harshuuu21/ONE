@@ -23,25 +23,14 @@ export function OneOrb({
       aria-hidden="true"
     >
       <motion.span
-        className="absolute inset-0 rounded-full bg-primary/20 blur-md"
-        animate={{ scale: [1, 1.25, 1], opacity: [0.5, 0.8, 0.5] }}
-        transition={{ duration: thinking ? 1.6 : 4, repeat: Infinity, ease: 'easeInOut' }}
-      />
-      <motion.span
-        className="absolute rounded-full"
+        className="absolute rounded-full shadow-sm"
         style={{
-          inset: size * 0.18,
+          inset: size * 0.1,
           background:
-            'radial-gradient(circle at 35% 30%, var(--gold), var(--primary) 70%)',
+            'radial-gradient(circle at 40% 35%, var(--gold), var(--primary) 70%)',
         }}
-        animate={{ scale: [1, 1.08, 1] }}
-        transition={{ duration: thinking ? 1.2 : 3.4, repeat: Infinity, ease: 'easeInOut' }}
-      />
-      <motion.span
-        className="absolute rounded-full bg-background/70"
-        style={{ width: size * 0.16, height: size * 0.16, top: size * 0.26, left: size * 0.28 }}
-        animate={{ opacity: [0.7, 0.95, 0.7] }}
-        transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+        animate={thinking ? { scale: [1, 1.06, 1] } : undefined}
+        transition={thinking ? { duration: 1.4, repeat: Infinity, ease: 'easeInOut' } : undefined}
       />
     </span>
   )

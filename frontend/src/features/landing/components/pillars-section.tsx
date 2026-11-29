@@ -134,7 +134,7 @@ export function PillarsSection() {
 
           {/* detail panel */}
           <div className="relative min-h-[20rem] overflow-hidden rounded-3xl border border-border bg-card p-8 md:p-10">
-            <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary/10 blur-3xl" />
+
             <AnimatePresence mode="wait">
               <motion.div
                 key={current.id}

@@ -151,7 +151,7 @@ export default function AuthenticatedLayout({
         <div className="fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-3 px-4 pb-4 pointer-events-none">
           <div className="pointer-events-auto w-full max-w-2xl flex flex-col items-center">
             <AssistantBar scene={getPillarFromPath()} onNavigate={handlePillarNavigate} />
-            <nav className="mt-3 flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-border bg-card/90 p-1.5 shadow-[0_20px_50px_-30px_rgba(40,60,45,0.5)] backdrop-blur-xl">
+            <nav className="mt-3 flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-border bg-card/90 p-1.5 shadow-lg backdrop-blur-xl">
               {NAV.map((item) => {
                 const Icon = item.icon
                 const isActive =

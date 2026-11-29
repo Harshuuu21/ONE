@@ -112,7 +112,7 @@ export function BriefingScene() {
 
       {/* the headline insight */}
       <div className="relative overflow-hidden rounded-3xl border border-border bg-card p-7 md:p-9">
-        <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
+
         <div className="relative flex items-start gap-4">
           <OneOrb size={40} />
           <div>

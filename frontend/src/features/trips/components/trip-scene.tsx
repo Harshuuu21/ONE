@@ -55,12 +55,12 @@ export function TripScene() {
         </div>
       </div>
 
-      {/* AI intelligence note */}
-      <div className="mt-4 flex items-start gap-3 rounded-3xl border border-primary/30 bg-accent p-5">
-        <OneOrb size={32} />
+      {/* Trip intelligence note */}
+      <div className="mt-4 flex items-start gap-3 rounded-3xl border border-border bg-card p-5">
+        <OneOrb size={28} />
         <div>
-          <p className="text-sm font-medium text-accent-foreground">ONE is watching this trip for you</p>
-          <p className="mt-1 text-sm leading-relaxed text-accent-foreground/80 text-pretty">
+          <p className="text-sm font-medium text-foreground">Trip monitoring active</p>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground text-pretty">
             {trip.intelligence}
           </p>
         </div>
@@ -101,17 +101,17 @@ export function TripScene() {
               <div className="rounded-3xl border border-primary/40 bg-primary/5 p-6 flex flex-col items-center justify-center text-center">
                 <div className="flex items-center gap-2 font-medium text-primary mb-2">
                   <CloudSun className="size-5" />
-                  <span>Dream Destination Search</span>
+                  <span>Destination Search</span>
                 </div>
                 <p className="text-sm text-muted-foreground max-w-sm mb-4">
-                  Tell ONE your travel budget and dates, and it will recommend the best destinations and generate a full itinerary.
+                  Enter your travel budget and dates to find the best destinations and generate a full trip itinerary.
                 </p>
                 <button className="rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground transition-transform hover:scale-[1.02]">
                   Plan a new trip
                 </button>
               </div>
 
-              <p className="text-sm font-medium text-muted-foreground mt-4">AI Suggested Destinations</p>
+              <p className="text-sm font-medium text-muted-foreground mt-4">Suggested Destinations</p>
               <div className="grid grid-cols-2 gap-4">
                 <div className="relative overflow-hidden rounded-2xl h-32 group cursor-pointer border border-border">
                   <div className="absolute inset-0 bg-secondary group-hover:bg-primary/20 transition-colors" />

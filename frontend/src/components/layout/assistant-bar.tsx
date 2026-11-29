@@ -62,7 +62,7 @@ export function AssistantBar({
             animate={{ opacity: 1, y: 0, height: 'auto' }}
             exit={{ opacity: 0, y: 16, height: 0 }}
             transition={{ duration: 0.35, ease: 'easeOut' }}
-            className="mb-2 overflow-hidden rounded-3xl border border-border bg-card/95 p-4 shadow-[0_20px_60px_-30px_rgba(40,60,45,0.5)] backdrop-blur-xl"
+            className="mb-2 overflow-hidden rounded-3xl border border-border bg-card/95 p-4 shadow-lg backdrop-blur-xl"
           >
             <div className="flex items-start gap-3">
               <OneOrb size={32} thinking={asked !== null && reply === null} />
@@ -124,7 +124,7 @@ export function AssistantBar({
 
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-3 rounded-full border border-border bg-card/90 px-4 py-3 text-left shadow-[0_20px_50px_-30px_rgba(40,60,45,0.5)] backdrop-blur-xl transition-colors hover:border-primary/40"
+        className="flex w-full items-center gap-3 rounded-full border border-border bg-card/90 px-4 py-3 text-left shadow-lg backdrop-blur-xl transition-colors hover:border-primary/40"
       >
         <OneOrb size={26} />
         <span className="flex-1 text-sm text-muted-foreground">

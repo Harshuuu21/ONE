@@ -8,11 +8,7 @@ import { OneOrb } from '@/components/common/one-mark'
 export function LandingHero() {
   return (
     <section className="relative flex min-h-[100svh] flex-col items-center justify-center overflow-hidden px-6 pt-28 pb-20 text-center">
-      {/* ambient field */}
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-1/3 h-[42rem] w-[42rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-[120px]" />
-        <div className="absolute left-1/3 top-2/3 h-72 w-72 rounded-full bg-gold/15 blur-[100px]" />
-      </div>
+
 
       <motion.div
         initial={{ scale: 0.6, opacity: 0 }}
@@ -73,14 +69,7 @@ export function LandingHero() {
         </a>
       </motion.div>
 
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 1.4, duration: 1 }}
-        className="absolute bottom-8 left-1/2 -translate-x-1/2 text-xs uppercase tracking-[0.25em] text-muted-foreground"
-      >
-        <span className="animate-float-slow inline-block">Scroll</span>
-      </motion.div>
+
     </section>
   )
 }
