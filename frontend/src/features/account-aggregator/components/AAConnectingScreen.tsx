@@ -18,9 +18,8 @@ export function AAConnectingScreen({
 }: AAConnectingScreenProps) {
   return (
     <div className="w-full max-w-md mx-auto p-8 rounded-3xl bg-card/60 backdrop-blur-xl border border-border/80 shadow-2xl text-center space-y-6">
-      <div className="relative inline-flex items-center justify-center">
-        <div className="absolute -inset-4 rounded-full bg-primary/20 blur-xl animate-pulse" />
-        <OneOrb size={64} />
+      <div className="inline-flex items-center justify-center">
+        <OneOrb size={64} thinking />
       </div>
 
       <div className="space-y-2">

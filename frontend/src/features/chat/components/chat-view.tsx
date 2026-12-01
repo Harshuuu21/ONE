@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { Send, Sparkles, UserCircle, Bot, ArrowRight, CornerDownLeft } from 'lucide-react'
+import { Send, ArrowRight } from 'lucide-react'
 import { OneOrb } from '@/components/common/one-mark'
 import { SceneHeader } from '@/components/common/scene-header'
 import { useAuth } from '@/hooks/useAuth'
@@ -20,7 +20,7 @@ const INITIAL_MESSAGES: Message[] = [
   {
     id: '1',
     role: 'assistant',
-    content: "Good day! I'm ONE, your ambient financial partner. How can I assist you with your decisions today? You can ask about your goals, safe-to-spend limits, or upcoming trips.",
+    content: "Hello. Ask about your linked account balances, safe spending limits, savings goals, or upcoming travel plans.",
     timestamp: 'Just now',
   },
 ]
@@ -85,9 +85,9 @@ export function ChatView() {
   return (
     <div className="flex flex-col h-[calc(100vh-14rem)] max-w-4xl mx-auto pb-4">
       <SceneHeader
-        eyebrow="Intelligence & Guidance"
-        title="Ambient Advisor"
-        subtitle="Context-aware financial reasoning tailored to your life."
+        eyebrow="Advisor"
+        title="Financial Assistant"
+        subtitle="Ask questions across your linked accounts, goals, and cashflow."
       />
 
       {/* Messages area */}
@@ -120,7 +120,7 @@ export function ChatView() {
             </div>
             {msg.role === 'user' && (
               <div className="flex size-8 items-center justify-center rounded-full bg-secondary text-xs font-semibold mt-1">
-                M
+                {user?.firstName?.[0]?.toUpperCase() || 'O'}
               </div>
             )}
           </motion.div>
@@ -145,8 +145,8 @@ export function ChatView() {
               onClick={() => handleSend(prompt)}
               className="text-xs bg-card hover:bg-secondary/80 border border-border rounded-full px-3.5 py-1.5 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5"
             >
-              <Sparkles className="size-3 text-primary" />
               <span>{prompt}</span>
+              <ArrowRight className="size-3 text-muted-foreground" />
             </button>
           ))}
         </div>

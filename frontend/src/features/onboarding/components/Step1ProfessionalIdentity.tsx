@@ -10,7 +10,7 @@ import {
   Rocket,
   Home,
   Clock,
-  Sparkles,
+  Compass,
 } from 'lucide-react';
 
 interface Props {
@@ -71,7 +71,7 @@ const OCCUPATION_OPTIONS: Array<{
     type: 'OTHER',
     label: 'Other Pathway',
     description: 'Career break, sabbatical, or customized financial trajectory',
-    icon: Sparkles,
+    icon: Compass,
   },
 ];
 

@@ -25,7 +25,7 @@ export function LandingHero() {
         transition={{ delay: 0.3, duration: 0.8 }}
         className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-1.5 text-xs uppercase tracking-[0.2em] text-muted-foreground backdrop-blur"
       >
-        The AI Financial Operating System
+        Personal Financial Operating System
       </motion.p>
 
       <motion.h1

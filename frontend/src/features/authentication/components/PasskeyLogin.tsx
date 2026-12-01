@@ -23,11 +23,8 @@ export function PasskeyLogin({
     <div className="w-full max-w-md mx-auto p-6 md:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border border-border/80 shadow-2xl space-y-6 text-center">
       {/* Brand Icon */}
       <div className="flex flex-col items-center space-y-3">
-        <div className="relative">
-          <div className="absolute -inset-2 rounded-full bg-primary/20 blur-lg animate-pulse" />
-          <div className="relative p-3.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
-            <KeyRound className="w-8 h-8" />
-          </div>
+        <div className="p-3.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
+          <KeyRound className="w-8 h-8" />
         </div>
         <div>
           <h1 className="text-2xl md:text-3xl font-serif font-semibold text-foreground">

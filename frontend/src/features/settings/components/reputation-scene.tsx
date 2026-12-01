@@ -62,7 +62,6 @@ export function ReputationScene() {
 
             {/* hero score */}
             <div className="relative overflow-hidden rounded-3xl border border-border bg-card p-8 text-center mb-6">
-              <div className="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-gold/10 blur-3xl" />
               <div className="relative mx-auto w-fit">
                 <ProgressRing value={reputation.score / reputation.max} size={180} stroke={10} tone="gold">
                   <div>

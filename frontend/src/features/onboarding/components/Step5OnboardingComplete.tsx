@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { FinancialProfile } from '../types';
-import { Sparkles, CheckCircle2, ShieldCheck, ArrowRight, Loader2 } from 'lucide-react';
+import { SlidersHorizontal, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react';
 import { OneOrb } from '@/components/common/one-mark';
 
 interface Props {
@@ -78,13 +78,13 @@ export function Step5OnboardingComplete({ profile, onSubmit, loading }: Props) {
             {(profile.interests || []).length} Topics of Focus
           </p>
           <p className="text-xs text-slate-400 mt-0.5">
-            AI briefings & community curation
+            Briefings &amp; community curation
           </p>
         </div>
       </div>
 
       <div className="p-3 rounded-xl border border-[#077A7D]/30 bg-[#077A7D]/10 text-xs text-slate-300 flex items-center gap-2.5 text-left">
-        <Sparkles className="w-4 h-4 text-[#077A7D] shrink-0" />
+        <SlidersHorizontal className="w-4 h-4 text-[#077A7D] shrink-0" />
         <span>
           Clicking below will initialize your dynamic financial ledger, transactions, and community feed with complete idempotency.
         </span>

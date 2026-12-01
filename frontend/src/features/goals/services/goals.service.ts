@@ -17,6 +17,23 @@ export class GoalsService {
     return headers;
   }
 
+  private static resolveCategory(category?: string, title?: string): string {
+    const clean = category?.trim();
+    if (clean && clean.toLowerCase() !== 'general') {
+      return clean;
+    }
+
+    const t = (title || '').toLowerCase();
+    if (t.includes('japan') || t.includes('trip') || t.includes('travel') || t.includes('kyoto') || t.includes('alps')) return 'Travel';
+    if (t.includes('emergency') || t.includes('peace of mind') || t.includes('runway') || t.includes('medical') || t.includes('buffer')) return 'Emergency';
+    if (t.includes('studio') || t.includes('home') || t.includes('apartment') || t.includes('kitchen') || t.includes('solar')) return 'Living';
+    if (t.includes('business') || t.includes('cafe') || t.includes('launch')) return 'Business';
+    if (t.includes('mac') || t.includes('camera') || t.includes('workstation') || t.includes('tech')) return 'Tech';
+    if (t.includes('car') || t.includes('ev') || t.includes('bike') || t.includes('motorcycle')) return 'Vehicle';
+    if (t.includes('course') || t.includes('stanford') || t.includes('credential') || t.includes('education')) return 'Education';
+    return 'Savings';
+  }
+
   /**
    * Helper: formats API goal objects to guarantee both target/saved and targetAmount/currentAmount
    */
@@ -40,13 +57,13 @@ export class GoalsService {
     return {
       id: g.id || `goal_${Date.now()}`,
       userId: g.userId,
-      title: g.title || 'Life Goal',
+      title: g.title || 'Savings Goal',
       target,
       saved,
       targetAmount: target,
       currentAmount: saved,
-      category: g.category || 'General',
-      emoji: g.emoji || '🎯',
+      category: GoalsService.resolveCategory(g.category, g.title),
+      emoji: g.emoji,
       image: g.image || 'https://images.unsplash.com/photo-1579621970563-ebec7560ff3e?w=800&auto=format&fit=crop&q=80',
       monthly,
       etaMonths,
@@ -122,7 +139,7 @@ export class GoalsService {
           title: payload.title,
           targetAmount: payload.target || payload.targetAmount,
           currentAmount: payload.saved || payload.currentAmount || 0,
-          category: payload.category || 'General',
+          category: GoalsService.resolveCategory(payload.category, payload.title),
           deadline: payload.deadline,
           monthly: payload.monthly || payload.monthlyPace,
           tone: payload.tone,
@@ -155,8 +172,8 @@ export class GoalsService {
       saved,
       targetAmount: target,
       currentAmount: saved,
-      category: payload.category || 'General',
-      emoji: payload.emoji || '🎯',
+      category: GoalsService.resolveCategory(payload.category, payload.title),
+      emoji: payload.emoji,
       image: payload.image || 'https://images.unsplash.com/photo-1579621970563-ebec7560ff3e?w=800&auto=format&fit=crop&q=80',
       monthly,
       etaMonths,

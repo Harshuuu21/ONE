@@ -12,7 +12,6 @@ import {
   RefreshCw,
   Sliders,
   CheckCircle,
-  HelpCircle,
 } from 'lucide-react';
 import { SceneHeader } from '@/components/common/scene-header';
 import { formatCurrency } from '@/lib/utils/currency';
@@ -59,7 +58,7 @@ function GoalCard({
 
         {/* Category Pill & Quick Delete */}
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
-          <span className="rounded-full bg-white/90 dark:bg-slate-800/90 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 backdrop-blur-sm shadow-sm">
+          <span className="rounded-full border border-border/40 bg-background/90 dark:bg-slate-900/90 px-2.5 py-0.5 text-[11px] font-medium tracking-wide text-foreground/90 dark:text-slate-200 backdrop-blur-sm shadow-xs">
             {goal.category || 'Savings'}
           </span>
 
@@ -69,7 +68,7 @@ function GoalCard({
               e.stopPropagation();
               onDelete(goal.id);
             }}
-            className="rounded-full bg-black/40 p-1.5 text-white/80 opacity-0 group-hover:opacity-100 hover:bg-red-500/80 hover:text-white backdrop-blur-md transition-all"
+            className="rounded-full bg-background/80 dark:bg-slate-900/80 p-1.5 text-muted-foreground opacity-80 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-destructive hover:text-destructive-foreground backdrop-blur-md transition-all"
             title="Delete goal"
             aria-label="Delete goal"
           >
@@ -191,8 +190,8 @@ export function GoalsScene() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <SceneHeader
           eyebrow="Life goals"
-          title="You don't save for money. You save for this."
-          subtitle="Every goal is a dream with a plan attached. ONE keeps each one moving, quietly, in the background."
+          title="Save with clarity and purpose."
+          subtitle="Track every milestone with automated pacing and clear completion timelines."
         />
 
         {/* Top Control Buttons */}
@@ -321,7 +320,7 @@ export function GoalsScene() {
           <p className="mt-1 max-w-sm text-sm text-muted-foreground dark:text-slate-400">
             {categoryFilter !== 'ALL'
               ? `You don't have any goals under ${categoryFilter} yet.`
-              : 'Every dream starts with a plan. Create your first goal now.'}
+              : 'Set a target, timeline, and monthly pace to create your first goal.'}
           </p>
           <div className="mt-5 flex items-center gap-3">
             {categoryFilter !== 'ALL' ? (
@@ -444,7 +443,7 @@ export function GoalsScene() {
               </h4>
 
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground dark:text-slate-300">
-                Your dream just moved closer. Now at{' '}
+                On pace toward your target. Now at{' '}
                 <strong className="text-teal-600 dark:text-teal-400">
                   {formatCurrency(celebrateGoal.goal.saved)}
                 </strong>{' '}

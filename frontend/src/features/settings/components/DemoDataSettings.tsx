@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  Sparkles,
   RefreshCw,
   ShieldCheck,
   GraduationCap,
@@ -10,7 +9,6 @@ import {
   Laptop,
   Store,
   CheckCircle2,
-  Calendar,
   Layers,
   PiggyBank,
   TrendingDown,
@@ -81,11 +79,11 @@ export function DemoDataSettings() {
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
             <div className="flex size-11 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              <Sparkles className="size-6" />
+              <Layers className="size-6" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-serif text-lg font-medium">Dynamic Demo Financial Engine</h3>
+                <h3 className="font-serif text-lg font-medium">Sample Dataset Controls</h3>
                 <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                   {status?.status === 'COMPLETED' ? 'Active' : 'Ready'}
                 </span>

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Sparkles, RefreshCw, ShieldCheck, GraduationCap, Briefcase, Laptop, Store } from 'lucide-react';
+import { X, RefreshCw, ShieldCheck, GraduationCap, Briefcase, Laptop, Store } from 'lucide-react';
 import { UserPersona } from '@/services/demoDataService';
 
 interface ResetDemoDataDialogProps {
@@ -85,7 +85,7 @@ export function ResetDemoDataDialog({
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
                 <div className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                  <Sparkles className="size-5" />
+                  <RefreshCw className="size-5" />
                 </div>
                 <div>
                   <h3 className="font-serif text-xl font-medium">Regenerate Demo Data</h3>

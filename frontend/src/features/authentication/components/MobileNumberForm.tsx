@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Smartphone, ArrowRight, ShieldCheck, KeyRound, Loader2, Sparkles } from 'lucide-react';
+import { ArrowRight, ShieldCheck, KeyRound, Loader2, LogIn } from 'lucide-react';
 import { OneOrb } from '@/components/common/one-mark';
 import { validateIndianMobile, formatMobileDisplay } from '../utils/phone';
 
@@ -152,8 +152,8 @@ export function MobileNumberForm({
             disabled={loading}
             className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl border border-border bg-card hover:bg-secondary/70 text-foreground font-medium text-xs transition-all active:scale-[0.99]"
           >
-            <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Instant Demo Sign In (Enter Dashboard)</span>
+            <LogIn className="w-3.5 h-3.5 text-emerald-500" />
+            <span>Demo Sign In (Enter Dashboard)</span>
           </button>
         )}
 

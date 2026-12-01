@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
-  Sparkles,
+  Activity,
   Target,
   ShieldCheck,
   HandHeart,
@@ -27,7 +27,7 @@ const PILLARS: Pillar[] = [
     id: 'intelligence',
     index: '01',
     name: 'Financial Intelligence',
-    icon: Sparkles,
+    icon: Activity,
     headline: 'An operating system, not a chatbot.',
     body: 'ONE understands your behavior — not just your balance. It answers what happened, why, and what to do next, woven into every screen.',
   },
@@ -36,8 +36,8 @@ const PILLARS: Pillar[] = [
     index: '02',
     name: 'Life Goals',
     icon: Target,
-    headline: 'People save for dreams, not balances.',
-    body: 'Design your money around ambitions — a trip, a studio, a safety net. Goals here feel emotional, inspiring, and within reach.',
+    headline: 'People save for milestones, not balances.',
+    body: 'Design your money around real ambitions — a trip, a studio, a safety net. Track clear progress, pace, and completion timelines.',
   },
   {
     id: 'reputation',
@@ -69,7 +69,7 @@ const PILLARS: Pillar[] = [
     name: 'Trip Intelligence',
     icon: Compass,
     headline: 'Make travel exciting, not restrictive.',
-    body: 'Plan, budget, and optimize trips with intelligence that watches prices and protects the magic of the journey.',
+    body: 'Plan, budget, and optimize trips with tracking that watches prices and protects your budget throughout the journey.',
   },
   {
     id: 'journey',

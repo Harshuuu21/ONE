@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { motion } from 'motion/react'
 import {
-  Sparkles,
+  LayoutDashboard,
   Target,
   HandHeart,
   MessagesSquare,
@@ -25,6 +25,7 @@ import { GlobalSearch } from '@/components/layout/global-search'
 import { NotificationsPanel } from '@/components/layout/notifications-panel'
 import { SettingsModal } from '@/features/settings/components/settings-modal'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
+import { useAuth } from '@/hooks/useAuth'
 import type { PillarId } from '@/lib/one-data'
 
 type NavItem = {
@@ -35,13 +36,13 @@ type NavItem = {
 }
 
 const NAV: NavItem[] = [
-  { id: 'dashboard', label: 'Briefing', icon: Sparkles, href: '/dashboard' },
+  { id: 'dashboard', label: 'Briefing', icon: LayoutDashboard, href: '/dashboard' },
   { id: 'goals', label: 'Goals', icon: Target, href: '/goals' },
   { id: 'savings', label: 'Savings', icon: Receipt, href: '/savings' },
   { id: 'trips', label: 'Trips', icon: Compass, href: '/trips' },
   { id: 'community', label: 'Community', icon: MessagesSquare, href: '/community' },
   { id: 'wallet', label: 'Wallet', icon: HandHeart, href: '/wallet' },
-  { id: 'chat', label: 'AI Chat', icon: MessageSquare, href: '/chat' },
+  { id: 'chat', label: 'Advisor', icon: MessageSquare, href: '/chat' },
   { id: 'settings', label: 'Settings', icon: Settings, href: '/settings' },
 ]
 
@@ -52,9 +53,11 @@ export default function AuthenticatedLayout({
 }) {
   const pathname = usePathname()
   const router = useRouter()
+  const { user } = useAuth()
   const [searchOpen, setSearchOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const userInitial = user?.firstName?.[0]?.toUpperCase() || 'O'
 
   // Map route to pillar ID for ambient assistant context
   const getPillarFromPath = (): PillarId => {
@@ -110,17 +113,17 @@ export default function AuthenticatedLayout({
             <OneOrb size={22} />
             <span className="font-serif text-lg font-semibold tracking-tight">ONE</span>
           </Link>
-          <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-1.5">
             <button
               onClick={() => setSearchOpen(true)}
-              className="text-muted-foreground hover:text-foreground transition-colors"
+              className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/70 hover:text-foreground transition-colors"
               aria-label="Search"
             >
               <Search className="size-4" />
             </button>
             <button
               onClick={() => setNotificationsOpen(true)}
-              className="text-muted-foreground hover:text-foreground transition-colors"
+              className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/70 hover:text-foreground transition-colors"
               aria-label="Notifications"
             >
               <Bell className="size-4" />
@@ -128,16 +131,17 @@ export default function AuthenticatedLayout({
             <ThemeToggle />
             <button
               onClick={() => setSettingsOpen(true)}
-              className="text-muted-foreground hover:text-foreground transition-colors"
+              className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/70 hover:text-foreground transition-colors"
               aria-label="Settings"
             >
               <Settings className="size-4" />
             </button>
             <Link
               href="/settings"
-              className="flex size-8 items-center justify-center rounded-full bg-secondary text-xs font-medium text-secondary-foreground cursor-pointer hover:ring-2 hover:ring-primary/20 transition-all"
+              className="ml-1 flex size-8 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground cursor-pointer hover:ring-2 hover:ring-primary/25 transition-all"
+              title="Account Settings"
             >
-              M
+              {userInitial}
             </Link>
           </div>
         </header>

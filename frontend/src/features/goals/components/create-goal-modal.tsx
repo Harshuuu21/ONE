@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Target, Sparkles, Calendar, Tag, Shield, Compass, Laptop, Home, Car, GraduationCap, Heart } from 'lucide-react';
+import { X, Target, Briefcase, Shield, Compass, Laptop, Home, Car, GraduationCap, Heart } from 'lucide-react';
 import type { CreateGoalPayload } from '../types';
 
 const CATEGORIES = [
@@ -12,7 +12,7 @@ const CATEGORIES = [
   { id: 'Living', label: 'Home & Living', icon: Home },
   { id: 'Vehicle', label: 'Vehicle & Mobility', icon: Car },
   { id: 'Education', label: 'Education & Career', icon: GraduationCap },
-  { id: 'Passion', label: 'Passion & Business', icon: Sparkles },
+  { id: 'Passion', label: 'Business & Projects', icon: Briefcase },
   { id: 'Milestone', label: 'Celebration & Family', icon: Heart },
 ];
 
@@ -74,7 +74,7 @@ export function CreateGoalModal({ isOpen, onClose, onSubmit }: CreateGoalModalPr
     setSubmitting(true);
     try {
       await onSubmit({
-        title: title || 'New Dream Goal',
+        title: title || 'New Savings Goal',
         target: targetAmt,
         saved: savedAmt,
         targetAmount: targetAmt,
@@ -126,10 +126,10 @@ export function CreateGoalModal({ isOpen, onClose, onSubmit }: CreateGoalModalPr
                 </div>
                 <div>
                   <h3 className="font-serif text-xl font-semibold text-foreground dark:text-white">
-                    Dream up a new goal
+                    Create a new goal
                   </h3>
                   <p className="text-xs text-muted-foreground dark:text-slate-400">
-                    Define what you are saving for and let ONE calculate the pace.
+                    Set your target amount and timeline to calculate your monthly savings pace.
                   </p>
                 </div>
               </div>
@@ -145,7 +145,7 @@ export function CreateGoalModal({ isOpen, onClose, onSubmit }: CreateGoalModalPr
             {/* Quick Inspiration Presets */}
             <div className="mt-5">
               <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground dark:text-slate-400">
-                Quick Inspiration
+                Templates
               </label>
               <div className="mt-2 flex flex-wrap gap-2">
                 {PRESETS.map((p) => (

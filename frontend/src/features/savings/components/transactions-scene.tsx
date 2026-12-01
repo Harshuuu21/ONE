@@ -4,8 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { currency, Transaction } from '@/lib/one-data';
 import { SceneHeader } from '@/components/common/scene-header';
-import { Search, Sparkles, RefreshCw } from 'lucide-react';
-import { OneOrb } from '@/components/common/one-mark';
+import { Search, TrendingUp, RefreshCw, ShieldCheck } from 'lucide-react';
 import { SavingsService } from '../services/savings.service';
 
 import {
@@ -51,13 +50,15 @@ export function TransactionsScene() {
         subtitle="Every transaction is automatically categorized and analyzed for unusual spending patterns."
       />
 
-      {/* AI Intelligence Card */}
-      <div className="mb-6 flex items-start gap-4 rounded-3xl border border-primary/30 bg-accent p-6">
-        <OneOrb size={32} />
+      {/* Account Aggregator Sync Summary */}
+      <div className="mb-6 flex items-center gap-3.5 rounded-2xl border border-border bg-card px-5 py-4">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <ShieldCheck className="size-4" />
+        </div>
         <div>
-          <p className="font-medium text-accent-foreground">Spending Insights</p>
-          <p className="mt-1 text-sm leading-relaxed text-accent-foreground/80 text-pretty">
-            Automated statement sync active. Normalized across linked Account Aggregator institutions.
+          <p className="text-sm font-medium text-foreground">Account Aggregator Sync</p>
+          <p className="text-xs text-muted-foreground">
+            Statements normalized and categorized across your linked institutions.
           </p>
         </div>
       </div>
@@ -142,13 +143,13 @@ export function TransactionsScene() {
 
                 </div>
               </div>
-              <p className={`font-serif text-lg font-medium ${tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground'}`}>
+              <p className={`font-mono text-base font-semibold tabular-nums ${tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground'}`}>
                 {tx.type === 'income' ? '+' : '-'}{currency(tx.amount)}
               </p>
             </div>
             {tx.aiInsight && (
-              <div className="mt-2 flex items-start gap-2 rounded-xl bg-accent/50 p-3 text-xs text-accent-foreground">
-                <Sparkles className="size-3.5 shrink-0 mt-0.5" />
+              <div className="mt-2 flex items-start gap-2 rounded-xl border border-border/60 bg-muted/40 p-3 text-xs text-muted-foreground">
+                <TrendingUp className="size-3.5 shrink-0 mt-0.5 text-primary" />
                 <p>{tx.aiInsight}</p>
               </div>
             )}

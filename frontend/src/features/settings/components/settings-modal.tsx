@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { Settings, X, Shield, Moon, Bell, CreditCard, User, Database, Building2, Sparkles } from 'lucide-react'
+import { Settings, X, Shield, Moon, Bell, CreditCard, User, Database, Building2, SlidersHorizontal } from 'lucide-react'
 import { DemoDataSettings } from './DemoDataSettings'
 import { ThemeSegmentedControl } from '@/components/common/ThemeToggle'
 
@@ -11,7 +11,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
   
   const TABS = [
     { label: 'Account', icon: User },
-    { label: 'Demo Data', icon: Sparkles },
+    { label: 'Demo Data', icon: SlidersHorizontal },
     { label: 'Preferences', icon: Moon },
     { label: 'Notifications', icon: Bell },
     { label: 'Security', icon: Shield },
@@ -121,7 +121,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
                     </div>
 
                     <div className="space-y-4">
-                      <h4 className="text-sm font-semibold">AI Consent</h4>
+                      <h4 className="text-sm font-semibold">Analytics Consent</h4>
                       <div className="bg-background border border-border p-4 rounded-2xl flex items-center justify-between">
                         <div className="space-y-1">
                           <p className="text-sm font-medium">Financial Data Analysis</p>
@@ -149,7 +149,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
                       <h4 className="text-sm font-semibold">Consent History</h4>
                       <div className="text-xs text-muted-foreground space-y-2 pl-1 border-l-2 border-border ml-2">
                         <p>• Connected HDFC Bank via AA (Oct 21, 2023)</p>
-                        <p>• Granted AI Analysis Consent (Oct 21, 2023)</p>
+                        <p>• Granted Financial Analysis Consent (Oct 21, 2023)</p>
                         <p>• Completed Identity Verification (Oct 21, 2023)</p>
                       </div>
                     </div>

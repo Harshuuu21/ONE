@@ -282,7 +282,7 @@ export class GoalService {
       currentAmount: saved,
       target, // frontend alias
       saved,  // frontend alias
-      category: goal.category || 'General',
+      category: goal.category && goal.category.toLowerCase() !== 'general' ? goal.category : 'Savings',
       deadline: goal.deadline,
       status: goal.status || (saved >= target ? 'COMPLETED' : 'IN_PROGRESS'),
       isCompleted: goal.isCompleted || saved >= target,
@@ -468,8 +468,8 @@ export class GoalService {
       description: input.description || '',
       monthly,
       etaMonths,
-      image: input.image || GoalService.defaultImageForCategory(input.category || 'General'),
-      emoji: input.emoji || GoalService.defaultEmojiForCategory(input.category || 'General'),
+      image: input.image || GoalService.defaultImageForCategory(input.category || 'Savings'),
+      emoji: input.emoji || GoalService.defaultEmojiForCategory(input.category || 'Savings'),
       tone: input.tone || `Targeting ${monthYear}`,
     };
 
@@ -480,7 +480,7 @@ export class GoalService {
       description: JSON.stringify(metadata),
       targetAmount: target,
       currentAmount: current,
-      category: input.category || 'General',
+      category: input.category && input.category.toLowerCase() !== 'general' ? input.category : 'Savings',
       deadline,
       status: current >= target ? 'COMPLETED' : 'IN_PROGRESS',
       isCompleted: current >= target,

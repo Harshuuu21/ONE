@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Sparkles, TrendingUp, Clock, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { X, TrendingUp, Clock, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils/currency';
 import type { Goal } from '../types';
 
@@ -70,11 +70,11 @@ export function GoalForecastModal({ goal, onClose, onApplyPace }: GoalForecastMo
           <div className="flex items-center justify-between border-b border-border pb-4 dark:border-white/10">
             <div className="flex items-center gap-3">
               <div className="flex size-10 items-center justify-center rounded-2xl bg-teal-500/10 text-teal-600 dark:bg-teal-500/20 dark:text-teal-400">
-                <Sparkles className="size-5" />
+                <TrendingUp className="size-5" />
               </div>
               <div>
                 <h3 className="font-serif text-xl font-semibold text-foreground dark:text-white">
-                  AI Goal Forecasting
+                  Goal Forecasting
                 </h3>
                 <p className="text-xs text-muted-foreground dark:text-slate-400">
                   Simulate pace changes and see your new finish line.
@@ -162,8 +162,8 @@ export function GoalForecastModal({ goal, onClose, onApplyPace }: GoalForecastMo
           {/* Impact Banner */}
           <div className="mt-5 rounded-2xl bg-gradient-to-r from-teal-500/15 to-emerald-500/15 p-4 border border-teal-500/20 text-center">
             <p className="text-sm font-medium text-foreground dark:text-white">
-              🎉 By adding <span className="font-bold text-teal-600 dark:text-teal-300">{formatCurrency(boostAmount)}/month</span>, you reach this goal{' '}
-              <strong className="text-teal-600 dark:text-teal-300 underline">{monthsSaved} months earlier</strong> ({newMonthYear} instead of {currentMonthYear})!
+              By adding <span className="font-bold text-teal-600 dark:text-teal-300">{formatCurrency(boostAmount)}/month</span>, you reach this goal{' '}
+              <strong className="text-teal-600 dark:text-teal-300 underline">{monthsSaved} months earlier</strong> ({newMonthYear} instead of {currentMonthYear}).
             </p>
           </div>
 

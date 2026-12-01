@@ -20,7 +20,6 @@ import {
   Check,
   X,
   AlertCircle,
-  Sparkles,
   RefreshCw,
 } from 'lucide-react';
 import { SpendingCategory, CategoryCorrectionResponse } from '../types';
@@ -255,12 +254,11 @@ export function TransactionCategoryEditor({
           <div className="flex items-start justify-between border-b border-border dark:border-white/10 pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-500/10 px-2.5 py-0.5 text-xs font-medium text-teal-600 dark:text-teal-400 border border-teal-500/20">
-                  <Sparkles className="h-3 w-3" />
-                  Category Intelligence
+                <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+                  Category Classification
                 </span>
                 {transaction.isManuallyCorrected && (
-                  <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                  <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400 border border-amber-500/20">
                     Manually Corrected
                   </span>
                 )}
@@ -354,8 +352,8 @@ export function TransactionCategoryEditor({
           {/* Merchant Learning Checkbox */}
           <div className="mt-5 border-t border-border dark:border-white/10 pt-4">
             {isPersonalUpi ? (
-              <div className="flex items-start gap-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 p-3 text-xs text-amber-300">
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
+              <div className="flex items-start gap-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 p-3 text-xs text-amber-800 dark:text-amber-300">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
                 <span>
                   This transfer was made to an ambiguous personal UPI handle (e.g. mobile number or consumer VPA). To preserve financial integrity, persistent merchant learning cannot be applied to personal peer handles.
                 </span>
@@ -366,7 +364,7 @@ export function TransactionCategoryEditor({
                   type="checkbox"
                   checked={rememberMapping}
                   onChange={(e) => setRememberMapping(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-700 bg-slate-800 text-teal-500 focus:ring-teal-400"
+                  className="mt-0.5 h-4 w-4 rounded border-border bg-background text-primary focus:ring-primary"
                 />
                 <div>
                   <span className="text-sm font-medium text-foreground dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-300 transition">
@@ -402,7 +400,7 @@ export function TransactionCategoryEditor({
               type="button"
               onClick={handleSave}
               disabled={loading}
-              className="inline-flex items-center gap-2 rounded-xl bg-teal-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-teal-400 active:scale-95 transition disabled:opacity-50 shadow-lg shadow-teal-500/20"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-95 active:scale-95 transition disabled:opacity-50 shadow-sm"
             >
               {loading ? (
                 <>

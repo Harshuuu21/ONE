@@ -57,6 +57,7 @@ export const insights: Insight[] = [
 export type Goal = {
   id: string
   title: string
+  category: string
   emoji?: string
   image: string
   saved: number
@@ -70,6 +71,7 @@ export const goals: Goal[] = [
   {
     id: 'japan',
     title: 'Two weeks in Japan',
+    category: 'Travel',
     image: '/goal-japan.png',
     saved: 4200,
     target: 7800,
@@ -80,6 +82,7 @@ export const goals: Goal[] = [
   {
     id: 'emergency',
     title: 'Peace of mind fund',
+    category: 'Emergency',
     image: '/goal-emergency.png',
     saved: 9100,
     target: 12000,
@@ -90,6 +93,7 @@ export const goals: Goal[] = [
   {
     id: 'studio',
     title: 'Home studio',
+    category: 'Living',
     image: '/goal-studio.png',
     saved: 1450,
     target: 5200,
@@ -100,6 +104,7 @@ export const goals: Goal[] = [
   {
     id: 'business',
     title: 'Launch the side studio',
+    category: 'Passion',
     image: '/goal-business.png',
     saved: 2600,
     target: 10000,
@@ -292,10 +297,10 @@ export const pillars = [
   {
     id: 'briefing',
     name: 'Intelligence',
-    label: 'AI Briefing',
+    label: 'Daily Briefing',
     line: 'Understands what happened, why, and what to do next.',
   },
-  { id: 'goals', name: 'Goals', label: 'Life Goals', line: 'Save for dreams, not balances.' },
+  { id: 'goals', name: 'Goals', label: 'Life Goals', line: 'Save for milestones, not balances.' },
   {
     id: 'profile',
     name: 'Profile',
@@ -330,7 +335,7 @@ export const pillars = [
     id: 'transactions',
     name: 'Transactions',
     label: 'Transactions',
-    line: 'Smart tracking and AI observations.',
+    line: 'Automated tracking and spending analysis.',
   },
   {
     id: 'calendar',

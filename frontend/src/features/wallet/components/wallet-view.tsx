@@ -8,7 +8,7 @@ import { useAccountAggregator } from '@/features/account-aggregator';
 import { AAProviderSelector } from '@/features/account-aggregator/components/AAProviderSelector';
 import { AccountDiscoveryList } from '@/features/bank-accounts/components/AccountDiscoveryList';
 import { AAProvider } from '@/features/account-aggregator/types';
-import { ShieldCheck, X, Sparkles } from 'lucide-react';
+import { ShieldCheck, X } from 'lucide-react';
 import { useDemoData } from '@/hooks/useDemoData';
 
 

@@ -7,7 +7,7 @@ export const createGoalSchema = z.object({
     target: z.number().positive().optional(),
     currentAmount: z.number().nonnegative().optional().default(0),
     saved: z.number().nonnegative().optional(),
-    category: z.string().optional().default('General'),
+    category: z.string().optional().default('Savings'),
     deadline: z.string().optional(),
     description: z.string().optional(),
     monthly: z.number().positive().optional(),
