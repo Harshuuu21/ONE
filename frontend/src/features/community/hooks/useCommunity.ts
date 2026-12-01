@@ -53,22 +53,16 @@ export function useCommunity() {
     loadOverview();
   }, [loadOverview]);
 
-  const refreshSilently = useCallback(async () => {
-    try {
-      const fresh = await CommunityService.getOverview();
-      setOverview(fresh);
-      if (selectedPost) {
-        const updatedPost = fresh.posts.find((p) => p.id === selectedPost.id);
-        if (updatedPost) setSelectedPost(updatedPost);
-      }
-      if (selectedCircle) {
-        const updatedCircle = fresh.circles.find((c) => c.id === selectedCircle.id);
-        if (updatedCircle) setSelectedCircle(updatedCircle);
-      }
-    } catch {
-      // keep optimistic state
-    }
-  }, [selectedPost, selectedCircle]);
+  const syncFromCache = useCallback(() => {
+    const cached = CommunityService.getCachedOverview();
+    setOverview(cached);
+    setSelectedPost((prev) =>
+      prev ? cached.posts.find((p) => p.id === prev.id) || prev : null
+    );
+    setSelectedCircle((prev) =>
+      prev ? cached.circles.find((c) => c.id === prev.id) || prev : null
+    );
+  }, []);
 
   // Feed actions
   const handleCreatePost = useCallback(
@@ -76,22 +70,14 @@ export function useCommunity() {
       setActionLoading('create_post');
       try {
         const created = await CommunityService.createPost(payload);
-        setOverview((prev) =>
-          prev
-            ? {
-                ...prev,
-                posts: [created, ...prev.posts],
-              }
-            : prev
-        );
+        syncFromCache();
         setIsCreatePostOpen(false);
-        await refreshSilently();
         return created;
       } finally {
         setActionLoading(null);
       }
     },
-    [refreshSilently]
+    [syncFromCache]
   );
 
   const handleToggleHelpful = useCallback(async (postId: string) => {
@@ -99,20 +85,12 @@ export function useCommunity() {
     try {
       const updated = await CommunityService.toggleHelpful(postId);
       if (updated) {
-        setOverview((prev) =>
-          prev
-            ? {
-                ...prev,
-                posts: prev.posts.map((p) => (p.id === postId ? updated : p)),
-              }
-            : prev
-        );
-        setSelectedPost((prev) => (prev?.id === postId ? updated : prev));
+        syncFromCache();
       }
     } finally {
       setActionLoading(null);
     }
-  }, []);
+  }, [syncFromCache]);
 
   const handleAddReply = useCallback(
     async (postId: string, content: string) => {
@@ -120,41 +98,26 @@ export function useCommunity() {
       try {
         const result = await CommunityService.addReply(postId, content);
         if (result?.post) {
-          setOverview((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  posts: prev.posts.map((p) => (p.id === postId ? result.post : p)),
-                }
-              : prev
-          );
+          syncFromCache();
           setSelectedPost(result.post);
-          await refreshSilently();
         }
       } finally {
         setActionLoading(null);
       }
     },
-    [refreshSilently]
+    [syncFromCache]
   );
 
   const handleDeletePost = useCallback(async (postId: string) => {
     setActionLoading(`delete_post_${postId}`);
     try {
       await CommunityService.deletePost(postId);
-      setOverview((prev) =>
-        prev
-          ? {
-              ...prev,
-              posts: prev.posts.filter((p) => p.id !== postId),
-            }
-          : prev
-      );
+      syncFromCache();
       setSelectedPost((prev) => (prev?.id === postId ? null : prev));
     } finally {
       setActionLoading(null);
     }
-  }, []);
+  }, [syncFromCache]);
 
   // Lending actions
   const handleCreateBorrowRequest = useCallback(
@@ -162,21 +125,14 @@ export function useCommunity() {
       setActionLoading('create_borrow');
       try {
         const created = await CommunityService.createBorrowRequest(payload);
-        setOverview((prev) =>
-          prev
-            ? {
-                ...prev,
-                lendingRequests: [created, ...prev.lendingRequests],
-              }
-            : prev
-        );
+        syncFromCache();
         setIsBorrowModalOpen(false);
         return created;
       } finally {
         setActionLoading(null);
       }
     },
-    []
+    [syncFromCache]
   );
 
   const handleBackRequest = useCallback(
@@ -185,48 +141,25 @@ export function useCommunity() {
       try {
         const updated = await CommunityService.backRequest(requestId, amount);
         if (updated) {
-          setOverview((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  lendingRequests: prev.lendingRequests.map((r) =>
-                    r.id === requestId ? updated : r
-                  ),
-                  lendingSummary: {
-                    ...prev.lendingSummary,
-                    trustCircle: prev.lendingSummary.trustCircle + 1,
-                    activelyBacking: prev.lendingSummary.activelyBacking + 1,
-                    totalBacked: prev.lendingSummary.totalBacked + amount,
-                  },
-                }
-              : prev
-          );
-          await refreshSilently();
+          syncFromCache();
         }
         return updated;
       } finally {
         setActionLoading(null);
       }
     },
-    [refreshSilently]
+    [syncFromCache]
   );
 
   const handleCancelBorrowRequest = useCallback(async (requestId: string) => {
     setActionLoading(`cancel_${requestId}`);
     try {
       await CommunityService.cancelRequest(requestId);
-      setOverview((prev) =>
-        prev
-          ? {
-              ...prev,
-              lendingRequests: prev.lendingRequests.filter((r) => r.id !== requestId),
-            }
-          : prev
-      );
+      syncFromCache();
     } finally {
       setActionLoading(null);
     }
-  }, []);
+  }, [syncFromCache]);
 
   // Circle actions
   const handleCreateCircle = useCallback(
@@ -234,22 +167,14 @@ export function useCommunity() {
       setActionLoading('create_circle');
       try {
         const created = await CommunityService.createCircle(payload);
-        setOverview((prev) =>
-          prev
-            ? {
-                ...prev,
-                circles: [created, ...prev.circles],
-              }
-            : prev
-        );
+        syncFromCache();
         setIsCreateCircleOpen(false);
-        await refreshSilently();
         return created;
       } finally {
         setActionLoading(null);
       }
     },
-    [refreshSilently]
+    [syncFromCache]
   );
 
   const handleToggleJoinCircle = useCallback(async (circleId: string) => {
@@ -257,20 +182,12 @@ export function useCommunity() {
     try {
       const updated = await CommunityService.toggleJoinCircle(circleId);
       if (updated) {
-        setOverview((prev) =>
-          prev
-            ? {
-                ...prev,
-                circles: prev.circles.map((c) => (c.id === circleId ? updated : c)),
-              }
-            : prev
-        );
-        setSelectedCircle((prev) => (prev?.id === circleId ? updated : prev));
+        syncFromCache();
       }
     } finally {
       setActionLoading(null);
     }
-  }, []);
+  }, [syncFromCache]);
 
   const handleContributeToCircle = useCallback(
     async (circleId: string, amount: number, note?: string) => {
@@ -278,23 +195,14 @@ export function useCommunity() {
       try {
         const updated = await CommunityService.contributeToCircle(circleId, amount, note);
         if (updated) {
-          setOverview((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  circles: prev.circles.map((c) => (c.id === circleId ? updated : c)),
-                }
-              : prev
-          );
-          setSelectedCircle((prev) => (prev?.id === circleId ? updated : prev));
-          await refreshSilently();
+          syncFromCache();
         }
         return updated;
       } finally {
         setActionLoading(null);
       }
     },
-    [refreshSilently]
+    [syncFromCache]
   );
 
   const filteredPosts = useMemo(() => {

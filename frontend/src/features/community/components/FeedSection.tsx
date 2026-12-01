@@ -149,6 +149,17 @@ export function FeedSection({
                 {c.excerpt}
               </p>
 
+              {c.replyList && c.replyList.length > 0 && (
+                <div className="mt-3.5 rounded-2xl border border-border/60 bg-background/60 px-3.5 py-2.5 text-xs">
+                  <span className="font-semibold text-foreground">
+                    {c.replyList[c.replyList.length - 1].author}:{' '}
+                  </span>
+                  <span className="text-muted-foreground line-clamp-1">
+                    {c.replyList[c.replyList.length - 1].content}
+                  </span>
+                </div>
+              )}
+
               <div className="mt-4 flex items-center gap-4 text-sm text-muted-foreground">
                 <button
                   type="button"

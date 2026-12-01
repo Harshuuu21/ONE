@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Heart, MessageCircle, Send, Trash2 } from 'lucide-react';
 import { MemberAvatar } from './MemberAvatar';
@@ -35,6 +35,16 @@ export function PostDetailModal({
   actionLoading,
 }: PostDetailModalProps) {
   const [replyText, setReplyText] = useState('');
+  const repliesEndRef = useRef<HTMLDivElement | null>(null);
+  const prevReplyCountRef = useRef<number>(0);
+
+  useEffect(() => {
+    const count = post?.replyList?.length || 0;
+    if (count > prevReplyCountRef.current && prevReplyCountRef.current > 0) {
+      repliesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    prevReplyCountRef.current = count;
+  }, [post?.replyList?.length]);
 
   if (!post) return null;
 
@@ -157,6 +167,7 @@ export function PostDetailModal({
                       <p className="mt-2 text-sm text-foreground/90 leading-relaxed">{rep.content}</p>
                     </div>
                   ))}
+                  <div ref={repliesEndRef} />
                 </div>
               )}
             </div>

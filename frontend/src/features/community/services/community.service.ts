@@ -308,6 +308,11 @@ function readLocalCache(): CommunityOverview {
     if (raw) {
       const parsed = JSON.parse(raw) as CommunityOverview;
       if (parsed && Array.isArray(parsed.posts) && Array.isArray(parsed.lendingRequests)) {
+        parsed.posts = parsed.posts.map((p) => ({
+          ...p,
+          replyList: Array.isArray(p.replyList) ? p.replyList : [],
+          replies: Array.isArray(p.replyList) ? p.replyList.length : p.replies || 0,
+        }));
         return parsed;
       }
     }
@@ -317,6 +322,71 @@ function readLocalCache(): CommunityOverview {
   const initial = buildDefaultOverview();
   writeLocalCache(initial);
   return initial;
+}
+
+function mergeServerWithLocal(server: CommunityOverview, local: CommunityOverview): CommunityOverview {
+  // Preserve any local-only posts (created offline/demo mode)
+  const serverPostIds = new Set(server.posts.map((p) => p.id));
+  const localOnlyPosts = local.posts.filter(
+    (p) => p.id.startsWith('post_local_') && !serverPostIds.has(p.id)
+  );
+
+  // Merge local replies & helpful toggles onto matching posts
+  const localPostMap = new Map(local.posts.map((p) => [p.id, p]));
+  const mergedServerPosts = server.posts.map((sp) => {
+    const lp = localPostMap.get(sp.id);
+    if (!lp) return sp;
+    const serverReplyIds = new Set((sp.replyList || []).map((r) => r.id));
+    const localOnlyReplies = (lp.replyList || []).filter(
+      (r) => r.id.startsWith('rep_local_') && !serverReplyIds.has(r.id)
+    );
+    const mergedReplies = [...(sp.replyList || []), ...localOnlyReplies];
+    return {
+      ...sp,
+      replyList: mergedReplies,
+      replies: mergedReplies.length,
+      helped: Math.max(sp.helped, lp.helped),
+      isHelpfulByMe: Boolean(sp.isHelpfulByMe || lp.isHelpfulByMe),
+    };
+  });
+
+  // Preserve local-only lending requests and circle creations
+  const serverReqIds = new Set(server.lendingRequests.map((r) => r.id));
+  const localOnlyReqs = local.lendingRequests.filter(
+    (r) => r.id.startsWith('lend_local_') && !serverReqIds.has(r.id)
+  );
+  const localReqMap = new Map(local.lendingRequests.map((r) => [r.id, r]));
+  const mergedServerReqs = server.lendingRequests.map((sr) => {
+    const lr = localReqMap.get(sr.id);
+    if (!lr || (lr.myContribution || 0) <= (sr.myContribution || 0)) return sr;
+    return lr;
+  });
+
+  const serverCircleIds = new Set(server.circles.map((c) => c.id));
+  const localOnlyCircles = local.circles.filter(
+    (c) => c.id.startsWith('circle_local_') && !serverCircleIds.has(c.id)
+  );
+  const localCircleMap = new Map(local.circles.map((c) => [c.id, c]));
+  const mergedServerCircles = server.circles.map((sc) => {
+    const lc = localCircleMap.get(sc.id);
+    if (!lc) return sc;
+    return lc.totalContributions > sc.totalContributions ? lc : sc;
+  });
+
+  return {
+    ...server,
+    posts: [...localOnlyPosts, ...mergedServerPosts],
+    lendingRequests: [...localOnlyReqs, ...mergedServerReqs],
+    lendingSummary:
+      local.lendingSummary.totalBacked > server.lendingSummary.totalBacked
+        ? local.lendingSummary
+        : server.lendingSummary,
+    circles: [...localOnlyCircles, ...mergedServerCircles],
+    leaderboard:
+      local.leaderboard.myScore > server.leaderboard.myScore
+        ? local.leaderboard
+        : server.leaderboard,
+  };
 }
 
 function writeLocalCache(state: CommunityOverview) {
@@ -360,7 +430,12 @@ export class CommunityService {
     return headers;
   }
 
+  static getCachedOverview(): CommunityOverview {
+    return readLocalCache();
+  }
+
   static async getOverview(): Promise<CommunityOverview> {
+    const local = readLocalCache();
     try {
       const res = await fetch(`${API_BASE}/community/overview`, {
         headers: this.getHeaders(),
@@ -369,14 +444,15 @@ export class CommunityService {
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data) {
-          writeLocalCache(json.data);
-          return json.data;
+          const merged = mergeServerWithLocal(json.data, local);
+          writeLocalCache(merged);
+          return merged;
         }
       }
     } catch {
       // fall through to local cache
     }
-    return readLocalCache();
+    return local;
   }
 
   static async createPost(payload: CreatePostPayload): Promise<CommunityPost> {
@@ -462,7 +538,7 @@ export class CommunityService {
   static async addReply(
     postId: string,
     content: string
-  ): Promise<{ post: CommunityPost; reply: CommunityReply } | null> {
+  ): Promise<{ post: CommunityPost; reply: CommunityReply; synced: boolean } | null> {
     try {
       const res = await fetch(`${API_BASE}/community/posts/${postId}/replies`, {
         method: 'POST',
@@ -476,7 +552,7 @@ export class CommunityService {
           const state = readLocalCache();
           state.posts = state.posts.map((p) => (p.id === postId ? json.data.post : p));
           writeLocalCache(recomputeLeaderboard(state, 1));
-          return json.data;
+          return { ...json.data, synced: true };
         }
       }
     } catch {
@@ -508,7 +584,7 @@ export class CommunityService {
 
     if (!updatedPost) return null;
     writeLocalCache(recomputeLeaderboard(state, 1));
-    return { post: updatedPost, reply };
+    return { post: updatedPost, reply, synced: false };
   }
 
   static async deletePost(postId: string): Promise<boolean> {

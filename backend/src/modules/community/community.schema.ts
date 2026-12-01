@@ -32,7 +32,7 @@ export const createReplySchema = z.object({
     id: z.string().min(1),
   }),
   body: z.object({
-    content: z.string().trim().min(2, 'Reply cannot be empty').max(600),
+    content: z.string().trim().min(1, 'Reply cannot be empty').max(600),
   }),
 });
 

@@ -83,7 +83,7 @@ export function CommunityScene() {
   ];
 
   return (
-    <div className="pb-20">
+    <div className="pb-32">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <SceneHeader
           eyebrow="Community"
