@@ -56,9 +56,40 @@ export const contributeCircleSchema = z.object({
   }),
 });
 
+export const createGroupSchema = z.object({
+  body: z.object({
+    name: z.string().trim().min(3, 'Group name must be at least 3 characters').max(80),
+    topic: z.enum(['Shopping', 'Hoteling', 'Stocks', 'Travel', 'Tech', 'Housing', 'Lifestyle']),
+    description: z.string().trim().min(8, 'Description must be at least 8 characters').max(400),
+  }),
+});
+
+export const createGroupThreadSchema = z.object({
+  params: z.object({
+    id: z.string().min(1),
+  }),
+  body: z.object({
+    title: z.string().trim().min(3, 'Subject must be at least 3 characters').max(140),
+    content: z.string().trim().min(4, 'Message must be at least 4 characters').max(1500),
+  }),
+});
+
+export const createGroupThreadReplySchema = z.object({
+  params: z.object({
+    id: z.string().min(1),
+    threadId: z.string().min(1),
+  }),
+  body: z.object({
+    content: z.string().trim().min(1, 'Reply cannot be empty').max(600),
+  }),
+});
+
 export type CreateLendingRequestInput = z.infer<typeof createLendingRequestSchema>['body'];
 export type ContributeLendingInput = z.infer<typeof contributeLendingSchema>['body'];
 export type CreatePostInput = z.infer<typeof createPostSchema>['body'];
 export type CreateReplyInput = z.infer<typeof createReplySchema>['body'];
 export type CreateCircleInput = z.infer<typeof createCircleSchema>['body'];
 export type ContributeCircleInput = z.infer<typeof contributeCircleSchema>['body'];
+export type CreateGroupInput = z.infer<typeof createGroupSchema>['body'];
+export type CreateGroupThreadInput = z.infer<typeof createGroupThreadSchema>['body'];
+export type CreateGroupThreadReplyInput = z.infer<typeof createGroupThreadReplySchema>['body'];

@@ -97,7 +97,41 @@ async function runCommunityTests() {
   assert.ok(lb.myScore > 824, 'User reputation score should increase from contributions');
   console.log(`  ✓ Leaderboard updated live (Rank #${lb.myRank}, Score ${lb.myScore}).`);
 
-  console.log('\n=== ALL 5 COMMUNITY MODULE TESTS PASSED! ===');
+  // 6. Interest-based discussion groups
+  console.log('6. Testing interest-based topic groups...');
+  const stocksGroups = await CommunityService.listGroups(userA, 'Stocks');
+  assert.ok(stocksGroups.length >= 1, 'Should find Stocks topic group');
+
+  const customGroup = await CommunityService.createGroup(userA, {
+    name: 'Luxury Hoteling Points Club',
+    topic: 'Hoteling',
+    description: 'Comparing Taj InnerCircle, Marriott Bonvoy, and dining privileges across India.',
+  });
+  assert.equal(customGroup.isJoined, true);
+
+  const threadRes = await CommunityService.createGroupThread(userA, customGroup.id, {
+    title: 'Weekend staycation value in Udaipur',
+    content: 'Comparing off-peak point redemptions vs direct member rates.',
+  });
+  assert.equal(threadRes.group.threads.length, 1);
+
+  const replyRes = await CommunityService.addGroupThreadReply(userB, customGroup.id, threadRes.thread.id, {
+    content: 'Direct member rate plus breakfast beat points value by 20% last week.',
+  });
+  assert.equal(replyRes.thread.replies, 1);
+
+  let groupForbidden = false;
+  try {
+    await CommunityService.deleteGroupThread(userB, customGroup.id, threadRes.thread.id);
+  } catch {
+    groupForbidden = true;
+  }
+  assert.equal(groupForbidden, true, 'Non-author should not delete group thread');
+
+  await CommunityService.deleteGroupThread(userA, customGroup.id, threadRes.thread.id);
+  console.log('  ✓ Interest groups, threads, replies, and ABAC guard passed.');
+
+  console.log('\n=== ALL 6 COMMUNITY MODULE TESTS PASSED! ===');
 }
 
 runCommunityTests().catch((err) => {

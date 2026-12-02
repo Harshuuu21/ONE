@@ -171,4 +171,87 @@ export class CommunityController {
       next(error);
     }
   }
+
+  static async listGroups(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const userId = req.user?.id || 'demo-user';
+      const topic = typeof req.query.topic === 'string' ? req.query.topic : undefined;
+      const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+      const groups = await CommunityService.listGroups(userId, topic, search);
+      return sendSuccess(res, groups, 'Interest groups retrieved');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async createGroup(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const group = await CommunityService.createGroup(req.user!.id, req.body);
+      return sendSuccess(res, group, 'Interest group created', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async toggleJoinGroup(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const group = await CommunityService.toggleJoinGroup(req.user!.id, req.params.id as string);
+      return sendSuccess(res, group, 'Group membership updated');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async createGroupThread(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const result = await CommunityService.createGroupThread(
+        req.user!.id,
+        req.params.id as string,
+        req.body
+      );
+      return sendSuccess(res, result, 'Discussion thread posted', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async toggleGroupThreadHelpful(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const result = await CommunityService.toggleGroupThreadHelpful(
+        req.user!.id,
+        req.params.id as string,
+        req.params.threadId as string
+      );
+      return sendSuccess(res, result, 'Thread vote updated');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async addGroupThreadReply(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const result = await CommunityService.addGroupThreadReply(
+        req.user!.id,
+        req.params.id as string,
+        req.params.threadId as string,
+        req.body
+      );
+      return sendSuccess(res, result, 'Thread reply posted', 201);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async deleteGroupThread(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const group = await CommunityService.deleteGroupThread(
+        req.user!.id,
+        req.params.id as string,
+        req.params.threadId as string
+      );
+      return sendSuccess(res, group, 'Thread deleted');
+    } catch (error) {
+      next(error);
+    }
+  }
 }

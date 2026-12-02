@@ -9,6 +9,9 @@ import {
   createReplySchema,
   createCircleSchema,
   contributeCircleSchema,
+  createGroupSchema,
+  createGroupThreadSchema,
+  createGroupThreadReplySchema,
 } from './community.schema.js';
 
 const router = Router();
@@ -35,5 +38,14 @@ router.get('/circles', optionalAuth, CommunityController.listCircles);
 router.post('/circles', requireAuth, validateRequest(createCircleSchema), CommunityController.createCircle);
 router.post('/circles/:id/join', requireAuth, CommunityController.toggleJoinCircle);
 router.post('/circles/:id/contribute', requireAuth, validateRequest(contributeCircleSchema), CommunityController.contributeToCircle);
+
+// Interest-Based Discussion Groups (Shopping, Hoteling, Stocks, etc.)
+router.get('/groups', optionalAuth, CommunityController.listGroups);
+router.post('/groups', requireAuth, validateRequest(createGroupSchema), CommunityController.createGroup);
+router.post('/groups/:id/join', requireAuth, CommunityController.toggleJoinGroup);
+router.post('/groups/:id/threads', requireAuth, validateRequest(createGroupThreadSchema), CommunityController.createGroupThread);
+router.post('/groups/:id/threads/:threadId/helpful', requireAuth, CommunityController.toggleGroupThreadHelpful);
+router.post('/groups/:id/threads/:threadId/replies', requireAuth, validateRequest(createGroupThreadReplySchema), CommunityController.addGroupThreadReply);
+router.delete('/groups/:id/threads/:threadId', requireAuth, CommunityController.deleteGroupThread);
 
 export default router;

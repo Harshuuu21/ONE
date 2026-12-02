@@ -7,6 +7,9 @@ import {
   CreateReplyInput,
   CreateCircleInput,
   ContributeCircleInput,
+  CreateGroupInput,
+  CreateGroupThreadInput,
+  CreateGroupThreadReplyInput,
 } from './community.schema.js';
 import { NotFoundError, BadRequestError, ForbiddenError } from '../../shared/errors/index.js';
 import { generateCommunities } from '../demo-data/generators/community.generator.js';
@@ -240,6 +243,35 @@ const INITIAL_POOL_REQUESTS: PoolRequestItem[] = [
   },
 ];
 
+export type GroupTopic = 'Shopping' | 'Hoteling' | 'Stocks' | 'Travel' | 'Tech' | 'Housing' | 'Lifestyle';
+
+export interface GroupThreadItem {
+  id: string;
+  authorId: string;
+  author: string;
+  avatar: string;
+  reputationTitle: string;
+  title: string;
+  content: string;
+  helped: number;
+  helpfulUserIds: string[];
+  replies: number;
+  replyList: PostReplyItem[];
+  createdAt: string;
+}
+
+export interface InterestGroupItem {
+  id: string;
+  name: string;
+  topic: GroupTopic;
+  description: string;
+  createdBy: string;
+  memberCount: number;
+  joinedUserIds: string[];
+  threads: GroupThreadItem[];
+  createdAt: string;
+}
+
 const PEER_LEADERBOARD_BASE = [
   { id: 'peer_priya', name: 'Priya S.', title: 'Trusted Lender', score: 868, badges: 4 },
   { id: 'peer_rohan', name: 'Rohan M.', title: 'Steady Builder', score: 812, badges: 3 },
@@ -248,11 +280,280 @@ const PEER_LEADERBOARD_BASE = [
   { id: 'peer_theo', name: 'Theo K.', title: 'Consistent Saver', score: 745, badges: 2 },
 ];
 
+const INITIAL_GROUPS: InterestGroupItem[] = [
+  {
+    id: 'grp_shopping',
+    name: 'Smart Shopping & Deals',
+    topic: 'Shopping',
+    description:
+      'Compare credit card reward multipliers, track festive sale price history, and share honest reviews before big purchases.',
+    createdBy: 'Lena M.',
+    memberCount: 342,
+    joinedUserIds: [],
+    createdAt: new Date(Date.now() - 86400000 * 14).toISOString(),
+    threads: [
+      {
+        id: 'gth_shop_1',
+        authorId: 'peer_lena',
+        author: 'Lena M.',
+        avatar: '/person-lena.png',
+        reputationTitle: 'Mentor',
+        title: 'Best voucher stacking tricks for electronics & groceries',
+        content:
+          'Buying gift vouchers via reward portals before checkout consistently saves 4-6% on monthly Blinkit, Amazon, and BigBasket orders without waiting for seasonal sales.',
+        helped: 47,
+        helpfulUserIds: [],
+        replies: 2,
+        createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+        replyList: [
+          {
+            id: 'grep_101',
+            authorId: 'peer_daniel',
+            author: 'Daniel R.',
+            reputationTitle: 'Reliable',
+            content: 'Combining instant bank discounts with reward vouchers saved me ₹4,200 on an appliance last month.',
+            createdAt: new Date(Date.now() - 86400000).toISOString(),
+          },
+          {
+            id: 'grep_102',
+            authorId: 'peer_priya',
+            author: 'Priya S.',
+            reputationTitle: 'Trusted Lender',
+            content: 'Always check price trackers too so discounted MRP isn’t inflated first.',
+            createdAt: new Date(Date.now() - 3600000 * 10).toISOString(),
+          },
+        ],
+      },
+      {
+        id: 'gth_shop_2',
+        authorId: 'peer_theo',
+        author: 'Theo K.',
+        avatar: '/person-theo.png',
+        reputationTitle: 'Steady Builder',
+        title: '24-hour cooling-off rule for impulse cart items',
+        content:
+          'Leaving non-essential shopping items in the cart for 24 hours cut my monthly impulse orders by nearly half.',
+        helped: 29,
+        helpfulUserIds: [],
+        replies: 0,
+        createdAt: new Date(Date.now() - 86400000 * 4).toISOString(),
+        replyList: [],
+      },
+    ],
+  },
+  {
+    id: 'grp_hoteling',
+    name: 'Hoteling, Stays & Dining',
+    topic: 'Hoteling',
+    description:
+      'Discuss boutique hotels, loyalty point redemptions, weekend staycations, dining offers, and getting luxury experiences at fair prices.',
+    createdBy: 'Rohan M.',
+    memberCount: 289,
+    joinedUserIds: [],
+    createdAt: new Date(Date.now() - 86400000 * 18).toISOString(),
+    threads: [
+      {
+        id: 'gth_hotel_1',
+        authorId: 'peer_rohan',
+        author: 'Rohan M.',
+        avatar: '/person-theo.png',
+        reputationTitle: 'Steady Builder',
+        title: 'Goa & Coorg boutique stays under ₹6,500/night worth every rupee',
+        content:
+          'Booking shoulder-season weekdays directly with heritage homestays instead of aggregators got us complimentary breakfast and room upgrades in Coorg.',
+        helped: 64,
+        helpfulUserIds: [],
+        replies: 1,
+        createdAt: new Date(Date.now() - 86400000 * 1.5).toISOString(),
+        replyList: [
+          {
+            id: 'grep_201',
+            authorId: 'peer_amara',
+            author: 'Amara O.',
+            reputationTitle: 'Trusted Lender',
+            content: 'Direct booking also waives platform convenience fees and gives flexible check-out.',
+            createdAt: new Date(Date.now() - 3600000 * 18).toISOString(),
+          },
+        ],
+      },
+      {
+        id: 'gth_hotel_2',
+        authorId: 'peer_amara',
+        author: 'Amara O.',
+        avatar: '/person-amara.png',
+        reputationTitle: 'Trusted Lender',
+        title: 'Hotel loyalty programs vs cashback cards — what actually pays better?',
+        content:
+          'For 4-6 trips a year, transferring points to hotel partners gave 1.8x value compared to flat cashback on Bengaluru & Mumbai stays.',
+        helped: 38,
+        helpfulUserIds: [],
+        replies: 0,
+        createdAt: new Date(Date.now() - 86400000 * 5).toISOString(),
+        replyList: [],
+      },
+    ],
+  },
+  {
+    id: 'grp_stocks',
+    name: 'Stocks & Long-Term Investing',
+    topic: 'Stocks',
+    description:
+      'Exchange views on Indian equities, Nifty 50 index SIPs, quarterly earnings, ETFs, asset allocation, and dividend compounding.',
+    createdBy: 'Priya S.',
+    memberCount: 518,
+    joinedUserIds: [],
+    createdAt: new Date(Date.now() - 86400000 * 21).toISOString(),
+    threads: [
+      {
+        id: 'gth_stock_1',
+        authorId: 'peer_priya',
+        author: 'Priya S.',
+        avatar: '/person-priya.png',
+        reputationTitle: 'Trusted Lender',
+        title: 'Core-satellite portfolio split: 70% Index ETFs + 30% direct equities',
+        content:
+          'Keeping 70% in low-cost Nifty 50 / Nifty Next 50 index funds removed daily chart stress while letting me research 6-8 high-conviction businesses in the remaining 30%.',
+        helped: 92,
+        helpfulUserIds: [],
+        replies: 2,
+        createdAt: new Date(Date.now() - 86400000 * 1).toISOString(),
+        replyList: [
+          {
+            id: 'grep_301',
+            authorId: 'peer_rohan',
+            author: 'Rohan M.',
+            reputationTitle: 'Steady Builder',
+            content: 'Rebalancing once every 6 months keeps sector concentration in check too.',
+            createdAt: new Date(Date.now() - 3600000 * 12).toISOString(),
+          },
+          {
+            id: 'grep_302',
+            authorId: 'peer_lena',
+            author: 'Lena M.',
+            reputationTitle: 'Mentor',
+            content: 'Low expense ratios compound silently over 10+ years.',
+            createdAt: new Date(Date.now() - 3600000 * 6).toISOString(),
+          },
+        ],
+      },
+      {
+        id: 'gth_stock_2',
+        authorId: 'peer_daniel',
+        author: 'Daniel R.',
+        avatar: '/person-daniel.png',
+        reputationTitle: 'Reliable',
+        title: 'How do you handle market dips without pausing SIPs?',
+        content:
+          'Automating SIP execution two days after salary credit helps treat red weeks as cheaper unit accumulation rather than panic.',
+        helped: 51,
+        helpfulUserIds: [],
+        replies: 0,
+        createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+        replyList: [],
+      },
+    ],
+  },
+  {
+    id: 'grp_travel',
+    name: 'Travel & Forex Optimization',
+    topic: 'Travel',
+    description:
+      'Share zero-forex card setups, flight alert tools, rail passes, and real trip budgets across India, Japan, Southeast Asia, and Europe.',
+    createdBy: 'Theo K.',
+    memberCount: 234,
+    joinedUserIds: [],
+    createdAt: new Date(Date.now() - 86400000 * 10).toISOString(),
+    threads: [
+      {
+        id: 'gth_travel_1',
+        authorId: 'peer_theo',
+        author: 'Theo K.',
+        avatar: '/person-theo.png',
+        reputationTitle: 'Steady Builder',
+        title: 'Zero-forex markup cards that actually work reliably in Tokyo & Kyoto',
+        content:
+          'Loaded a Suica card directly in Apple Wallet and paired it with a zero-forex debit card for rural cash ATMs — saved roughly ₹6,000 in conversion spreads.',
+        helped: 41,
+        helpfulUserIds: [],
+        replies: 0,
+        createdAt: new Date(Date.now() - 86400000 * 2.5).toISOString(),
+        replyList: [],
+      },
+    ],
+  },
+  {
+    id: 'grp_tech',
+    name: 'Tech, Gadgets & Setups',
+    topic: 'Tech',
+    description:
+      'Compare laptops, creator gear, desk setups, SaaS subscriptions, and whether upgrades justify their ROI.',
+    createdBy: 'Daniel R.',
+    memberCount: 196,
+    joinedUserIds: [],
+    createdAt: new Date(Date.now() - 86400000 * 12).toISOString(),
+    threads: [
+      {
+        id: 'gth_tech_1',
+        authorId: 'peer_daniel',
+        author: 'Daniel R.',
+        avatar: '/person-daniel.png',
+        reputationTitle: 'Reliable',
+        title: 'Refurbished workstation vs brand-new release — 18-month cost breakdown',
+        content:
+          'Buying a 1-generation-old M-series laptop saved ₹48,000 upfront, which covered my dual-monitor desk setup with zero EMI.',
+        helped: 33,
+        helpfulUserIds: [],
+        replies: 0,
+        createdAt: new Date(Date.now() - 86400000 * 4).toISOString(),
+        replyList: [],
+      },
+    ],
+  },
+  {
+    id: 'grp_housing',
+    name: 'Renting, Homes & Real Estate',
+    topic: 'Housing',
+    description:
+      'Navigate security deposits, rent vs buy calculations, home loan prepayment schedules, and society maintenance planning.',
+    createdBy: 'Amara O.',
+    memberCount: 175,
+    joinedUserIds: [],
+    createdAt: new Date(Date.now() - 86400000 * 16).toISOString(),
+    threads: [
+      {
+        id: 'gth_house_1',
+        authorId: 'peer_amara',
+        author: 'Amara O.',
+        avatar: '/person-amara.png',
+        reputationTitle: 'Trusted Lender',
+        title: 'Paying just 1 extra EMI per year cuts a 20-year home loan by ~4 years',
+        content:
+          'Ran an amortization check with our bank: one annual bonus prepayment directly against principal shaves lakhs in long-term interest.',
+        helped: 57,
+        helpfulUserIds: [],
+        replies: 0,
+        createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+        replyList: [],
+      },
+    ],
+  },
+];
+
 export class CommunityService {
   private static postsStore: CommunityPostItem[] = INITIAL_POSTS.map((p) => ({
     ...p,
     helpfulUserIds: [...p.helpfulUserIds],
     replyList: [...p.replyList],
+  }));
+
+  private static groupsStore: InterestGroupItem[] = INITIAL_GROUPS.map((g) => ({
+    ...g,
+    joinedUserIds: [...g.joinedUserIds],
+    threads: g.threads.map((t) => ({
+      ...t,
+      helpfulUserIds: [...t.helpfulUserIds],
+      replyList: [...t.replyList],
+    })),
   }));
 
   private static poolStore: PoolRequestItem[] = INITIAL_POOL_REQUESTS.map((r) => ({ ...r }));
@@ -932,9 +1233,207 @@ export class CommunityService {
     };
   }
 
+  // =========================================================================
+  // INTEREST-BASED DISCUSSION GROUPS
+  // =========================================================================
+
+  private static formatGroupForUser(group: InterestGroupItem, userId: string) {
+    return {
+      ...group,
+      isJoined: group.joinedUserIds.includes(userId),
+      threadsCount: group.threads.length,
+      threads: group.threads.map((t) => ({
+        ...t,
+        isHelpfulByMe: t.helpfulUserIds.includes(userId),
+        isAuthor: t.authorId === userId,
+      })),
+    };
+  }
+
+  static async listGroups(userId: string, topic?: string, search?: string) {
+    let items = [...this.groupsStore];
+    if (topic && topic !== 'All') {
+      if (topic === 'Joined') {
+        items = items.filter((g) => g.joinedUserIds.includes(userId));
+      } else {
+        items = items.filter((g) => g.topic.toLowerCase() === topic.toLowerCase());
+      }
+    }
+    if (search && search.trim()) {
+      const q = search.trim().toLowerCase();
+      items = items.filter(
+        (g) =>
+          g.name.toLowerCase().includes(q) ||
+          g.topic.toLowerCase().includes(q) ||
+          g.description.toLowerCase().includes(q)
+      );
+    }
+
+    return items.map((g) => this.formatGroupForUser(g, userId));
+  }
+
+  static async createGroup(userId: string, input: CreateGroupInput) {
+    const profile = await this.resolveUserDisplay(userId);
+    const newGroup: InterestGroupItem = {
+      id: `grp_${randomUUID().slice(0, 8)}`,
+      name: input.name,
+      topic: input.topic,
+      description: input.description,
+      createdBy: profile.name,
+      memberCount: 1,
+      joinedUserIds: [userId],
+      threads: [],
+      createdAt: new Date().toISOString(),
+    };
+
+    this.groupsStore = [newGroup, ...this.groupsStore];
+    this.boostReputation(userId, 3);
+    return this.formatGroupForUser(newGroup, userId);
+  }
+
+  static async toggleJoinGroup(userId: string, groupId: string) {
+    const group = this.groupsStore.find((g) => g.id === groupId);
+    if (!group) {
+      throw new NotFoundError('Interest group not found');
+    }
+
+    const joined = group.joinedUserIds.includes(userId);
+    if (joined) {
+      group.joinedUserIds = group.joinedUserIds.filter((id) => id !== userId);
+      group.memberCount = Math.max(1, group.memberCount - 1);
+    } else {
+      group.joinedUserIds.push(userId);
+      group.memberCount += 1;
+    }
+
+    return this.formatGroupForUser(group, userId);
+  }
+
+  static async createGroupThread(
+    userId: string,
+    groupId: string,
+    input: CreateGroupThreadInput
+  ) {
+    const group = this.groupsStore.find((g) => g.id === groupId);
+    if (!group) {
+      throw new NotFoundError('Interest group not found');
+    }
+
+    const profile = await this.resolveUserDisplay(userId);
+    const thread: GroupThreadItem = {
+      id: `gth_${randomUUID().slice(0, 8)}`,
+      authorId: userId,
+      author: profile.name,
+      avatar: '',
+      reputationTitle: profile.reputationTitle,
+      title: input.title,
+      content: input.content,
+      helped: 1,
+      helpfulUserIds: [userId],
+      replies: 0,
+      replyList: [],
+      createdAt: new Date().toISOString(),
+    };
+
+    group.threads = [thread, ...group.threads];
+    if (!group.joinedUserIds.includes(userId)) {
+      group.joinedUserIds.push(userId);
+      group.memberCount += 1;
+    }
+    this.boostReputation(userId, 2);
+
+    return {
+      group: this.formatGroupForUser(group, userId),
+      thread: {
+        ...thread,
+        isHelpfulByMe: true,
+        isAuthor: true,
+      },
+    };
+  }
+
+  static async toggleGroupThreadHelpful(userId: string, groupId: string, threadId: string) {
+    const group = this.groupsStore.find((g) => g.id === groupId);
+    if (!group) throw new NotFoundError('Interest group not found');
+    const thread = group.threads.find((t) => t.id === threadId);
+    if (!thread) throw new NotFoundError('Discussion thread not found');
+
+    const already = thread.helpfulUserIds.includes(userId);
+    if (already) {
+      thread.helpfulUserIds = thread.helpfulUserIds.filter((id) => id !== userId);
+      thread.helped = Math.max(0, thread.helped - 1);
+    } else {
+      thread.helpfulUserIds.push(userId);
+      thread.helped += 1;
+    }
+
+    return {
+      group: this.formatGroupForUser(group, userId),
+      thread: {
+        ...thread,
+        isHelpfulByMe: !already,
+        isAuthor: thread.authorId === userId,
+      },
+    };
+  }
+
+  static async addGroupThreadReply(
+    userId: string,
+    groupId: string,
+    threadId: string,
+    input: CreateGroupThreadReplyInput
+  ) {
+    const group = this.groupsStore.find((g) => g.id === groupId);
+    if (!group) throw new NotFoundError('Interest group not found');
+    const thread = group.threads.find((t) => t.id === threadId);
+    if (!thread) throw new NotFoundError('Discussion thread not found');
+
+    const profile = await this.resolveUserDisplay(userId);
+    const reply: PostReplyItem = {
+      id: `grep_${randomUUID().slice(0, 8)}`,
+      authorId: userId,
+      author: profile.name,
+      reputationTitle: profile.reputationTitle,
+      content: input.content,
+      createdAt: new Date().toISOString(),
+    };
+
+    thread.replyList = [...thread.replyList, reply];
+    thread.replies = thread.replyList.length;
+    if (!group.joinedUserIds.includes(userId)) {
+      group.joinedUserIds.push(userId);
+      group.memberCount += 1;
+    }
+    this.boostReputation(userId, 1);
+
+    return {
+      group: this.formatGroupForUser(group, userId),
+      thread: {
+        ...thread,
+        isHelpfulByMe: thread.helpfulUserIds.includes(userId),
+        isAuthor: thread.authorId === userId,
+      },
+      reply,
+    };
+  }
+
+  static async deleteGroupThread(userId: string, groupId: string, threadId: string) {
+    const group = this.groupsStore.find((g) => g.id === groupId);
+    if (!group) throw new NotFoundError('Interest group not found');
+    const thread = group.threads.find((t) => t.id === threadId);
+    if (!thread) throw new NotFoundError('Discussion thread not found');
+    if (thread.authorId !== userId) {
+      throw new ForbiddenError('You can only delete your own discussion threads');
+    }
+
+    group.threads = group.threads.filter((t) => t.id !== threadId);
+    return this.formatGroupForUser(group, userId);
+  }
+
   static async getOverview(userId: string) {
-    const [posts, lendingRequests, circles, leaderboard] = await Promise.all([
+    const [posts, groups, lendingRequests, circles, leaderboard] = await Promise.all([
       this.listPosts(userId),
+      this.listGroups(userId),
       this.listPoolRequests(userId),
       this.listCircles(userId),
       this.getLeaderboard(userId),
@@ -942,6 +1441,7 @@ export class CommunityService {
 
     return {
       posts,
+      groups,
       lendingRequests,
       lendingSummary: this.getLendingSummary(userId),
       circles: circles.map((c) => ({

@@ -9,7 +9,11 @@ import type {
   CommunityTopic,
   CreateBorrowRequestPayload,
   CreateCirclePayload,
+  CreateGroupPayload,
+  CreateGroupThreadPayload,
   CreatePostPayload,
+  GroupFilterTopic,
+  InterestGroup,
   LendingRequestItem,
   SavingsCircle,
 } from '../types';
@@ -31,6 +35,12 @@ export function useCommunity() {
   const [lendingFilter, setLendingFilter] = useState<'ALL' | 'OPEN' | 'FUNDED' | 'MINE'>('ALL');
   const [backingTarget, setBackingTarget] = useState<LendingRequestItem | null>(null);
   const [isBorrowModalOpen, setIsBorrowModalOpen] = useState<boolean>(false);
+
+  // Groups filters & modals
+  const [groupTopicFilter, setGroupTopicFilter] = useState<GroupFilterTopic>('All');
+  const [groupSearchQuery, setGroupSearchQuery] = useState<string>('');
+  const [selectedGroup, setSelectedGroup] = useState<InterestGroup | null>(null);
+  const [isCreateGroupOpen, setIsCreateGroupOpen] = useState<boolean>(false);
 
   // Circles modals
   const [selectedCircle, setSelectedCircle] = useState<SavingsCircle | null>(null);
@@ -58,6 +68,9 @@ export function useCommunity() {
     setOverview(cached);
     setSelectedPost((prev) =>
       prev ? cached.posts.find((p) => p.id === prev.id) || prev : null
+    );
+    setSelectedGroup((prev) =>
+      prev ? (cached.groups || []).find((g) => g.id === prev.id) || prev : null
     );
     setSelectedCircle((prev) =>
       prev ? cached.circles.find((c) => c.id === prev.id) || prev : null
@@ -205,6 +218,102 @@ export function useCommunity() {
     [syncFromCache]
   );
 
+  // Group actions
+  const handleCreateGroup = useCallback(
+    async (payload: CreateGroupPayload) => {
+      setActionLoading('create_group');
+      try {
+        const created = await CommunityService.createGroup(payload);
+        syncFromCache();
+        setIsCreateGroupOpen(false);
+        setSelectedGroup(created);
+        return created;
+      } finally {
+        setActionLoading(null);
+      }
+    },
+    [syncFromCache]
+  );
+
+  const handleToggleJoinGroup = useCallback(
+    async (groupId: string) => {
+      setActionLoading(`join_group_${groupId}`);
+      try {
+        const updated = await CommunityService.toggleJoinGroup(groupId);
+        if (updated) {
+          syncFromCache();
+        }
+      } finally {
+        setActionLoading(null);
+      }
+    },
+    [syncFromCache]
+  );
+
+  const handleCreateGroupThread = useCallback(
+    async (groupId: string, payload: CreateGroupThreadPayload) => {
+      setActionLoading(`thread_${groupId}`);
+      try {
+        const updatedGroup = await CommunityService.createGroupThread(groupId, payload);
+        if (updatedGroup) {
+          syncFromCache();
+          setSelectedGroup(updatedGroup);
+        }
+      } finally {
+        setActionLoading(null);
+      }
+    },
+    [syncFromCache]
+  );
+
+  const handleToggleGroupThreadHelpful = useCallback(
+    async (groupId: string, threadId: string) => {
+      setActionLoading(`thread_helpful_${threadId}`);
+      try {
+        const updatedGroup = await CommunityService.toggleGroupThreadHelpful(groupId, threadId);
+        if (updatedGroup) {
+          syncFromCache();
+          setSelectedGroup(updatedGroup);
+        }
+      } finally {
+        setActionLoading(null);
+      }
+    },
+    [syncFromCache]
+  );
+
+  const handleAddGroupThreadReply = useCallback(
+    async (groupId: string, threadId: string, content: string) => {
+      setActionLoading(`thread_reply_${threadId}`);
+      try {
+        const updatedGroup = await CommunityService.addGroupThreadReply(groupId, threadId, content);
+        if (updatedGroup) {
+          syncFromCache();
+          setSelectedGroup(updatedGroup);
+        }
+      } finally {
+        setActionLoading(null);
+      }
+    },
+    [syncFromCache]
+  );
+
+  const handleDeleteGroupThread = useCallback(
+    async (groupId: string, threadId: string) => {
+      setActionLoading(`thread_delete_${threadId}`);
+      try {
+        const updatedGroup = await CommunityService.deleteGroupThread(groupId, threadId);
+        if (updatedGroup) {
+          syncFromCache();
+          setSelectedGroup(updatedGroup);
+        }
+      } finally {
+        setActionLoading(null);
+      }
+    },
+    [syncFromCache]
+  );
+
   const filteredPosts = useMemo(() => {
     const posts = overview?.posts || [];
     return posts.filter((p) => {
@@ -218,6 +327,25 @@ export function useCommunity() {
       return matchesTopic && matchesSearch;
     });
   }, [overview?.posts, topicFilter, searchQuery]);
+
+  const filteredGroups = useMemo(() => {
+    const groups = overview?.groups || [];
+    return groups.filter((g) => {
+      const matchesTopic =
+        groupTopicFilter === 'All'
+          ? true
+          : groupTopicFilter === 'Joined'
+          ? g.isJoined
+          : g.topic === groupTopicFilter;
+      const q = groupSearchQuery.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        g.name.toLowerCase().includes(q) ||
+        g.topic.toLowerCase().includes(q) ||
+        g.description.toLowerCase().includes(q);
+      return matchesTopic && matchesSearch;
+    });
+  }, [overview?.groups, groupTopicFilter, groupSearchQuery]);
 
   const filteredLendingRequests = useMemo(() => {
     const reqs = overview?.lendingRequests || [];
@@ -274,6 +402,24 @@ export function useCommunity() {
     handleCreateBorrowRequest,
     handleBackRequest,
     handleCancelBorrowRequest,
+
+    // Groups
+    groups: overview?.groups || [],
+    filteredGroups,
+    groupTopicFilter,
+    setGroupTopicFilter,
+    groupSearchQuery,
+    setGroupSearchQuery,
+    selectedGroup,
+    setSelectedGroup,
+    isCreateGroupOpen,
+    setIsCreateGroupOpen,
+    handleCreateGroup,
+    handleToggleJoinGroup,
+    handleCreateGroupThread,
+    handleToggleGroupThreadHelpful,
+    handleAddGroupThreadReply,
+    handleDeleteGroupThread,
 
     // Circles
     circles: overview?.circles || [],

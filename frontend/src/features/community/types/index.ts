@@ -1,6 +1,46 @@
-export type CommunityTab = 'feed' | 'lending' | 'circles' | 'leaderboard';
+export type CommunityTab = 'feed' | 'groups' | 'lending' | 'circles' | 'leaderboard';
 
 export type CommunityTopic = 'All' | 'Mindset' | 'Goals' | 'Community' | 'Trips' | 'Debt';
+
+export type GroupTopic =
+  | 'Shopping'
+  | 'Hoteling'
+  | 'Stocks'
+  | 'Travel'
+  | 'Tech'
+  | 'Housing'
+  | 'Lifestyle';
+
+export type GroupFilterTopic = 'All' | 'Joined' | GroupTopic;
+
+export interface GroupThread {
+  id: string;
+  authorId: string;
+  author: string;
+  avatar?: string;
+  reputationTitle: string;
+  title: string;
+  content: string;
+  helped: number;
+  isHelpfulByMe?: boolean;
+  isAuthor?: boolean;
+  replies: number;
+  replyList: CommunityReply[];
+  createdAt: string;
+}
+
+export interface InterestGroup {
+  id: string;
+  name: string;
+  topic: GroupTopic;
+  description: string;
+  createdBy: string;
+  memberCount: number;
+  isJoined: boolean;
+  threadsCount?: number;
+  threads: GroupThread[];
+  createdAt: string;
+}
 
 export interface CommunityReply {
   id: string;
@@ -107,10 +147,22 @@ export interface LeaderboardData {
 
 export interface CommunityOverview {
   posts: CommunityPost[];
+  groups: InterestGroup[];
   lendingRequests: LendingRequestItem[];
   lendingSummary: LendingSummary;
   circles: SavingsCircle[];
   leaderboard: LeaderboardData;
+}
+
+export interface CreateGroupPayload {
+  name: string;
+  topic: GroupTopic;
+  description: string;
+}
+
+export interface CreateGroupThreadPayload {
+  title: string;
+  content: string;
 }
 
 export interface CreatePostPayload {

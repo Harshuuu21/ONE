@@ -6,7 +6,11 @@ import type {
   CommunityReply,
   CreateBorrowRequestPayload,
   CreateCirclePayload,
+  CreateGroupPayload,
+  CreateGroupThreadPayload,
   CreatePostPayload,
+  GroupThread,
+  InterestGroup,
   LendingRequestItem,
   SavingsCircle,
 } from '../types';
@@ -25,6 +29,278 @@ function getCurrentUserProfile() {
     reputationScore: stored?.reputationScore || 824,
     reputationTitle: stored?.reputationTitle || 'Steady Builder',
   };
+}
+
+function buildDefaultGroups(): InterestGroup[] {
+  return [
+    {
+      id: 'grp_shopping',
+      name: 'Smart Shopping & Deals',
+      topic: 'Shopping',
+      description:
+        'Compare credit card reward multipliers, track festive sale price history, and share honest reviews before big purchases.',
+      createdBy: 'Lena M.',
+      memberCount: 342,
+      isJoined: false,
+      createdAt: new Date(Date.now() - 86400000 * 14).toISOString(),
+      threads: [
+        {
+          id: 'gth_shop_1',
+          authorId: 'peer_lena',
+          author: 'Lena M.',
+          avatar: '/person-lena.png',
+          reputationTitle: 'Mentor',
+          title: 'Best voucher stacking tricks for electronics & groceries',
+          content:
+            'Buying gift vouchers via reward portals before checkout consistently saves 4-6% on monthly Blinkit, Amazon, and BigBasket orders without waiting for seasonal sales.',
+          helped: 47,
+          isHelpfulByMe: false,
+          isAuthor: false,
+          replies: 2,
+          createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+          replyList: [
+            {
+              id: 'grep_101',
+              authorId: 'peer_daniel',
+              author: 'Daniel R.',
+              reputationTitle: 'Reliable',
+              content:
+                'Combining instant bank discounts with reward vouchers saved me ₹4,200 on an appliance last month.',
+              createdAt: new Date(Date.now() - 86400000).toISOString(),
+            },
+            {
+              id: 'grep_102',
+              authorId: 'peer_priya',
+              author: 'Priya S.',
+              reputationTitle: 'Trusted Lender',
+              content: 'Always check price trackers too so discounted MRP isn’t inflated first.',
+              createdAt: new Date(Date.now() - 3600000 * 10).toISOString(),
+            },
+          ],
+        },
+        {
+          id: 'gth_shop_2',
+          authorId: 'peer_theo',
+          author: 'Theo K.',
+          avatar: '/person-theo.png',
+          reputationTitle: 'Steady Builder',
+          title: '24-hour cooling-off rule for impulse cart items',
+          content:
+            'Leaving non-essential shopping items in the cart for 24 hours cut my monthly impulse orders by nearly half.',
+          helped: 29,
+          isHelpfulByMe: false,
+          isAuthor: false,
+          replies: 0,
+          createdAt: new Date(Date.now() - 86400000 * 4).toISOString(),
+          replyList: [],
+        },
+      ],
+    },
+    {
+      id: 'grp_hoteling',
+      name: 'Hoteling, Stays & Dining',
+      topic: 'Hoteling',
+      description:
+        'Discuss boutique hotels, loyalty point redemptions, weekend staycations, dining offers, and getting luxury experiences at fair prices.',
+      createdBy: 'Rohan M.',
+      memberCount: 289,
+      isJoined: false,
+      createdAt: new Date(Date.now() - 86400000 * 18).toISOString(),
+      threads: [
+        {
+          id: 'gth_hotel_1',
+          authorId: 'peer_rohan',
+          author: 'Rohan M.',
+          avatar: '/person-theo.png',
+          reputationTitle: 'Steady Builder',
+          title: 'Goa & Coorg boutique stays under ₹6,500/night worth every rupee',
+          content:
+            'Booking shoulder-season weekdays directly with heritage homestays instead of aggregators got us complimentary breakfast and room upgrades in Coorg.',
+          helped: 64,
+          isHelpfulByMe: false,
+          isAuthor: false,
+          replies: 1,
+          createdAt: new Date(Date.now() - 86400000 * 1.5).toISOString(),
+          replyList: [
+            {
+              id: 'grep_201',
+              authorId: 'peer_amara',
+              author: 'Amara O.',
+              reputationTitle: 'Trusted Lender',
+              content:
+                'Direct booking also waives platform convenience fees and gives flexible check-out.',
+              createdAt: new Date(Date.now() - 3600000 * 18).toISOString(),
+            },
+          ],
+        },
+        {
+          id: 'gth_hotel_2',
+          authorId: 'peer_amara',
+          author: 'Amara O.',
+          avatar: '/person-amara.png',
+          reputationTitle: 'Trusted Lender',
+          title: 'Hotel loyalty programs vs cashback cards — what actually pays better?',
+          content:
+            'For 4-6 trips a year, transferring points to hotel partners gave 1.8x value compared to flat cashback on Bengaluru & Mumbai stays.',
+          helped: 38,
+          isHelpfulByMe: false,
+          isAuthor: false,
+          replies: 0,
+          createdAt: new Date(Date.now() - 86400000 * 5).toISOString(),
+          replyList: [],
+        },
+      ],
+    },
+    {
+      id: 'grp_stocks',
+      name: 'Stocks & Long-Term Investing',
+      topic: 'Stocks',
+      description:
+        'Exchange views on Indian equities, Nifty 50 index SIPs, quarterly earnings, ETFs, asset allocation, and dividend compounding.',
+      createdBy: 'Priya S.',
+      memberCount: 518,
+      isJoined: false,
+      createdAt: new Date(Date.now() - 86400000 * 21).toISOString(),
+      threads: [
+        {
+          id: 'gth_stock_1',
+          authorId: 'peer_priya',
+          author: 'Priya S.',
+          avatar: '/person-priya.png',
+          reputationTitle: 'Trusted Lender',
+          title: 'Core-satellite portfolio split: 70% Index ETFs + 30% direct equities',
+          content:
+            'Keeping 70% in low-cost Nifty 50 / Nifty Next 50 index funds removed daily chart stress while letting me research 6-8 high-conviction businesses in the remaining 30%.',
+          helped: 92,
+          isHelpfulByMe: false,
+          isAuthor: false,
+          replies: 2,
+          createdAt: new Date(Date.now() - 86400000 * 1).toISOString(),
+          replyList: [
+            {
+              id: 'grep_301',
+              authorId: 'peer_rohan',
+              author: 'Rohan M.',
+              reputationTitle: 'Steady Builder',
+              content: 'Rebalancing once every 6 months keeps sector concentration in check too.',
+              createdAt: new Date(Date.now() - 3600000 * 12).toISOString(),
+            },
+            {
+              id: 'grep_302',
+              authorId: 'peer_lena',
+              author: 'Lena M.',
+              reputationTitle: 'Mentor',
+              content: 'Low expense ratios compound silently over 10+ years.',
+              createdAt: new Date(Date.now() - 3600000 * 6).toISOString(),
+            },
+          ],
+        },
+        {
+          id: 'gth_stock_2',
+          authorId: 'peer_daniel',
+          author: 'Daniel R.',
+          avatar: '/person-daniel.png',
+          reputationTitle: 'Reliable',
+          title: 'How do you handle market dips without pausing SIPs?',
+          content:
+            'Automating SIP execution two days after salary credit helps treat red weeks as cheaper unit accumulation rather than panic.',
+          helped: 51,
+          isHelpfulByMe: false,
+          isAuthor: false,
+          replies: 0,
+          createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+          replyList: [],
+        },
+      ],
+    },
+    {
+      id: 'grp_travel',
+      name: 'Travel & Forex Optimization',
+      topic: 'Travel',
+      description:
+        'Share zero-forex card setups, flight alert tools, rail passes, and real trip budgets across India, Japan, Southeast Asia, and Europe.',
+      createdBy: 'Theo K.',
+      memberCount: 234,
+      isJoined: false,
+      createdAt: new Date(Date.now() - 86400000 * 10).toISOString(),
+      threads: [
+        {
+          id: 'gth_travel_1',
+          authorId: 'peer_theo',
+          author: 'Theo K.',
+          avatar: '/person-theo.png',
+          reputationTitle: 'Steady Builder',
+          title: 'Zero-forex markup cards that actually work reliably in Tokyo & Kyoto',
+          content:
+            'Loaded a Suica card directly in Apple Wallet and paired it with a zero-forex debit card for rural cash ATMs — saved roughly ₹6,000 in conversion spreads.',
+          helped: 41,
+          isHelpfulByMe: false,
+          isAuthor: false,
+          replies: 0,
+          createdAt: new Date(Date.now() - 86400000 * 2.5).toISOString(),
+          replyList: [],
+        },
+      ],
+    },
+    {
+      id: 'grp_tech',
+      name: 'Tech, Gadgets & Setups',
+      topic: 'Tech',
+      description:
+        'Compare laptops, creator gear, desk setups, SaaS subscriptions, and whether upgrades justify their ROI.',
+      createdBy: 'Daniel R.',
+      memberCount: 196,
+      isJoined: false,
+      createdAt: new Date(Date.now() - 86400000 * 12).toISOString(),
+      threads: [
+        {
+          id: 'gth_tech_1',
+          authorId: 'peer_daniel',
+          author: 'Daniel R.',
+          avatar: '/person-daniel.png',
+          reputationTitle: 'Reliable',
+          title: 'Refurbished workstation vs brand-new release — 18-month cost breakdown',
+          content:
+            'Buying a 1-generation-old M-series laptop saved ₹48,000 upfront, which covered my dual-monitor desk setup with zero EMI.',
+          helped: 33,
+          isHelpfulByMe: false,
+          isAuthor: false,
+          replies: 0,
+          createdAt: new Date(Date.now() - 86400000 * 4).toISOString(),
+          replyList: [],
+        },
+      ],
+    },
+    {
+      id: 'grp_housing',
+      name: 'Renting, Homes & Real Estate',
+      topic: 'Housing',
+      description:
+        'Navigate security deposits, rent vs buy calculations, home loan prepayment schedules, and society maintenance planning.',
+      createdBy: 'Amara O.',
+      memberCount: 175,
+      isJoined: false,
+      createdAt: new Date(Date.now() - 86400000 * 16).toISOString(),
+      threads: [
+        {
+          id: 'gth_house_1',
+          authorId: 'peer_amara',
+          author: 'Amara O.',
+          avatar: '/person-amara.png',
+          reputationTitle: 'Trusted Lender',
+          title: 'Paying just 1 extra EMI per year cuts a 20-year home loan by ~4 years',
+          content:
+            'Ran an amortization check with our bank: one annual bonus prepayment directly against principal shaves lakhs in long-term interest.',
+          helped: 57,
+          isHelpfulByMe: false,
+          isAuthor: false,
+          replies: 0,
+          createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+          replyList: [],
+        },
+      ],
+    },
+  ];
 }
 
 function buildDefaultOverview(): CommunityOverview {
@@ -292,6 +568,7 @@ function buildDefaultOverview(): CommunityOverview {
         ],
       },
     ],
+    groups: buildDefaultGroups(),
     leaderboard: {
       entries,
       myRank: meEntry.rank,
@@ -313,6 +590,19 @@ function readLocalCache(): CommunityOverview {
           replyList: Array.isArray(p.replyList) ? p.replyList : [],
           replies: Array.isArray(p.replyList) ? p.replyList.length : p.replies || 0,
         }));
+        parsed.groups =
+          Array.isArray(parsed.groups) && parsed.groups.length > 0
+            ? parsed.groups.map((g) => ({
+                ...g,
+                threads: Array.isArray(g.threads)
+                  ? g.threads.map((t) => ({
+                      ...t,
+                      replyList: Array.isArray(t.replyList) ? t.replyList : [],
+                      replies: Array.isArray(t.replyList) ? t.replyList.length : t.replies || 0,
+                    }))
+                  : [],
+              }))
+            : buildDefaultGroups();
         return parsed;
       }
     }
@@ -350,6 +640,47 @@ function mergeServerWithLocal(server: CommunityOverview, local: CommunityOvervie
     };
   });
 
+  // Merge local groups, threads, and thread replies
+  const serverGroups = server.groups || [];
+  const localGroups = local.groups || [];
+  const serverGroupIds = new Set(serverGroups.map((g) => g.id));
+  const localOnlyGroups = localGroups.filter(
+    (g) => g.id.startsWith('grp_local_') && !serverGroupIds.has(g.id)
+  );
+  const localGroupMap = new Map(localGroups.map((g) => [g.id, g]));
+  const mergedServerGroups = serverGroups.map((sg) => {
+    const lg = localGroupMap.get(sg.id);
+    if (!lg) return sg;
+    const serverThreadIds = new Set((sg.threads || []).map((t) => t.id));
+    const localOnlyThreads = (lg.threads || []).filter(
+      (t) => t.id.startsWith('gth_local_') && !serverThreadIds.has(t.id)
+    );
+    const localThreadMap = new Map((lg.threads || []).map((t) => [t.id, t]));
+    const mergedThreads = (sg.threads || []).map((st) => {
+      const lt = localThreadMap.get(st.id);
+      if (!lt) return st;
+      const serverReplyIds = new Set((st.replyList || []).map((r) => r.id));
+      const localOnlyReplies = (lt.replyList || []).filter(
+        (r) => r.id.startsWith('grep_local_') && !serverReplyIds.has(r.id)
+      );
+      const mergedReplies = [...(st.replyList || []), ...localOnlyReplies];
+      return {
+        ...st,
+        replyList: mergedReplies,
+        replies: mergedReplies.length,
+        helped: Math.max(st.helped, lt.helped),
+        isHelpfulByMe: Boolean(st.isHelpfulByMe || lt.isHelpfulByMe),
+      };
+    });
+
+    return {
+      ...sg,
+      isJoined: lg.isJoined ?? sg.isJoined,
+      memberCount: Math.max(sg.memberCount, lg.memberCount),
+      threads: [...localOnlyThreads, ...mergedThreads],
+    };
+  });
+
   // Preserve local-only lending requests and circle creations
   const serverReqIds = new Set(server.lendingRequests.map((r) => r.id));
   const localOnlyReqs = local.lendingRequests.filter(
@@ -376,6 +707,7 @@ function mergeServerWithLocal(server: CommunityOverview, local: CommunityOvervie
   return {
     ...server,
     posts: [...localOnlyPosts, ...mergedServerPosts],
+    groups: [...localOnlyGroups, ...mergedServerGroups],
     lendingRequests: [...localOnlyReqs, ...mergedServerReqs],
     lendingSummary:
       local.lendingSummary.totalBacked > server.lendingSummary.totalBacked
@@ -864,6 +1196,283 @@ export class CommunityService {
     });
     writeLocalCache(recomputeLeaderboard(state, 3));
     return updated;
+  }
+
+  // =========================================================================
+  // INTEREST-BASED DISCUSSION GROUPS
+  // =========================================================================
+
+  static async createGroup(payload: CreateGroupPayload): Promise<InterestGroup> {
+    try {
+      const res = await fetch(`${API_BASE}/community/groups`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        credentials: 'include',
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.data) {
+          const state = readLocalCache();
+          state.groups = [json.data, ...(state.groups || [])];
+          writeLocalCache(recomputeLeaderboard(state, 3));
+          return json.data;
+        }
+      }
+    } catch {
+      // offline fallback
+    }
+
+    const me = getCurrentUserProfile();
+    const newGroup: InterestGroup = {
+      id: `grp_local_${Date.now()}`,
+      name: payload.name,
+      topic: payload.topic,
+      description: payload.description,
+      createdBy: me.name,
+      memberCount: 1,
+      isJoined: true,
+      threads: [],
+      createdAt: new Date().toISOString(),
+    };
+
+    const state = readLocalCache();
+    state.groups = [newGroup, ...(state.groups || [])];
+    writeLocalCache(recomputeLeaderboard(state, 3));
+    return newGroup;
+  }
+
+  static async toggleJoinGroup(groupId: string): Promise<InterestGroup | null> {
+    try {
+      const res = await fetch(`${API_BASE}/community/groups/${groupId}/join`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        credentials: 'include',
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.data) {
+          const state = readLocalCache();
+          state.groups = (state.groups || []).map((g) => (g.id === groupId ? json.data : g));
+          writeLocalCache(state);
+          return json.data;
+        }
+      }
+    } catch {
+      // offline fallback
+    }
+
+    const state = readLocalCache();
+    let updated: InterestGroup | null = null;
+    state.groups = (state.groups || []).map((g) => {
+      if (g.id !== groupId) return g;
+      const nextJoined = !g.isJoined;
+      updated = {
+        ...g,
+        isJoined: nextJoined,
+        memberCount: Math.max(1, g.memberCount + (nextJoined ? 1 : -1)),
+      };
+      return updated;
+    });
+    writeLocalCache(state);
+    return updated;
+  }
+
+  static async createGroupThread(
+    groupId: string,
+    payload: CreateGroupThreadPayload
+  ): Promise<InterestGroup | null> {
+    try {
+      const res = await fetch(`${API_BASE}/community/groups/${groupId}/threads`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        credentials: 'include',
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.data?.group) {
+          const state = readLocalCache();
+          state.groups = (state.groups || []).map((g) =>
+            g.id === groupId ? json.data.group : g
+          );
+          writeLocalCache(recomputeLeaderboard(state, 2));
+          return json.data.group;
+        }
+      }
+    } catch {
+      // offline fallback
+    }
+
+    const me = getCurrentUserProfile();
+    const thread: GroupThread = {
+      id: `gth_local_${Date.now()}`,
+      authorId: me.id,
+      author: me.name,
+      reputationTitle: me.reputationTitle,
+      title: payload.title,
+      content: payload.content,
+      helped: 1,
+      isHelpfulByMe: true,
+      isAuthor: true,
+      replies: 0,
+      replyList: [],
+      createdAt: new Date().toISOString(),
+    };
+
+    const state = readLocalCache();
+    let updatedGroup: InterestGroup | null = null;
+    state.groups = (state.groups || []).map((g) => {
+      if (g.id !== groupId) return g;
+      updatedGroup = {
+        ...g,
+        isJoined: true,
+        memberCount: g.isJoined ? g.memberCount : g.memberCount + 1,
+        threads: [thread, ...(g.threads || [])],
+      };
+      return updatedGroup;
+    });
+    writeLocalCache(recomputeLeaderboard(state, 2));
+    return updatedGroup;
+  }
+
+  static async toggleGroupThreadHelpful(
+    groupId: string,
+    threadId: string
+  ): Promise<InterestGroup | null> {
+    try {
+      const res = await fetch(
+        `${API_BASE}/community/groups/${groupId}/threads/${threadId}/helpful`,
+        {
+          method: 'POST',
+          headers: this.getHeaders(),
+          credentials: 'include',
+        }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.data?.group) {
+          const state = readLocalCache();
+          state.groups = (state.groups || []).map((g) =>
+            g.id === groupId ? json.data.group : g
+          );
+          writeLocalCache(state);
+          return json.data.group;
+        }
+      }
+    } catch {
+      // offline fallback
+    }
+
+    const state = readLocalCache();
+    let updatedGroup: InterestGroup | null = null;
+    state.groups = (state.groups || []).map((g) => {
+      if (g.id !== groupId) return g;
+      updatedGroup = {
+        ...g,
+        threads: (g.threads || []).map((t) => {
+          if (t.id !== threadId) return t;
+          const next = !t.isHelpfulByMe;
+          return {
+            ...t,
+            isHelpfulByMe: next,
+            helped: Math.max(0, t.helped + (next ? 1 : -1)),
+          };
+        }),
+      };
+      return updatedGroup;
+    });
+    writeLocalCache(state);
+    return updatedGroup;
+  }
+
+  static async addGroupThreadReply(
+    groupId: string,
+    threadId: string,
+    content: string
+  ): Promise<InterestGroup | null> {
+    try {
+      const res = await fetch(
+        `${API_BASE}/community/groups/${groupId}/threads/${threadId}/replies`,
+        {
+          method: 'POST',
+          headers: this.getHeaders(),
+          credentials: 'include',
+          body: JSON.stringify({ content }),
+        }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.data?.group) {
+          const state = readLocalCache();
+          state.groups = (state.groups || []).map((g) =>
+            g.id === groupId ? json.data.group : g
+          );
+          writeLocalCache(recomputeLeaderboard(state, 1));
+          return json.data.group;
+        }
+      }
+    } catch {
+      // offline fallback
+    }
+
+    const me = getCurrentUserProfile();
+    const reply: CommunityReply = {
+      id: `grep_local_${Date.now()}`,
+      authorId: me.id,
+      author: me.name,
+      reputationTitle: me.reputationTitle,
+      content,
+      createdAt: new Date().toISOString(),
+    };
+
+    const state = readLocalCache();
+    let updatedGroup: InterestGroup | null = null;
+    state.groups = (state.groups || []).map((g) => {
+      if (g.id !== groupId) return g;
+      updatedGroup = {
+        ...g,
+        isJoined: true,
+        memberCount: g.isJoined ? g.memberCount : g.memberCount + 1,
+        threads: (g.threads || []).map((t) => {
+          if (t.id !== threadId) return t;
+          const replyList = [...(t.replyList || []), reply];
+          return {
+            ...t,
+            replyList,
+            replies: replyList.length,
+          };
+        }),
+      };
+      return updatedGroup;
+    });
+    writeLocalCache(recomputeLeaderboard(state, 1));
+    return updatedGroup;
+  }
+
+  static async deleteGroupThread(groupId: string, threadId: string): Promise<InterestGroup | null> {
+    try {
+      await fetch(`${API_BASE}/community/groups/${groupId}/threads/${threadId}`, {
+        method: 'DELETE',
+        headers: this.getHeaders(),
+        credentials: 'include',
+      });
+    } catch {
+      // offline fallback
+    }
+
+    const state = readLocalCache();
+    let updatedGroup: InterestGroup | null = null;
+    state.groups = (state.groups || []).map((g) => {
+      if (g.id !== groupId) return g;
+      updatedGroup = {
+        ...g,
+        threads: (g.threads || []).filter((t) => t.id !== threadId),
+      };
+      return updatedGroup;
+    });
+    writeLocalCache(state);
+    return updatedGroup;
   }
 
   /**

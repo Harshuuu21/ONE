@@ -20,6 +20,9 @@ import { BorrowRequestModal } from './BorrowRequestModal';
 import { CirclesSection } from './CirclesSection';
 import { CircleDetailModal } from './CircleDetailModal';
 import { CreateCircleModal } from './CreateCircleModal';
+import { GroupsSection } from './GroupsSection';
+import { GroupDetailModal } from './GroupDetailModal';
+import { CreateGroupModal } from './CreateGroupModal';
 import { LeaderboardSection } from './LeaderboardSection';
 import type { CommunityTab } from '../types';
 
@@ -61,6 +64,24 @@ export function CommunityScene() {
     handleBackRequest,
     handleCancelBorrowRequest,
 
+    // Groups
+    groups,
+    filteredGroups,
+    groupTopicFilter,
+    setGroupTopicFilter,
+    groupSearchQuery,
+    setGroupSearchQuery,
+    selectedGroup,
+    setSelectedGroup,
+    isCreateGroupOpen,
+    setIsCreateGroupOpen,
+    handleCreateGroup,
+    handleToggleJoinGroup,
+    handleCreateGroupThread,
+    handleToggleGroupThreadHelpful,
+    handleAddGroupThreadReply,
+    handleDeleteGroupThread,
+
     // Circles
     circles,
     selectedCircle,
@@ -77,6 +98,7 @@ export function CommunityScene() {
 
   const TABS: Array<{ id: CommunityTab; label: string; count?: number }> = [
     { id: 'feed', label: 'Feed', count: overview?.posts.length },
+    { id: 'groups', label: 'Groups', count: groups.length },
     { id: 'lending', label: 'Lending', count: overview?.lendingRequests.length },
     { id: 'circles', label: 'Circles', count: circles.length },
     { id: 'leaderboard', label: 'Leaderboard' },
@@ -168,6 +190,28 @@ export function CommunityScene() {
                 onToggleHelpful={handleToggleHelpful}
                 onDeletePost={handleDeletePost}
                 onOpenCreate={() => setIsCreatePostOpen(true)}
+              />
+            </motion.div>
+          )}
+
+          {activeTab === 'groups' && (
+            <motion.div
+              key="groups"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <GroupsSection
+                groups={filteredGroups}
+                topicFilter={groupTopicFilter}
+                onTopicChange={setGroupTopicFilter}
+                searchQuery={groupSearchQuery}
+                onSearchChange={setGroupSearchQuery}
+                onSelectGroup={setSelectedGroup}
+                onToggleJoin={handleToggleJoinGroup}
+                onOpenCreate={() => setIsCreateGroupOpen(true)}
+                actionLoading={actionLoading}
               />
             </motion.div>
           )}
@@ -329,6 +373,24 @@ export function CommunityScene() {
         onClose={() => setIsCreateCircleOpen(false)}
         onSubmit={handleCreateCircle}
         submitting={actionLoading === 'create_circle'}
+      />
+
+      <GroupDetailModal
+        group={selectedGroup}
+        onClose={() => setSelectedGroup(null)}
+        onToggleJoin={handleToggleJoinGroup}
+        onCreateThread={handleCreateGroupThread}
+        onToggleThreadHelpful={handleToggleGroupThreadHelpful}
+        onAddThreadReply={handleAddGroupThreadReply}
+        onDeleteThread={handleDeleteGroupThread}
+        actionLoading={actionLoading}
+      />
+
+      <CreateGroupModal
+        isOpen={isCreateGroupOpen}
+        onClose={() => setIsCreateGroupOpen(false)}
+        onSubmit={handleCreateGroup}
+        submitting={actionLoading === 'create_group'}
       />
     </div>
   );
