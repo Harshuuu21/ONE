@@ -1,16 +1,17 @@
 import { Router } from 'express';
-import { TransactionController } from './transaction.controller.js';
 import { requireAuth } from '../../middleware/authMiddleware.js';
+import { idempotent } from '../../middleware/idempotency.js';
 import { validateRequest } from '../../middleware/validateRequest.js';
-import { createTransactionSchema } from './transaction.schema.js';
+import { TransactionController } from './transaction.controller.js';
+import { createTransactionSchema, updateTransactionSchema } from './transaction.schema.js';
 
 const router = Router();
 
 router.use(requireAuth);
-
-router.get('/', TransactionController.listTransactions);
-router.post('/', validateRequest(createTransactionSchema), TransactionController.createTransaction);
-router.get('/analytics', TransactionController.getAnalytics);
-router.post('/sync', TransactionController.syncBankTransactions);
+router.get('/', TransactionController.list);
+router.get('/analytics', TransactionController.analytics);
+router.post('/', idempotent, validateRequest(createTransactionSchema), TransactionController.create);
+router.patch('/:id', validateRequest(updateTransactionSchema), TransactionController.update);
+router.delete('/:id', TransactionController.remove);
 
 export default router;
