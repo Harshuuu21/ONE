@@ -9,354 +9,167 @@ import { ENV } from '../../config/env.js';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../shared/errors/index.js';
 import { SessionService } from '../authentication/services/session.service.js';
 import { AuditService } from '../authentication/services/audit.service.js';
+import { OtpService } from '../authentication/services/otp.service.js';
+import { toAuthUser } from '../authentication/auth.service.js';
 
-// In-memory fallback stores for offline dev
-const inMemoryPasskeys = new Map<string, any[]>();
-const inMemoryChallenges = new Map<string, string>();
+const CHALLENGE_LIFETIME_MS = 5 * 60_000;
+
+type ChallengeType = 'REGISTRATION' | 'AUTHENTICATION';
 
 export class PasskeyService {
-  /**
-   * Generates WebAuthn registration options for an authenticated user
-   */
-  static async generateRegistrationOptions(userId: string) {
-    let user: any = null;
-
-    try {
-      user = await prisma.user.findUnique({
-        where: { id: userId },
-        include: { passkeys: true },
-      });
-    } catch (err: any) {
-      console.warn('[PasskeyService] DB findUnique fallback:', err.message);
-    }
-
-    if (!user) {
-      user = {
-        id: userId,
-        mobileNumber: '+919511868660',
-        firstName: 'ONE',
-        lastName: 'Member',
-        passkeys: inMemoryPasskeys.get(userId) || [],
-      };
-    }
-
-    // Exclude existing credentials
-    const excludeCredentials = (user.passkeys || []).map((p: any) => ({
-      id: p.credentialId,
-      transports: p.transports as any,
-    }));
-
-    // Convert string ID to Uint8Array
-    const userID = Buffer.from(user.id, 'utf-8');
-
-    const options = await generateRegistrationOptions({
-      rpName: ENV.RP_NAME,
-      rpID: ENV.RP_ID,
-      userID,
-      userName: user.mobileNumber || user.email || `user_${user.id.substring(0, 8)}`,
-      userDisplayName: user.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'ONE Member',
-      attestationType: 'none',
-      excludeCredentials,
-      authenticatorSelection: {
-        residentKey: 'preferred',
-        userVerification: 'preferred',
-      },
+  private static saveChallenge(challenge: string, type: ChallengeType, userId: string | null) {
+    return prisma.passkeyChallenge.create({
+      data: { userId, challenge, type, expiresAt: new Date(Date.now() + CHALLENGE_LIFETIME_MS) },
     });
-
-    try {
-      // Store challenge in DB with 5-minute expiry
-      await prisma.passkeyChallenge.create({
-        data: {
-          userId: user.id,
-          challenge: options.challenge,
-          type: 'REGISTRATION',
-          expiresAt: new Date(Date.now() + 5 * 60 * 1000),
-        },
-      });
-    } catch (err: any) {
-      console.warn('[PasskeyService] DB challenge create fallback:', err.message);
-    }
-
-    inMemoryChallenges.set(userId, options.challenge);
-
-    return options;
   }
 
   /**
-   * Verifies WebAuthn registration response and persists the public key credential
+   * Finds the challenge this response was signed for and deletes it, so it works only once.
+   * The challenge must have been issued to the same member (or to nobody in particular at login).
    */
-  static async verifyRegistration(
-    userId: string,
-    body: any,
-    deviceName?: string,
-    ipAddress?: string,
-    userAgent?: string
-  ) {
-    // 1. Look up active registration challenge
-    let challengeRecord: any = null;
-
+  private static async consumeChallenge(response: any, type: ChallengeType, userId: string): Promise<string> {
+    let challenge: unknown;
     try {
-      challengeRecord = await prisma.passkeyChallenge.findFirst({
-        where: {
-          userId,
-          type: 'REGISTRATION',
-          expiresAt: { gt: new Date() },
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-    } catch (err: any) {
-      console.warn('[PasskeyService] DB challenge find fallback:', err.message);
+      const clientData = Buffer.from(response.response.clientDataJSON, 'base64url').toString('utf8');
+      challenge = JSON.parse(clientData).challenge;
+    } catch {
+      throw new BadRequestError('The passkey response could not be read');
     }
+    if (typeof challenge !== 'string') throw new BadRequestError('The passkey response could not be read');
+    const owner = type === 'REGISTRATION' ? { userId } : { OR: [{ userId }, { userId: null }] };
+    const consumed = await prisma.passkeyChallenge.deleteMany({
+      where: { challenge, type, expiresAt: { gt: new Date() }, ...owner },
+    });
+    if (consumed.count === 0) throw new BadRequestError('This passkey request expired. Please try again.');
+    return challenge;
+  }
 
-    const expectedChallenge = challengeRecord?.challenge || inMemoryChallenges.get(userId);
+  static async generateRegistrationOptions(userId: string) {
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { passkeys: true } });
+    const options = await generateRegistrationOptions({
+      rpName: ENV.RP_NAME,
+      rpID: ENV.RP_ID,
+      userID: Buffer.from(user.id, 'utf-8'),
+      userName: user.mobileNumber || user.email || user.id,
+      userDisplayName: [user.firstName, user.lastName].filter(Boolean).join(' ') || 'ONE Member',
+      attestationType: 'none',
+      excludeCredentials: user.passkeys.map((p) => ({ id: p.credentialId, transports: p.transports as any })),
+      authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred' },
+    });
+    await this.saveChallenge(options.challenge, 'REGISTRATION', userId);
+    return options;
+  }
 
-    if (!expectedChallenge) {
-      throw new BadRequestError('Registration challenge expired or missing. Please try again.');
-    }
+  static async verifyRegistration(userId: string, response: any, ipAddress?: string, userAgent?: string) {
+    const expectedChallenge = await this.consumeChallenge(response, 'REGISTRATION', userId);
+    const client = { userId, ipAddress, userAgent };
 
-    let verification;
-    try {
-      verification = await verifyRegistrationResponse({
-        response: body,
-        expectedChallenge,
-        expectedOrigin: ENV.ORIGIN,
-        expectedRPID: ENV.RP_ID,
-        requireUserVerification: false,
-      });
-    } catch (err: any) {
+    const verification = await verifyRegistrationResponse({
+      response,
+      expectedChallenge,
+      expectedOrigin: ENV.ORIGIN,
+      expectedRPID: ENV.RP_ID,
+      requireUserVerification: false,
+    }).catch(async (error: Error) => {
       await AuditService.logEvent({
-        userId,
+        ...client,
         event: 'PASSKEY_REGISTRATION_FAILED',
         status: 'FAILURE',
-        ipAddress,
-        userAgent,
-        metadata: { error: err.message },
-      }).catch(() => {});
-      throw new BadRequestError(`Passkey registration failed: ${err.message}`);
-    }
-
+        metadata: { error: error.message },
+      });
+      throw new BadRequestError(`Passkey registration failed: ${error.message}`);
+    });
     if (!verification.verified || !verification.registrationInfo) {
       throw new BadRequestError('Passkey verification could not be confirmed.');
     }
 
     const { credential, credentialDeviceType, credentialBackedUp } = verification.registrationInfo;
-
-    // Resolve or associate user device
-    let device: any = { id: 'device_mock', deviceName: deviceName || 'Trusted Device' };
-    try {
-      device = await SessionService.resolveDevice(userId, userAgent, ipAddress);
-    } catch {}
-
-    const passkeyData = {
-      id: `pk_${Date.now()}`,
-      userId,
-      deviceId: device.id,
-      credentialId: credential.id,
-      publicKey: Buffer.from(credential.publicKey),
-      counter: BigInt(credential.counter),
-      deviceType: credentialDeviceType,
-      backedUp: credentialBackedUp,
-      transports: (credential.transports as string[]) || [],
-      createdAt: new Date(),
-    };
-
-    try {
-      // Save Passkey Credential
-      await prisma.passkeyCredential.create({
-        data: passkeyData,
-      });
-
-      // Update user onboarding status
-      await prisma.user.update({
-        where: { id: userId },
-        data: { onboardingStep: 'ACTIVE' },
-      });
-
-      // Cleanup challenge
-      await prisma.passkeyChallenge.deleteMany({
-        where: { userId, type: 'REGISTRATION' },
-      });
-    } catch (err: any) {
-      console.warn('[PasskeyService] DB passkey save fallback:', err.message);
-    }
-
-    // Save in memory
-    const userPasskeys = inMemoryPasskeys.get(userId) || [];
-    userPasskeys.push(passkeyData);
-    inMemoryPasskeys.set(userId, userPasskeys);
-    inMemoryChallenges.delete(userId);
-
-    await AuditService.logEvent({
-      userId,
-      event: 'PASSKEY_REGISTERED',
-      status: 'SUCCESS',
-      ipAddress,
-      userAgent,
-      metadata: { credentialId: passkeyData.credentialId, deviceName: device.deviceName },
-    }).catch(() => {});
-
-    return {
-      success: true,
-      passkeyId: passkeyData.id,
-      deviceName: device.deviceName,
-    };
-  }
-
-  /**
-   * Generates WebAuthn authentication/login options
-   */
-  static async generateLoginOptions(rawMobile?: string) {
-    let allowCredentials = undefined;
-    let userId: string | null = null;
-
-    if (rawMobile) {
-      const cleaned = rawMobile.replace(/\D/g, '');
-      const user = await prisma.user.findFirst({
-        where: {
-          OR: [
-            { mobileNumber: `+91${cleaned.slice(-10)}` },
-            { mobileNumber: cleaned },
-          ],
-        },
-        include: { passkeys: true },
-      });
-
-      if (user && user.passkeys.length > 0) {
-        userId = user.id;
-        allowCredentials = user.passkeys.map((p) => ({
-          id: p.credentialId,
-          transports: p.transports as any,
-        }));
-      }
-    }
-
-    const options = await generateAuthenticationOptions({
-      rpID: ENV.RP_ID,
-      allowCredentials,
-      userVerification: 'preferred',
-    });
-
-    // Save challenge
-    await prisma.passkeyChallenge.create({
+    const device = await SessionService.resolveDevice(userId, userAgent, ipAddress);
+    const passkey = await prisma.passkeyCredential.create({
       data: {
         userId,
-        challenge: options.challenge,
-        type: 'AUTHENTICATION',
-        expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+        deviceId: device.id,
+        credentialId: credential.id,
+        publicKey: Buffer.from(credential.publicKey),
+        counter: BigInt(credential.counter),
+        deviceType: credentialDeviceType,
+        backedUp: credentialBackedUp,
+        transports: credential.transports ?? [],
       },
     });
+    await AuditService.logEvent({
+      ...client,
+      event: 'PASSKEY_REGISTERED',
+      status: 'SUCCESS',
+      metadata: { passkeyId: passkey.id, deviceName: device.deviceName },
+    });
+    return { success: true, passkeyId: passkey.id, deviceName: device.deviceName };
+  }
 
+  static async generateLoginOptions(rawMobile?: string) {
+    const user = rawMobile
+      ? await prisma.user.findUnique({
+          where: { mobileNumber: OtpService.normalizeMobile(rawMobile) },
+          include: { passkeys: true },
+        })
+      : null;
+    const hasPasskeys = !!user && user.passkeys.length > 0;
+    const options = await generateAuthenticationOptions({
+      rpID: ENV.RP_ID,
+      allowCredentials: hasPasskeys
+        ? user.passkeys.map((p) => ({ id: p.credentialId, transports: p.transports as any }))
+        : undefined,
+      userVerification: 'preferred',
+    });
+    await this.saveChallenge(options.challenge, 'AUTHENTICATION', hasPasskeys ? user.id : null);
     return options;
   }
 
-  /**
-   * Verifies WebAuthn assertion and creates an authenticated session
-   */
-  static async verifyLogin(body: any, ipAddress?: string, userAgent?: string) {
-    const credentialId = body.id;
-
-    // Find passkey by credentialId
+  static async verifyLogin(response: any, ipAddress?: string, userAgent?: string) {
     const passkey = await prisma.passkeyCredential.findUnique({
-      where: { credentialId },
+      where: { credentialId: String(response.id) },
       include: { user: true },
     });
+    if (!passkey) throw new NotFoundError('Passkey not recognized or not registered with this account.');
+    const expectedChallenge = await this.consumeChallenge(response, 'AUTHENTICATION', passkey.userId);
+    const client = { userId: passkey.userId, ipAddress, userAgent };
 
-    if (!passkey) {
-      throw new NotFoundError('Passkey not recognized or not registered with this account.');
-    }
-
-    // Find challenge
-    const challengeRecord = await prisma.passkeyChallenge.findFirst({
-      where: {
-        type: 'AUTHENTICATION',
-        expiresAt: { gt: new Date() },
+    const verification = await verifyAuthenticationResponse({
+      response,
+      expectedChallenge,
+      expectedOrigin: ENV.ORIGIN,
+      expectedRPID: ENV.RP_ID,
+      credential: {
+        id: passkey.credentialId,
+        publicKey: new Uint8Array(passkey.publicKey),
+        counter: Number(passkey.counter),
       },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    if (!challengeRecord) {
-      throw new BadRequestError('Login challenge expired. Please retry passkey authentication.');
-    }
-
-    let verification;
-    try {
-      verification = await verifyAuthenticationResponse({
-        response: body,
-        expectedChallenge: challengeRecord.challenge,
-        expectedOrigin: ENV.ORIGIN,
-        expectedRPID: ENV.RP_ID,
-        credential: {
-          id: passkey.credentialId,
-          publicKey: new Uint8Array(passkey.publicKey),
-          counter: Number(passkey.counter),
-        },
-        requireUserVerification: false,
-      });
-    } catch (err: any) {
+      requireUserVerification: false,
+    }).catch(async (error: Error) => {
       await AuditService.logEvent({
-        userId: passkey.userId,
+        ...client,
         event: 'PASSKEY_LOGIN_FAILED',
         status: 'FAILURE',
-        ipAddress,
-        userAgent,
-        metadata: { error: err.message },
+        metadata: { error: error.message },
       });
-      throw new UnauthorizedError(`Passkey authentication failed: ${err.message}`);
-    }
+      throw new UnauthorizedError(`Passkey authentication failed: ${error.message}`);
+    });
+    if (!verification.verified) throw new UnauthorizedError('Passkey authentication verification failed.');
 
-    if (!verification.verified) {
-      throw new UnauthorizedError('Passkey authentication verification failed.');
-    }
-
-    // Update counter & lastUsedAt
     await prisma.passkeyCredential.update({
       where: { id: passkey.id },
-      data: {
-        counter: BigInt(verification.authenticationInfo.newCounter),
-        lastUsedAt: new Date(),
-      },
+      data: { counter: BigInt(verification.authenticationInfo.newCounter), lastUsedAt: new Date() },
     });
-
-    // Cleanup challenge
-    await prisma.passkeyChallenge.deleteMany({
-      where: { id: challengeRecord.id },
-    });
-
-    // Create session
-    const tokens = await SessionService.createSession(
-      passkey.userId,
-      passkey.user.role,
-      ipAddress,
-      userAgent
-    );
-
+    const tokens = await SessionService.createSession(passkey.userId, passkey.user.role, ipAddress, userAgent, 'passkey');
     await AuditService.logEvent({
-      userId: passkey.userId,
+      ...client,
       event: 'PASSKEY_LOGIN_SUCCESS',
       status: 'SUCCESS',
-      ipAddress,
-      userAgent,
-      metadata: { credentialId: passkey.credentialId },
+      metadata: { passkeyId: passkey.id },
     });
-
-    return {
-      user: {
-        id: passkey.user.id,
-        mobileNumber: passkey.user.mobileNumber,
-        firstName: passkey.user.firstName,
-        lastName: passkey.user.lastName,
-        isMobileVerified: passkey.user.isMobileVerified,
-        onboardingStep: passkey.user.onboardingStep,
-        reputationScore: passkey.user.reputationScore,
-        reputationTitle: passkey.user.reputationTitle,
-      },
-      tokens,
-    };
+    return { user: toAuthUser(passkey.user), tokens };
   }
 
-  /**
-   * Lists all registered passkeys for a user (device management)
-   */
   static async listUserPasskeys(userId: string) {
     return prisma.passkeyCredential.findMany({
       where: { userId },
@@ -367,42 +180,16 @@ export class PasskeyService {
         backedUp: true,
         createdAt: true,
         lastUsedAt: true,
-        device: {
-          select: {
-            id: true,
-            deviceName: true,
-            lastActiveAt: true,
-          },
-        },
+        device: { select: { id: true, deviceName: true, lastActiveAt: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
   }
 
-  /**
-   * Revokes/deletes a passkey
-   */
   static async deletePasskey(userId: string, passkeyId: string) {
-    const passkey = await prisma.passkeyCredential.findFirst({
-      where: { id: passkeyId, userId },
-    });
-
-    if (!passkey) {
-      throw new NotFoundError('Passkey not found');
-    }
-
-    await prisma.passkeyCredential.delete({
-      where: { id: passkeyId },
-    });
-
-    await AuditService.logEvent({
-      userId,
-      event: 'PASSKEY_REVOKED',
-      status: 'SUCCESS',
-      metadata: { passkeyId },
-    });
-
+    const deleted = await prisma.passkeyCredential.deleteMany({ where: { id: passkeyId, userId } });
+    if (deleted.count === 0) throw new NotFoundError('Passkey not found');
+    await AuditService.logEvent({ userId, event: 'PASSKEY_REVOKED', status: 'SUCCESS', metadata: { passkeyId } });
     return { success: true };
   }
 }
-
