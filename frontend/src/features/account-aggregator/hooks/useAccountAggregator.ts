@@ -31,10 +31,10 @@ export function useAccountAggregator() {
     }
   };
 
-  const initiate = async (providerId: string, redirectCallbackUrl?: string) => {
+  const initiate = async (providerId: string) => {
     setError(null);
     try {
-      return await AccountAggregatorApi.initiateConnection(providerId, redirectCallbackUrl);
+      return await AccountAggregatorApi.initiateConnection(providerId);
     } catch (err: any) {
       setError(err.message || 'Failed to initiate Account Aggregator connection');
       throw err;

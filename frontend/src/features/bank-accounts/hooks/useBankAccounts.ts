@@ -1,110 +1,80 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useResource } from '@/hooks/useResource';
+import { errorMessage } from '@/services/api';
 import { BankAccountsApi } from '../services/bankAccountsApi';
-import { DiscoveredAccount, LinkedBankAccount } from '../types';
+import { DiscoveredAccount } from '../types';
 
 export function useBankAccounts() {
+  const linked = useResource('banks/linked', BankAccountsApi.listLinkedAccounts);
   const [discovered, setDiscovered] = useState<DiscoveredAccount[]>([]);
   const [selectedAccounts, setSelectedAccounts] = useState<DiscoveredAccount[]>([]);
-  const [linkedAccounts, setLinkedAccounts] = useState<LinkedBankAccount[]>([]);
-  const [totalBalance, setTotalBalance] = useState<number>(0);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchLinked = async () => {
-    setLoading(true);
+  const run = async <T>(action: () => Promise<T>): Promise<T> => {
+    setBusy(true);
     setError(null);
     try {
-      const data = await BankAccountsApi.listLinkedAccounts();
-      setLinkedAccounts(data.accounts);
-      setTotalBalance(data.totalBalance);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load linked accounts');
+      return await action();
+    } catch (err) {
+      setError(errorMessage(err));
+      throw err;
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
-  const discover = async (providerId?: string, correlationId?: string) => {
-    setLoading(true);
-    setError(null);
-    try {
+  const discover = (providerId: string, correlationId?: string) =>
+    run(async () => {
       const accounts = await BankAccountsApi.discoverAccounts(providerId, correlationId);
       setDiscovered(accounts);
-      // Auto-select eligible accounts by default for convenience
       setSelectedAccounts(accounts.filter((a) => !a.isAlreadyLinked));
       return accounts;
-    } catch (err: any) {
-      setError(err.message || 'Failed to discover bank accounts');
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const toggleAccountSelection = (account: DiscoveredAccount) => {
-    const key = `${account.fipId}_${account.accountNumberMasked}`;
-    setSelectedAccounts((prev) => {
-      const exists = prev.some((a) => `${a.fipId}_${a.accountNumberMasked}` === key);
-      if (exists) {
-        return prev.filter((a) => `${a.fipId}_${a.accountNumberMasked}` !== key);
-      } else {
-        return [...prev, account];
-      }
     });
-  };
 
-  const linkSelected = async (providerId: string, aaConnectionId?: string) => {
-    if (selectedAccounts.length === 0) {
-      throw new Error('Please select at least one account to link');
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await BankAccountsApi.linkAccounts(providerId, selectedAccounts, aaConnectionId);
-      try {
-        await fetchLinked();
-      } catch {
-        setLinkedAccounts(result.accounts);
-        setTotalBalance(result.accounts.reduce((sum, a) => sum + (Number(a.balance) || 0), 0));
-      }
+  const toggleAccountSelection = (account: DiscoveredAccount) =>
+    setSelectedAccounts((current) =>
+      current.some((a) => a.accountRefNumber === account.accountRefNumber)
+        ? current.filter((a) => a.accountRefNumber !== account.accountRefNumber)
+        : [...current, account]
+    );
+
+  const linkSelected = (providerId: string, correlationId?: string) =>
+    run(async () => {
+      const result = await BankAccountsApi.linkAccounts(providerId, selectedAccounts, correlationId);
+      await linked.reload(true);
       return result;
-    } catch (err: any) {
-      setError(err.message || 'Failed to link accounts');
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
+    });
 
-  const delink = async (accountId: string) => {
-    setLoading(true);
-    try {
+  const delink = (accountId: string) =>
+    run(async () => {
       await BankAccountsApi.delinkAccount(accountId);
-      await fetchLinked();
-    } catch (err: any) {
-      setError(err.message || 'Failed to delink account');
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
+      await linked.reload(true);
+    });
+
+  /** Asks the aggregator for fresh balances. Needs an active consent. */
+  const sync = () =>
+    run(async () => {
+      await BankAccountsApi.syncAccounts();
+      await linked.reload(true);
+    });
 
   return {
     discovered,
     selectedAccounts,
-    linkedAccounts,
-    totalBalance,
-    loading,
-    error,
+    linkedAccounts: linked.data?.accounts ?? [],
+    totalBalance: linked.data?.totalBalance ?? 0,
+    loading: busy || linked.loading,
+    error: error ?? linked.error,
     discover,
     toggleAccountSelection,
     setSelectedAccounts,
     linkSelected,
     delink,
-    fetchLinked,
+    sync,
+    fetchLinked: linked.reload,
     clearError: () => setError(null),
   };
 }
-

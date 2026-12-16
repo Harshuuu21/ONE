@@ -112,7 +112,7 @@ export function ConsentDetailCard({ consent, onRevoke }: ConsentDetailCardProps)
             <span>Valid Until</span>
           </div>
           <p className="font-semibold text-foreground">
-            {new Date(consent.validUntil).toLocaleDateString()}
+            {new Date(consent.validUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
           </p>
         </div>
 

@@ -13,8 +13,11 @@ interface AAProviderCardProps {
 export function AAProviderCard({ provider, isSelected, onSelect }: AAProviderCardProps) {
   return (
     <div
-      onClick={() => onSelect(provider.id)}
-      className={`group relative p-4 md:p-5 rounded-2xl border transition-all cursor-pointer ${
+      onClick={() => provider.isAvailable && onSelect(provider.id)}
+      aria-disabled={!provider.isAvailable}
+      className={`group relative p-4 md:p-5 rounded-2xl border transition-all ${
+        provider.isAvailable ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
+      } ${
         isSelected
           ? 'bg-primary/10 border-primary shadow-md shadow-primary/10 ring-1 ring-primary'
           : 'bg-card/50 hover:bg-card/90 border-border/70 hover:border-border'
@@ -73,10 +76,10 @@ export function AAProviderCard({ provider, isSelected, onSelect }: AAProviderCar
       <div className="flex items-center justify-between text-xs text-muted-foreground pt-3 mt-3 border-t border-border/40">
         <div className="flex items-center gap-1.5 text-emerald-400 font-medium">
           <ShieldCheck className="w-3.5 h-3.5" />
-          <span>RBI Licensed AA</span>
+          <span>{provider.isSandbox ? 'Simulated provider' : 'RBI Licensed AA'}</span>
         </div>
         <div className="font-mono text-[11px] text-muted-foreground">
-          {provider.supportedFIPsCount}+ Banks Supported
+          {provider.isAvailable ? `${provider.supportedFIPsCount} banks supported` : 'Not available yet'}
         </div>
       </div>
     </div>

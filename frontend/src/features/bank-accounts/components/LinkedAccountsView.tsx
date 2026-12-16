@@ -13,6 +13,8 @@ interface LinkedAccountsViewProps {
   onDelink?: (accountId: string) => void;
   onRefresh?: () => void;
   loading?: boolean;
+  /** True when the total is sample data shown before a bank is linked. */
+  isDemoBalance?: boolean;
 }
 
 export function LinkedAccountsView({
@@ -22,6 +24,7 @@ export function LinkedAccountsView({
   onDelink,
   onRefresh,
   loading = false,
+  isDemoBalance = false,
 }: LinkedAccountsViewProps) {
   return (
     <div className="w-full space-y-6">
@@ -63,7 +66,9 @@ export function LinkedAccountsView({
             {formatCurrency(totalBalance, { showDecimals: true })}
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            Across {accounts.length} linked account{accounts.length === 1 ? '' : 's'} via Account Aggregator
+            {isDemoBalance
+              ? 'Demo balance. Link a bank to see your own.'
+              : `Across ${accounts.length} linked account${accounts.length === 1 ? '' : 's'} via Account Aggregator`}
           </p>
         </div>
       </div>

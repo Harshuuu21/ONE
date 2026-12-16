@@ -11,13 +11,14 @@ import {
   X,
   CheckCircle2,
 } from 'lucide-react';
-import { DiscoveredAccount } from '@/features/bank-accounts/types';
+import type { DiscoveredAccount } from '@/features/bank-accounts/types';
 
 interface ConsentReviewModalProps {
   isOpen: boolean;
   onClose: () => void;
   onApprove: () => void;
   loading?: boolean;
+  error?: string | null;
   providerName: string;
   selectedAccounts: DiscoveredAccount[];
   purpose?: string;
@@ -31,6 +32,7 @@ export function ConsentReviewModal({
   onClose,
   onApprove,
   loading = false,
+  error = null,
   providerName,
   selectedAccounts,
   purpose = '101 - Personal financial management, expense categorization, and smart analytics',
@@ -140,6 +142,10 @@ export function ConsentReviewModal({
           </div>
         </div>
 
+        {error && (
+          <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs">{error}</div>
+        )}
+
         {/* Actions */}
         <div className="flex items-center gap-3 pt-2">
           <button
@@ -153,7 +159,7 @@ export function ConsentReviewModal({
           <button
             type="button"
             onClick={onApprove}
-            disabled={loading}
+            disabled={loading || selectedAccounts.length === 0}
             className="flex-2 rounded-2xl bg-primary px-6 py-3 text-sm font-medium text-primary-foreground hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
           >
             {loading ? 'Submitting Consent...' : 'Approve & Connect'}

@@ -19,9 +19,8 @@ export function AAProviderSelector({
   loading = false,
   error = null,
 }: AAProviderSelectorProps) {
-  const [selectedId, setSelectedId] = useState<string>(
-    providers.length > 0 ? providers[0].id : 'SAHAMATI_MOCK'
-  );
+  const [chosenId, setSelectedId] = useState<string | null>(null);
+  const selectedId = chosenId ?? providers.find((p) => p.isAvailable)?.id;
 
   const handleContinue = async () => {
     if (!selectedId) return;

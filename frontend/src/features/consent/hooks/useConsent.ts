@@ -1,93 +1,58 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { ConsentRecord, RequestConsentParams, RequestConsentResponse } from '../types';
+import { useState } from 'react';
+import { useResource } from '@/hooks/useResource';
+import { errorMessage } from '@/services/api';
 import { ConsentApi } from '../services/consentApi';
+import { ConsentRecord, RequestConsentParams } from '../types';
+
+const isActive = (c: ConsentRecord) => c.status === 'APPROVED' && new Date(c.validUntil) > new Date();
 
 export function useConsent(autoFetch = true) {
-  const [consents, setConsents] = useState<ConsentRecord[]>([]);
-  const [activeConsent, setActiveConsent] = useState<ConsentRecord | null>(null);
-  const [loading, setLoading] = useState(false);
+  const list = useResource(autoFetch ? 'consents' : null, ConsentApi.listConsents);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchConsents = useCallback(async () => {
-    setLoading(true);
+  const run = async <T>(action: () => Promise<T>): Promise<T> => {
+    setBusy(true);
     setError(null);
     try {
-      const data = await ConsentApi.listConsents();
-      setConsents(data);
-      const active = data.find((c) => c.status === 'APPROVED') || null;
-      setActiveConsent(active);
-    } catch (err: any) {
-      setError(err.message || 'Failed to fetch consent records');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const requestConsent = useCallback(
-    async (params: RequestConsentParams): Promise<RequestConsentResponse> => {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await ConsentApi.requestConsent(params);
-        return res;
-      } catch (err: any) {
-        setError(err.message || 'Failed to initiate consent request');
-        throw err;
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
-
-  const revokeConsent = useCallback(
-    async (consentId: string, reason?: string): Promise<boolean> => {
-      setLoading(true);
-      setError(null);
-      try {
-        await ConsentApi.revokeConsent(consentId, reason);
-        await fetchConsents();
-        return true;
-      } catch (err: any) {
-        setError(err.message || 'Failed to revoke consent');
-        return false;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [fetchConsents]
-  );
-
-  const getConsentDetails = useCallback(async (idOrHandle: string): Promise<ConsentRecord> => {
-    setLoading(true);
-    setError(null);
-    try {
-      return await ConsentApi.getConsent(idOrHandle);
-    } catch (err: any) {
-      setError(err.message || 'Failed to fetch consent details');
+      return await action();
+    } catch (err) {
+      setError(errorMessage(err));
       throw err;
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
-  }, []);
+  };
 
-  useEffect(() => {
-    if (autoFetch) {
-      fetchConsents();
+  /** Creates a consent and approves it. Called only after the member confirms in the review window. */
+  const grantConsent = (params: RequestConsentParams) =>
+    run(async () => {
+      const { consentId } = await ConsentApi.requestConsent(params);
+      const consent = await ConsentApi.approveConsent(consentId);
+      if (autoFetch) await list.reload(true);
+      return consent;
+    });
+
+  const revokeConsent = async (consentId: string, reason?: string): Promise<boolean> => {
+    try {
+      await run(() => ConsentApi.revokeConsent(consentId, reason));
+      if (autoFetch) await list.reload(true);
+      return true;
+    } catch {
+      return false;
     }
-  }, [autoFetch, fetchConsents]);
+  };
 
+  const consents = list.data ?? [];
   return {
     consents,
-    activeConsent,
-    loading,
-    error,
-    fetchConsents,
-    requestConsent,
+    activeConsent: consents.find(isActive) ?? null,
+    loading: busy || list.loading,
+    error: error ?? list.error,
+    fetchConsents: list.reload,
+    grantConsent,
     revokeConsent,
-    getConsentDetails,
   };
 }
-
