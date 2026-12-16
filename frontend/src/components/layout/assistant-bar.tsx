@@ -1,56 +1,39 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowUp, X } from 'lucide-react'
 import { OneOrb } from '@/components/common/one-mark'
-import type { PillarId } from '@/lib/one-data'
+import { ChatService } from '@/features/chat/services/chat.service'
+import { errorMessage } from '@/services/api'
 
-type Suggestion = { label: string; go: PillarId; reply: string }
-
-const SUGGESTIONS: Suggestion[] = [
-  {
-    label: 'How am I doing this week?',
-    go: 'briefing',
-    reply:
-      "You're 9% under your usual spend and your streak is at 6 weeks. I'd call this a strong week — want me to move the difference toward Japan?",
-  },
-  {
-    label: 'Am I on track for Japan?',
-    go: 'goals',
-    reply:
-      "Yes — you're 54% funded and actually 3 weeks ahead of schedule. At ₹420/month you'll hit your target by spring.",
-  },
-  {
-    label: 'Can I help someone today?',
-    go: 'lending',
-    reply:
-      'Daniel needs ₹170 more for tools on a new contract. His reputation is solid and his plan is realistic. A small amount goes a long way here.',
-  },
-  {
-    label: 'Show me how far I’ve come',
-    go: 'journey',
-    reply:
-      "Since 2023 your net worth grew 81% — from ₹21,200 to ₹38,400. More importantly, you've kept showing up. That's the real story.",
-  },
+const SUGGESTIONS = [
+  'How am I doing this month?',
+  'Am I on track with my goals?',
+  'How much can I safely spend?',
+  'What is due soon?',
 ]
 
-export function AssistantBar({
-  scene,
-  onNavigate,
-}: {
-  scene: PillarId
-  onNavigate: (id: PillarId) => void
-}) {
+export function AssistantBar() {
   const [open, setOpen] = useState(false)
+  const [input, setInput] = useState('')
   const [reply, setReply] = useState<string | null>(null)
   const [asked, setAsked] = useState<string | null>(null)
+  const latest = useRef(0)
 
-  function ask(s: Suggestion) {
-    setAsked(s.label)
+  async function ask(question: string) {
+    const content = question.trim()
+    if (!content) return
+    const request = ++latest.current
+    setOpen(true)
+    setInput('')
+    setAsked(content)
     setReply(null)
-    onNavigate(s.go)
-    setTimeout(() => setReply(s.reply), 450)
+    const answer = await ChatService.send(content).then(
+      (result) => result.reply.content,
+      (error) => errorMessage(error)
+    )
+    if (request === latest.current) setReply(answer)
   }
 
   return (
@@ -73,7 +56,7 @@ export function AssistantBar({
                       key="reply"
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="text-sm leading-relaxed text-pretty"
+                      className="max-h-48 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-pretty"
                     >
                       {reply}
                     </motion.p>
@@ -93,7 +76,7 @@ export function AssistantBar({
                       animate={{ opacity: 1 }}
                       className="text-sm text-muted-foreground"
                     >
-                      Ask me anything about your money. I already know the context.
+                      Ask about your balance, spending, goals, trips or loans.
                     </motion.p>
                   )}
                 </AnimatePresence>
@@ -110,11 +93,11 @@ export function AssistantBar({
             <div className="mt-3 flex flex-wrap gap-2">
               {SUGGESTIONS.map((s) => (
                 <button
-                  key={s.label}
+                  key={s}
                   onClick={() => ask(s)}
                   className="rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
                 >
-                  {s.label}
+                  {s}
                 </button>
               ))}
             </div>
@@ -122,18 +105,30 @@ export function AssistantBar({
         )}
       </AnimatePresence>
 
-      <button
-        onClick={() => setOpen((v) => !v)}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          ask(input)
+        }}
         className="flex w-full items-center gap-3 rounded-full border border-border bg-card/90 px-4 py-3 text-left shadow-lg backdrop-blur-xl transition-colors hover:border-primary/40"
       >
         <OneOrb size={26} />
-        <span className="flex-1 text-sm text-muted-foreground">
-          Ask ONE anything…
-        </span>
-        <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
+        <input
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          onFocus={() => setOpen(true)}
+          placeholder="Ask ONE anything…"
+          aria-label="Ask ONE"
+          maxLength={500}
+          className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        />
+        <button
+          aria-label="Send"
+          className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground"
+        >
           <ArrowUp className="size-4" />
-        </span>
-      </button>
+        </button>
+      </form>
     </motion.div>
   )
 }
