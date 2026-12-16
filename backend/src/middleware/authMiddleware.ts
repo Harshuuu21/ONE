@@ -43,16 +43,12 @@ export async function verifyAndPopulateUser(token: string): Promise<AuthUser> {
     throw new UnauthorizedError('Malformed authentication token');
   }
 
-  // Check if session has been revoked (if sessionId or deviceId is in token)
-  if (payload.sessionId) {
-    const isRevoked = await SessionService.isSessionRevoked(payload.sessionId);
-    if (isRevoked) {
-      throw new UnauthorizedError('Session has been revoked. Please authenticate again');
-    }
+  // The session row decides access: revoked or expired sessions fail, and role changes apply at once.
+  const session = payload.sessionId ? await SessionService.getActiveSession(payload.sessionId) : null;
+  if (!session || session.userId !== payload.id) {
+    throw new UnauthorizedError('Session has ended. Please log in again');
   }
-
-  const role: UserRole = (payload.role as UserRole) || 'USER';
-  const permissions: Permission[] = payload.permissions || ROLE_PERMISSIONS[role] || ROLE_PERMISSIONS.USER;
+  const { role } = session.user;
 
   return {
     id: payload.id,
@@ -61,9 +57,9 @@ export async function verifyAndPopulateUser(token: string): Promise<AuthUser> {
     role,
     deviceId: payload.deviceId,
     sessionId: payload.sessionId,
-    permissions,
-    authTime: payload.authTime || Math.floor(Date.now() / 1000),
-    amr: payload.amr || ['otp'],
+    permissions: ROLE_PERMISSIONS[role],
+    authTime: payload.authTime ?? 0,
+    amr: payload.amr ?? [],
   };
 }
 
@@ -87,43 +83,10 @@ export const requireAuth = async (
     req.user = user;
     return next();
   } catch (error: any) {
-    if (error instanceof UnauthorizedError) {
-      return next(error);
-    }
-    return next(new UnauthorizedError('Invalid or expired authentication token'));
+    // Anything but a bad token (a database outage, say) must not look like a logout.
+    const isTokenError = error instanceof jwt.JsonWebTokenError;
+    return next(isTokenError ? new UnauthorizedError('Invalid or expired authentication token') : error);
   }
-};
-
-/**
- * Optional Authentication Middleware
- * Populates req.user if a valid token is present; falls back to demo/anonymous context without rejecting
- */
-export const optionalAuth = async (
-  req: AuthenticatedRequest,
-  _res: Response,
-  next: NextFunction
-) => {
-  const token = extractToken(req);
-
-  if (token) {
-    try {
-      const user = await verifyAndPopulateUser(token);
-      req.user = user;
-      return next();
-    } catch {
-      // Fall through to fallback
-    }
-  }
-
-  // Graceful anonymous / demo fallback context
-  req.user = {
-    id: 'demo-user',
-    email: 'demo@one.ai',
-    role: 'USER',
-    permissions: ROLE_PERMISSIONS.USER,
-    authTime: Math.floor(Date.now() / 1000),
-  };
-  return next();
 };
 
 /**

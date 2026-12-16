@@ -1,22 +1,14 @@
-import { Request, Response, NextFunction } from 'express';
-import { AnyZodObject, ZodError } from 'zod';
+import { NextFunction, Request, Response } from 'express';
+import { AnyZodObject } from 'zod';
 
-export const validateRequest = (schema: AnyZodObject) => {
-  return async (req: Request, _res: Response, next: NextFunction) => {
+/** Validates the request and replaces the body with the parsed value (defaults applied, unknown keys removed). */
+export const validateRequest =
+  (schema: AnyZodObject) => async (req: Request, _res: Response, next: NextFunction) => {
     try {
-      await schema.parseAsync({
-        body: req.body,
-        query: req.query,
-        params: req.params,
-      });
+      const parsed = await schema.parseAsync({ body: req.body, query: req.query, params: req.params });
+      if (parsed.body !== undefined) req.body = parsed.body;
       next();
     } catch (error) {
-      if (error instanceof ZodError) {
-        next(error);
-      } else {
-        next(error);
-      }
+      next(error);
     }
   };
-};
-
