@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   title: 'ONE — The AI Financial Operating System',
   description:
     'ONE helps people make better financial decisions every day. Not through dashboards or spreadsheets, but through intelligence, guidance, trust, community, and progress.',
-  generator: 'v0.app',
+  icons: { icon: '/icon.svg', apple: '/apple-icon.png' },
 }
 
 export const viewport: Viewport = {

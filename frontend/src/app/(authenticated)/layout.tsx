@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { motion } from 'motion/react'
 import {
   LayoutDashboard,
@@ -22,11 +22,12 @@ import { OneOrb } from '@/components/common/one-mark'
 import { ProtectedRoute } from '@/components/layout/protected-route'
 import { AssistantBar } from '@/components/layout/assistant-bar'
 import { GlobalSearch } from '@/components/layout/global-search'
-import { NotificationsPanel } from '@/components/layout/notifications-panel'
+import { NotificationsPanel, type Notifications } from '@/components/layout/notifications-panel'
 import { SettingsModal } from '@/features/settings/components/settings-modal'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { useAuth } from '@/hooks/useAuth'
-import type { PillarId } from '@/lib/one-data'
+import { useResource } from '@/hooks/useResource'
+import { api } from '@/services/api'
 
 type NavItem = {
   id: string
@@ -52,50 +53,13 @@ export default function AuthenticatedLayout({
   children: React.ReactNode
 }) {
   const pathname = usePathname()
-  const router = useRouter()
   const { user } = useAuth()
+  const notifications = useResource(user ? 'notifications' : null, () => api.get<Notifications>('/notifications'))
+  const unreadCount = notifications.data?.unreadCount ?? 0
   const [searchOpen, setSearchOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const userInitial = user?.firstName?.[0]?.toUpperCase() || 'O'
-
-  // Map route to pillar ID for ambient assistant context
-  const getPillarFromPath = (): PillarId => {
-    if (pathname.includes('/goals')) return 'goals'
-    if (pathname.includes('/trips')) return 'trips'
-    if (pathname.includes('/community')) return 'community'
-    if (pathname.includes('/wallet')) return 'lending'
-    if (pathname.includes('/savings')) return 'transactions'
-    if (pathname.includes('/settings')) return 'profile'
-    return 'briefing'
-  }
-
-  const handlePillarNavigate = (pillar: PillarId) => {
-    switch (pillar) {
-      case 'goals':
-        router.push('/goals')
-        break
-      case 'trips':
-        router.push('/trips')
-        break
-      case 'community':
-        router.push('/community')
-        break
-      case 'lending':
-        router.push('/wallet')
-        break
-      case 'transactions':
-        router.push('/savings')
-        break
-      case 'profile':
-        router.push('/settings')
-        break
-      case 'briefing':
-      default:
-        router.push('/dashboard')
-        break
-    }
-  }
 
   return (
     <ProtectedRoute>
@@ -109,7 +73,7 @@ export default function AuthenticatedLayout({
             <ArrowLeft className="size-4" />
             <span className="hidden sm:inline">Exit</span>
           </Link>
-          <Link href="/dashboard" className="flex items-center gap-2.5 absolute left-1/2 -translate-x-1/2">
+          <Link href="/dashboard" className="mr-auto ml-3 flex items-center gap-2.5 sm:absolute sm:left-1/2 sm:mx-0 sm:-translate-x-1/2">
             <OneOrb size={22} />
             <span className="font-serif text-lg font-semibold tracking-tight">ONE</span>
           </Link>
@@ -122,11 +86,15 @@ export default function AuthenticatedLayout({
               <Search className="size-4" />
             </button>
             <button
-              onClick={() => setNotificationsOpen(true)}
-              className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/70 hover:text-foreground transition-colors"
-              aria-label="Notifications"
+              onClick={() => {
+                setNotificationsOpen(true)
+                notifications.reload(true)
+              }}
+              className="relative flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/70 hover:text-foreground transition-colors"
+              aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
             >
               <Bell className="size-4" />
+              {unreadCount > 0 && <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-primary" />}
             </button>
             <ThemeToggle />
             <button
@@ -154,7 +122,7 @@ export default function AuthenticatedLayout({
         {/* ambient assistant + dock */}
         <div className="fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-3 px-4 pb-4 pointer-events-none">
           <div className="pointer-events-auto w-full max-w-2xl flex flex-col items-center">
-            <AssistantBar scene={getPillarFromPath()} onNavigate={handlePillarNavigate} />
+            <AssistantBar />
             <nav className="mt-3 flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-border bg-card/90 p-1.5 shadow-lg backdrop-blur-xl">
               {NAV.map((item) => {
                 const Icon = item.icon
@@ -187,7 +155,13 @@ export default function AuthenticatedLayout({
         </div>
 
         <GlobalSearch isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
-        <NotificationsPanel isOpen={notificationsOpen} onClose={() => setNotificationsOpen(false)} />
+        <NotificationsPanel
+          isOpen={notificationsOpen}
+          onClose={() => setNotificationsOpen(false)}
+          notifications={notifications.data}
+          error={notifications.error}
+          onChanged={() => notifications.reload(true)}
+        />
         <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
       </div>
     </ProtectedRoute>
