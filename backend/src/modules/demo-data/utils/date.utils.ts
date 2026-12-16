@@ -39,7 +39,7 @@ export function randomDateBetween(start: Date, end: Date): Date {
  * Distributes an array of timestamps across `daysSpan` in the past up to now,
  * with realistic clusterings (more transactions around month beginnings and weekends).
  */
-export function distributeDatesOverDays(count: number, daysSpan: number = 75): Date[] {
+export function distributeDatesOverDays(count: number, daysSpan: number): Date[] {
   const dates: Date[] = [];
   const now = new Date();
   const startTime = now.getTime() - daysSpan * 24 * 60 * 60 * 1000;
@@ -58,7 +58,7 @@ export function distributeDatesOverDays(count: number, daysSpan: number = 75): D
     const seconds = Math.floor(Math.random() * 60);
     date.setHours(hours, minutes, seconds, 0);
 
-    dates.push(date);
+    dates.push(date > now ? new Date(startTime + timeOffset) : date);
   }
 
   // Sort ascending

@@ -1,15 +1,15 @@
 import { randomUUID } from 'crypto';
-import { GeneratedTransaction, PersonaConfig, UserPersona } from '../demo-data.types.js';
+import { GeneratedTransaction, PersonaConfig } from '../demo-data.types.js';
 import { round2, randomInRange, randomInt, randomChoice, weightedChoice } from '../utils/random.utils.js';
 import { distributeDatesOverDays } from '../utils/date.utils.js';
+import { toSpendingCategory } from '../../spending-categorization/utils/category.utils.js';
 
 export function generateTransactions(
   userId: string,
-  persona: UserPersona,
   config: PersonaConfig,
   initialBalance: number,
-  daysSpan: number = 75,
-  targetCount: number = 60
+  daysSpan: number,
+  targetCount: number
 ): {
   transactions: GeneratedTransaction[];
   totalIncome: number;
@@ -31,7 +31,7 @@ export function generateTransactions(
       const tx: GeneratedTransaction = {
         id: randomUUID(),
         userId,
-        transactionRef: `TXN-${Date.now().toString(36).toUpperCase()}-${randomInt(1000, 9999)}`,
+        transactionRef: `DEMO-${randomUUID()}`,
         title: source.title,
         merchant: source.merchant,
         amount,
@@ -64,11 +64,11 @@ export function generateTransactions(
         const tx: GeneratedTransaction = {
           id: randomUUID(),
           userId,
-          transactionRef: `TXN-${Date.now().toString(36).toUpperCase()}-${randomInt(1000, 9999)}`,
+          transactionRef: `DEMO-${randomUUID()}`,
           title: rec.title,
           merchant: rec.merchant,
           amount,
-          category: rec.category,
+          category: toSpendingCategory(rec.category) ?? 'MISCELLANEOUS',
           type: 'EXPENSE',
           paymentMethod: rec.paymentMethod,
           date: new Date(currentExpenseDate),
@@ -127,11 +127,11 @@ export function generateTransactions(
     const tx: GeneratedTransaction = {
       id: randomUUID(),
       userId,
-      transactionRef: `TXN-${Date.now().toString(36).toUpperCase()}-${randomInt(10000, 99999)}`,
+      transactionRef: `DEMO-${randomUUID()}`,
       title: `${categoryConfig.category} at ${merchant}`,
       merchant,
       amount,
-      category: categoryConfig.category,
+      category: toSpendingCategory(categoryConfig.category) ?? 'MISCELLANEOUS',
       type: 'EXPENSE',
       paymentMethod,
       date: dates[i],

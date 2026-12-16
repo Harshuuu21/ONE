@@ -5,6 +5,8 @@ import { generateLoans } from './generators/loan.generator.js';
 import { generateCommunities } from './generators/community.generator.js';
 import { round2, randomInRange, randomInt } from './utils/random.utils.js';
 
+const HISTORY_DAYS = 120;
+
 export const PERSONA_CONFIGS: Record<UserPersona, PersonaConfig> = {
   STUDENT: {
     incomeRange: { min: 20000, max: 38000 },
@@ -353,7 +355,7 @@ export const PERSONA_CONFIGS: Record<UserPersona, PersonaConfig> = {
 };
 
 export class DemoDataGenerator {
-  static readonly VERSION = '1.0.0';
+  static readonly VERSION = '2.0.0';
 
   static generateDataSet(
     userId: string,
@@ -366,14 +368,13 @@ export class DemoDataGenerator {
       randomInRange(config.initialBalanceRange.min, config.initialBalanceRange.max, 2)
     );
 
-    // 1. Transactions (50 - 75 items over 75 days)
-    const txCount = randomInt(50, 72);
+    // 1. Transactions over four months, so monthly trends have something to compare
+    const txCount = randomInt(78, 105);
     const { transactions, totalIncome, totalExpenses, closingBalance } = generateTransactions(
       userId,
-      persona,
       config,
       initialBalance,
-      75,
+      HISTORY_DAYS,
       txCount
     );
 

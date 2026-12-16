@@ -1,24 +1,16 @@
 import { z } from 'zod';
 
-export const userPersonaSchema = z.enum([
-  'STUDENT',
-  'WORKING_PROFESSIONAL',
-  'FREELANCER',
-  'BUSINESS_OWNER',
-]);
+const persona = z.enum(['STUDENT', 'WORKING_PROFESSIONAL', 'FREELANCER', 'BUSINESS_OWNER']).optional();
 
 export const initializeDemoDataSchema = z.object({
-  persona: userPersonaSchema.optional(),
-  force: z.boolean().optional().default(false),
+  body: z.object({ persona, force: z.boolean().default(false) }).default({}),
 });
 
 export const resetDemoDataSchema = z.object({
-  persona: userPersonaSchema.optional(),
-  confirmReset: z.boolean().refine((val) => val === true, {
-    message: 'confirmReset must be true to safely regenerate demo data',
+  body: z.object({
+    persona,
+    confirmReset: z.literal(true, {
+      errorMap: () => ({ message: 'confirmReset must be true to regenerate demo data' }),
+    }),
   }),
 });
-
-export type InitializeDemoDataInput = z.infer<typeof initializeDemoDataSchema>;
-export type ResetDemoDataInput = z.infer<typeof resetDemoDataSchema>;
-

@@ -165,10 +165,8 @@ export function generateCommunities(
     let totalContributed = 0;
 
     for (let c = 0; c < contributionCount; c++) {
-      const isUser = c === 1; // Exactly 1 contribution by current user to show participation
-      const contributor = isUser
-        ? { name: 'You' }
-        : randomChoice(simulatedMembers);
+      // Only the simulated members pledge here. The member's own pledges are the ones they make.
+      const contributor = randomChoice(simulatedMembers);
 
       const contributionAmount = round2(
         randomInRange(template.targetAmount * 0.03, template.targetAmount * 0.08, 0)
@@ -178,10 +176,10 @@ export function generateCommunities(
         id: randomUUID(),
         communityId,
         contributorName: contributor.name,
-        isUserContribution: isUser,
+        isUserContribution: false,
         amount: contributionAmount,
         date: daysAgo(randomInt(1, 45)),
-        note: isUser ? 'Monthly member pledge' : 'Automated circle debit',
+        note: 'Automated circle debit',
         isDemo: true,
       });
 

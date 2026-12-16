@@ -1,559 +1,347 @@
+import { OccupationType, Prisma } from '@prisma/client';
 import { prisma } from '../../config/database.js';
+import { ENV } from '../../config/env.js';
+import { EventBus } from '../../shared/events/event-bus.js';
+import { ServiceUnavailableError } from '../../shared/errors/index.js';
+import { num, round2, sum } from '../../shared/utils/money.js';
+import { AAProviderFactory } from '../account-aggregator/adapters/providers/provider.factory.js';
+import { monthsUntil } from '../planning/planning.service.js';
 import { DemoDataGenerator } from './demo-data.generator.js';
 import {
   DemoDataStatusResponse,
   DemoDataSummaryResponse,
-  GeneratedDataSet,
+  GeneratedCommunity,
+  GeneratedGoal,
+  GeneratedLoan,
+  GeneratedTransaction,
   UserPersona,
 } from './demo-data.types.js';
-import { BadRequestError, NotFoundError } from '../../shared/errors/index.js';
-import { round2 } from './utils/random.utils.js';
 
-// In-memory fallback repository when PostgreSQL is offline or unauthenticated in development
-const inMemoryDemoData = new Map<string, GeneratedDataSet>();
-const inMemoryLocks = new Set<string>();
+type Tx = Prisma.TransactionClient;
 
+const PERSONA_BY_OCCUPATION: Partial<Record<OccupationType, UserPersona>> = {
+  STUDENT: 'STUDENT',
+  FREELANCER: 'FREELANCER',
+  BUSINESS_OWNER: 'BUSINESS_OWNER',
+  ENTREPRENEUR: 'BUSINESS_OWNER',
+};
+
+/**
+ * Simulated financial history for trying the app without a bank. Every row is stored with
+ * `isDemo: true`, and nothing here ever edits or deletes a row the member created.
+ */
 export class DemoDataService {
-  /**
-   * Initializes personalized demo financial data for a user.
-   * Enforces atomic database transactions, concurrency locking, and idempotency.
-   */
-  static async initializeDemoData(
+  /** Creates the demo dataset once. With `force` it is replaced by a new one. */
+  static async initialize(
     userId: string,
-    requestedPersona?: UserPersona,
-    force: boolean = false
+    options: { persona?: UserPersona; force?: boolean } = {}
   ): Promise<DemoDataSummaryResponse> {
-    // 1. Concurrency Check
-    if (inMemoryLocks.has(userId)) {
-      throw new BadRequestError('Demo data generation is currently in progress for this user.');
-    }
+    this.assertSandbox();
+    await EventBus.transaction(
+      async (tx) => {
+        await this.lock(tx, userId);
+        const existing = await tx.demoDataProfile.findUnique({ where: { userId } });
+        if (existing?.status === 'COMPLETED' && !options.force) return;
 
-    try {
-      inMemoryLocks.add(userId);
+        const persona = options.persona ?? existing?.persona ?? (await this.personaFor(tx, userId));
+        const data = DemoDataGenerator.generateDataSet(userId, persona);
+        const accountId = await this.attachedAccountId(tx, userId);
+        await this.clear(tx, userId);
+        await this.saveTransactions(tx, userId, data.transactions);
+        await this.saveGoals(tx, data.goals);
+        await this.saveLoans(tx, data.loans);
+        await this.saveCommunities(tx, data.communities);
 
-      // 2. Check if already initialized in DB
-      let existingProfile: any = null;
-      try {
-        existingProfile = await prisma.demoDataProfile.findUnique({
-          where: { userId },
-        });
-      } catch (dbErr: any) {
-        console.warn('[DemoDataService] DB check warning (using memory check):', dbErr.message);
-      }
-
-      if (!existingProfile && inMemoryDemoData.has(userId)) {
-        const memData = inMemoryDemoData.get(userId)!;
-        existingProfile = {
-          status: 'COMPLETED',
-          persona: memData.persona,
+        const profile = {
+          persona,
+          status: 'COMPLETED' as const,
+          generatorVersion: data.generatorVersion,
+          generatedAt: data.generatedAt,
+          initialBalance: data.initialBalance,
+          closingBalance: data.closingBalance,
+          totalIncome: data.totalIncome,
+          totalExpenses: data.totalExpenses,
         };
-      }
+        await tx.demoDataProfile.upsert({ where: { userId }, create: { userId, ...profile }, update: profile });
+        if (accountId) await this.attachToAccount(tx, userId, accountId);
+        await EventBus.publish(tx, { type: 'demo-data.initialized', userId, payload: { persona } });
+      },
+      { timeout: 30_000 }
+    );
+    return (await this.getSummary(userId))!;
+  }
 
-      if (existingProfile && existingProfile.status === 'COMPLETED' && !force) {
-        // Return existing summary idempotently
-        return await this.getDemoDataSummary(userId);
-      }
-
-      // 3. Determine persona
-      const persona: UserPersona = requestedPersona || (await this.detectUserPersona(userId));
-
-      // 4. Generate the complete dataset
-      const dataSet = DemoDataGenerator.generateDataSet(userId, persona);
-
-      // 5. Persist to DB or Fallback Memory
-      let persistedSuccessfully = false;
-
-      try {
-        await prisma.$transaction(
-          async (tx) => {
-            // Upsert profile in INITIALIZING status
-            await tx.demoDataProfile.upsert({
-              where: { userId },
-              create: {
-                userId,
-                persona,
-                status: 'INITIALIZING',
-                generatorVersion: dataSet.generatorVersion,
-                initialBalance: dataSet.initialBalance,
-                closingBalance: dataSet.closingBalance,
-                totalIncome: dataSet.totalIncome,
-                totalExpenses: dataSet.totalExpenses,
-              },
-              update: {
-                persona,
-                status: 'INITIALIZING',
-                generatorVersion: dataSet.generatorVersion,
-                initialBalance: dataSet.initialBalance,
-                closingBalance: dataSet.closingBalance,
-                totalIncome: dataSet.totalIncome,
-                totalExpenses: dataSet.totalExpenses,
-                updatedAt: new Date(),
-              },
-            });
-
-            // Clean up any existing demo records for this user
-            await tx.transaction.deleteMany({ where: { userId, isDemo: true } });
-            await tx.goal.deleteMany({ where: { userId, isDemo: true } });
-            await tx.loan.deleteMany({ where: { userId, isDemo: true } });
-            await tx.community.deleteMany({ where: { userId, isDemo: true } });
-
-            // Create transactions
-            for (const t of dataSet.transactions) {
-              await tx.transaction.create({
-                data: {
-                  id: t.id,
-                  userId,
-                  transactionRef: t.transactionRef,
-                  title: t.title,
-                  merchant: t.merchant,
-                  amount: t.amount,
-                  category: t.category,
-                  type: t.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
-                  paymentMethod: t.paymentMethod,
-                  status: t.status,
-                  date: t.date,
-                  note: t.note,
-                  source: 'DEMO',
-                  isDemo: true,
-                },
-              });
-            }
-
-            // Create goals
-            for (const g of dataSet.goals) {
-              await tx.goal.create({
-                data: {
-                  id: g.id,
-                  userId,
-                  title: g.title,
-                  description: g.description,
-                  targetAmount: g.targetAmount,
-                  currentAmount: g.currentAmount,
-                  category: g.category,
-                  deadline: g.deadline,
-                  status: g.status,
-                  isCompleted: g.status === 'COMPLETED',
-                  isDemo: true,
-                },
-              });
-            }
-
-            // Create loans & repayments
-            for (const l of dataSet.loans) {
-              const loan = await tx.loan.create({
-                data: {
-                  id: l.id,
-                  userId,
-                  type: l.type,
-                  lenderName: l.lenderName,
-                  principal: l.principal,
-                  interestRate: l.interestRate,
-                  tenureMonths: l.tenureMonths,
-                  monthlyEmi: l.monthlyEmi,
-                  startDate: l.startDate,
-                  endDate: l.endDate,
-                  outstandingBalance: l.outstandingBalance,
-                  nextPaymentDate: l.nextPaymentDate,
-                  status: l.status,
-                  isDemo: true,
-                },
-              });
-
-              for (const r of l.repayments) {
-                await tx.loanRepayment.create({
-                  data: {
-                    id: r.id,
-                    loanId: loan.id,
-                    installmentNumber: r.installmentNumber,
-                    amount: r.amount,
-                    principalComponent: r.principalComponent,
-                    interestComponent: r.interestComponent,
-                    remainingBalance: r.remainingBalance,
-                    dueDate: r.dueDate,
-                    paidDate: r.paidDate,
-                    status: r.status,
-                    isDemo: true,
-                  },
-                });
-              }
-            }
-
-            // Create communities & contributions
-            for (const c of dataSet.communities) {
-              const community = await tx.community.create({
-                data: {
-                  id: c.id,
-                  userId,
-                  name: c.name,
-                  description: c.description,
-                  category: c.category,
-                  adminName: c.adminName,
-                  memberCount: c.memberCount,
-                  membersSnapshot: c.membersSnapshot as any,
-                  sharedGoal: c.sharedGoal,
-                  targetAmount: c.targetAmount,
-                  totalContributions: c.totalContributions,
-                  progress: c.progress,
-                  isDemo: true,
-                },
-              });
-
-              for (const cb of c.contributions) {
-                await tx.communityContribution.create({
-                  data: {
-                    id: cb.id,
-                    communityId: community.id,
-                    contributorName: cb.contributorName,
-                    isUserContribution: cb.isUserContribution,
-                    amount: cb.amount,
-                    date: cb.date,
-                    note: cb.note,
-                    isDemo: true,
-                  },
-                });
-              }
-            }
-
-            // Mark profile as COMPLETED
-            await tx.demoDataProfile.update({
-              where: { userId },
-              data: {
-                status: 'COMPLETED',
-                generatedAt: new Date(),
-              },
-            });
-          },
-          {
-            timeout: 25000,
-          }
-        );
-
-        persistedSuccessfully = true;
-      } catch (dbErr: any) {
-        console.warn(
-          '[DemoDataService] Database persistence failed, switching to memory fallback:',
-          dbErr.message
-        );
-      }
-
-      // Always save to memory store for quick synchronous offline lookup
-      inMemoryDemoData.set(userId, dataSet);
-
-      return this.buildSummaryFromDataSet(dataSet);
-    } finally {
-      inMemoryLocks.delete(userId);
-    }
+  /** Replaces the demo transactions only. */
+  static async regenerateTransactions(userId: string) {
+    await this.replacePart(userId, async (tx, persona) => {
+      const data = DemoDataGenerator.generateDataSet(userId, persona);
+      const accountId = await this.attachedAccountId(tx, userId);
+      await tx.transaction.deleteMany({ where: { userId, isDemo: true } });
+      await this.saveTransactions(tx, userId, data.transactions);
+      await tx.demoDataProfile.update({
+        where: { userId },
+        data: {
+          generatedAt: data.generatedAt,
+          initialBalance: data.initialBalance,
+          closingBalance: data.closingBalance,
+          totalIncome: data.totalIncome,
+          totalExpenses: data.totalExpenses,
+        },
+      });
+      if (accountId) await this.attachToAccount(tx, userId, accountId);
+    });
   }
 
   /**
-   * Retrieves initialization status and record counts.
+   * Treats the demo history as the statement of one linked sandbox account, whose balance then
+   * matches its transactions.
    */
-  static async getDemoDataStatus(userId: string): Promise<DemoDataStatusResponse> {
-    try {
-      const profile = await prisma.demoDataProfile.findUnique({
-        where: { userId },
-      });
+  static async attachToAccount(tx: Tx, userId: string, accountId: string): Promise<number> {
+    const { closingBalance } = await tx.demoDataProfile.findUniqueOrThrow({ where: { userId } });
+    const { count } = await tx.transaction.updateMany({
+      where: { userId, isDemo: true },
+      data: { linkedBankAccountId: accountId },
+    });
+    await this.setBalance(tx, accountId, num(closingBalance));
+    return count;
+  }
 
-      if (profile && profile.status === 'COMPLETED') {
-        const [txCount, goalsCount, loansCount, commCount] = await Promise.all([
-          prisma.transaction.count({ where: { userId, isDemo: true } }),
-          prisma.goal.count({ where: { userId, isDemo: true } }),
-          prisma.loan.count({ where: { userId, isDemo: true } }),
-          prisma.community.count({ where: { userId, isDemo: true } }),
-        ]);
+  /** Puts the account back to the balance its sandbox bank reports, once the demo history is gone. */
+  private static async detachFromAccount(tx: Tx, userId: string, accountId: string) {
+    const account = await tx.linkedBankAccount.findUniqueOrThrow({
+      where: { id: accountId },
+      include: { aaConnection: true },
+    });
+    const reported = await AAProviderFactory.get(account.aaConnection?.providerId ?? '').discoverAccounts(userId);
+    const match = reported.find((a) => a.accountRefNumber === account.accountRefNumber);
+    if (match) await this.setBalance(tx, accountId, match.balance);
+  }
 
-        return {
-          isInitialized: true,
-          status: 'COMPLETED',
-          persona: profile.persona as UserPersona,
-          generatedAt: profile.generatedAt.toISOString(),
-          generatorVersion: profile.generatorVersion,
-          recordCounts: {
-            transactions: txCount,
-            goals: goalsCount,
-            loans: loansCount,
-            communities: commCount,
-          },
-        };
-      }
-    } catch (err: any) {
-      console.warn('[DemoDataService] Status DB query failed, checking memory:', err.message);
-    }
+  private static async setBalance(tx: Tx, accountId: string, balance: number) {
+    const { userId, bankName, accountNumberMasked } = await tx.linkedBankAccount.update({
+      where: { id: accountId },
+      data: { balance },
+    });
+    await tx.account.updateMany({ where: { userId, bankName, accountNumberMasked }, data: { balance } });
+  }
 
-    if (inMemoryDemoData.has(userId)) {
-      const mem = inMemoryDemoData.get(userId)!;
-      return {
-        isInitialized: true,
-        status: 'COMPLETED',
-        persona: mem.persona,
-        generatedAt: mem.generatedAt.toISOString(),
-        generatorVersion: mem.generatorVersion,
-        recordCounts: {
-          transactions: mem.transactions.length,
-          goals: mem.goals.length,
-          loans: mem.loans.length,
-          communities: mem.communities.length,
-        },
-      };
-    }
+  private static async attachedAccountId(tx: Tx, userId: string) {
+    const row = await tx.transaction.findFirst({
+      where: { userId, isDemo: true, linkedBankAccount: { status: 'LINKED' } },
+      select: { linkedBankAccountId: true },
+    });
+    return row?.linkedBankAccountId;
+  }
 
+  /** Replaces the demo goals only. */
+  static async regenerateGoals(userId: string) {
+    await this.replacePart(userId, async (tx, persona) => {
+      await tx.goal.deleteMany({ where: { userId, isDemo: true } });
+      await this.saveGoals(tx, DemoDataGenerator.generateDataSet(userId, persona).goals);
+    });
+  }
+
+  static async remove(userId: string) {
+    await EventBus.transaction(async (tx) => {
+      await this.lock(tx, userId);
+      const accountId = await this.attachedAccountId(tx, userId);
+      await this.clear(tx, userId);
+      if (accountId) await this.detachFromAccount(tx, userId, accountId);
+      await tx.demoDataProfile.deleteMany({ where: { userId } });
+      await EventBus.publish(tx, { type: 'transactions.imported', userId, payload: { count: 0 } });
+    });
+    return { removed: true };
+  }
+
+  static async getStatus(userId: string): Promise<DemoDataStatusResponse> {
+    const profile = await prisma.demoDataProfile.findUnique({ where: { userId } });
+    if (profile?.status !== 'COMPLETED') return { isInitialized: false, status: 'NOT_INITIALIZED' };
+    const where = { userId, isDemo: true };
+    const [transactions, goals, loans, communities] = await Promise.all([
+      prisma.transaction.count({ where }),
+      prisma.goal.count({ where }),
+      prisma.loan.count({ where }),
+      prisma.community.count({ where }),
+    ]);
     return {
-      isInitialized: false,
-      status: 'NOT_INITIALIZED',
+      isInitialized: true,
+      status: 'COMPLETED',
+      persona: profile.persona,
+      generatedAt: profile.generatedAt.toISOString(),
+      generatorVersion: profile.generatorVersion,
+      recordCounts: { transactions, goals, loans, communities },
     };
   }
 
-  /**
-   * Retrieves high-level financial summary, metrics, and latest records.
-   */
-  static async getDemoDataSummary(userId: string): Promise<DemoDataSummaryResponse> {
-    try {
-      const profile = await prisma.demoDataProfile.findUnique({
-        where: { userId },
-      });
+  /** Null until demo data has been created. */
+  static async getSummary(userId: string): Promise<DemoDataSummaryResponse | null> {
+    const profile = await prisma.demoDataProfile.findUnique({ where: { userId } });
+    if (profile?.status !== 'COMPLETED') return null;
 
-      if (profile && profile.status === 'COMPLETED') {
-        const [transactions, goals, loans, communities] = await Promise.all([
-          prisma.transaction.findMany({
-            where: { userId, isDemo: true },
-            orderBy: { date: 'desc' },
-          }),
-          prisma.goal.findMany({
-            where: { userId, isDemo: true },
-            orderBy: { createdAt: 'desc' },
-          }),
-          prisma.loan.findMany({
-            where: { userId, isDemo: true },
-            include: { repayments: { orderBy: { installmentNumber: 'asc' } } },
-          }),
-          prisma.community.findMany({
-            where: { userId, isDemo: true },
-            include: { contributions: { orderBy: { date: 'desc' } } },
-          }),
-        ]);
+    const where = { userId, isDemo: true };
+    const [transactionRows, goalRows, loanRows, communityRows] = await Promise.all([
+      prisma.transaction.findMany({ where, orderBy: { date: 'desc' } }),
+      prisma.goal.findMany({ where, orderBy: { createdAt: 'desc' } }),
+      prisma.loan.findMany({ where, include: { repayments: { orderBy: { installmentNumber: 'asc' } } } }),
+      prisma.community.findMany({ where, include: { contributions: { orderBy: { date: 'desc' } } } }),
+    ]);
 
-        const mappedDataSet: GeneratedDataSet = {
-          persona: profile.persona as UserPersona,
-          generatorVersion: profile.generatorVersion,
-          generatedAt: profile.generatedAt,
-          initialBalance: Number(profile.initialBalance),
-          closingBalance: Number(profile.closingBalance),
-          totalIncome: Number(profile.totalIncome),
-          totalExpenses: Number(profile.totalExpenses),
-          transactions: transactions.map((t) => ({
-            id: t.id,
-            userId: t.userId,
-            transactionRef: t.transactionRef || t.id,
-            title: t.title,
-            merchant: t.merchant || 'Merchant',
-            amount: Number(t.amount),
-            category: t.category,
-            type: t.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
-            paymentMethod: (t.paymentMethod as any) || 'UPI',
-            date: t.date,
-            status: (t.status as any) || 'COMPLETED',
-            note: t.note || undefined,
-            isDemo: t.isDemo,
-          })),
-          goals: goals.map((g) => {
-            const targetAmount = Number(g.targetAmount);
-            const currentAmount = Number(g.currentAmount);
-            return {
-              id: g.id,
-              userId: g.userId,
-              title: g.title,
-              description: g.description || '',
-              targetAmount,
-              currentAmount,
-              category: g.category,
-              deadline: g.deadline || new Date(),
-              status: g.status as any,
-              progressPercentage: round2((currentAmount / targetAmount) * 100),
-              isDemo: g.isDemo,
-            };
-          }),
-          loans: loans.map((l) => ({
-            id: l.id,
-            userId: l.userId,
-            type: l.type as any,
-            lenderName: l.lenderName,
-            principal: Number(l.principal),
-            interestRate: Number(l.interestRate),
-            tenureMonths: l.tenureMonths,
-            monthlyEmi: Number(l.monthlyEmi),
-            startDate: l.startDate,
-            endDate: l.endDate,
-            outstandingBalance: Number(l.outstandingBalance),
-            nextPaymentDate: l.nextPaymentDate,
-            status: l.status as any,
-            isDemo: l.isDemo,
-            repayments: l.repayments.map((r) => ({
-              id: r.id,
-              loanId: r.loanId,
-              installmentNumber: r.installmentNumber,
-              amount: Number(r.amount),
-              principalComponent: Number(r.principalComponent),
-              interestComponent: Number(r.interestComponent),
-              remainingBalance: Number(r.remainingBalance),
-              dueDate: r.dueDate,
-              paidDate: r.paidDate || undefined,
-              status: r.status as any,
-              isDemo: r.isDemo,
-            })),
-          })),
-          communities: communities.map((c) => ({
-            id: c.id,
-            userId: c.userId,
-            name: c.name,
-            description: c.description,
-            category: c.category,
-            adminName: c.adminName,
-            memberCount: c.memberCount,
-            membersSnapshot: (c.membersSnapshot as any) || [],
-            sharedGoal: c.sharedGoal,
-            targetAmount: Number(c.targetAmount),
-            totalContributions: Number(c.totalContributions),
-            progress: Number(c.progress),
-            isDemo: c.isDemo,
-            contributions: c.contributions.map((cb) => ({
-              id: cb.id,
-              communityId: cb.communityId,
-              contributorName: cb.contributorName,
-              isUserContribution: cb.isUserContribution,
-              amount: Number(cb.amount),
-              date: cb.date,
-              note: cb.note || undefined,
-              isDemo: cb.isDemo,
-            })),
-          })),
-        };
+    const transactions = transactionRows.map((t) => ({
+      ...t,
+      transactionRef: t.transactionRef ?? t.id,
+      merchant: t.merchant ?? t.title,
+      amount: num(t.amount),
+      note: t.note ?? undefined,
+    })) as GeneratedTransaction[];
+    const goals = goalRows.map((g) => ({
+      ...g,
+      description: g.description ?? '',
+      targetAmount: num(g.targetAmount),
+      currentAmount: num(g.currentAmount),
+      progressPercentage: round2((num(g.currentAmount) / num(g.targetAmount)) * 100),
+    })) as unknown as GeneratedGoal[];
+    const loans = loanRows.map((l) => ({
+      ...l,
+      principal: num(l.principal),
+      interestRate: num(l.interestRate),
+      monthlyEmi: num(l.monthlyEmi),
+      outstandingBalance: num(l.outstandingBalance),
+      repayments: l.repayments.map((r) => ({
+        ...r,
+        amount: num(r.amount),
+        principalComponent: num(r.principalComponent),
+        interestComponent: num(r.interestComponent),
+        remainingBalance: num(r.remainingBalance),
+      })),
+    })) as unknown as GeneratedLoan[];
+    const communities = communityRows.map((c) => ({
+      ...c,
+      targetAmount: num(c.targetAmount),
+      totalContributions: num(c.totalContributions),
+      progress: num(c.progress),
+      contributions: c.contributions.map((x) => ({ ...x, amount: num(x.amount) })),
+    })) as unknown as GeneratedCommunity[];
 
-        return this.buildSummaryFromDataSet(mappedDataSet);
-      }
-    } catch (err: any) {
-      console.warn('[DemoDataService] DB Summary failed, falling back to memory:', err.message);
-    }
-
-    if (inMemoryDemoData.has(userId)) {
-      return this.buildSummaryFromDataSet(inMemoryDemoData.get(userId)!);
-    }
-
-    // Auto-generate if not initialized yet
-    return await this.initializeDemoData(userId);
-  }
-
-  /**
-   * Safely purges demo records (WHERE isDemo = true) and generates a fresh dataset.
-   * Real user data is NEVER deleted.
-   */
-  static async resetDemoData(
-    userId: string,
-    requestedPersona?: UserPersona
-  ): Promise<DemoDataSummaryResponse> {
-    try {
-      await prisma.$transaction(async (tx) => {
-        await tx.transaction.deleteMany({ where: { userId, isDemo: true } });
-        await tx.goal.deleteMany({ where: { userId, isDemo: true } });
-        await tx.loan.deleteMany({ where: { userId, isDemo: true } });
-        await tx.community.deleteMany({ where: { userId, isDemo: true } });
-        await tx.demoDataProfile.deleteMany({ where: { userId } });
-      });
-    } catch (dbErr: any) {
-      console.warn('[DemoDataService] DB purge warning:', dbErr.message);
-    }
-
-    inMemoryDemoData.delete(userId);
-
-    // Re-initialize freshly
-    return await this.initializeDemoData(userId, requestedPersona, true);
-  }
-
-  /**
-   * Helper to detect persona from user attributes or default.
-   */
-  private static async detectUserPersona(userId: string): Promise<UserPersona> {
-    try {
-      const user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { firstName: true, lastName: true },
-      });
-
-      // Default persona is WORKING_PROFESSIONAL
-      return 'WORKING_PROFESSIONAL';
-    } catch {
-      return 'WORKING_PROFESSIONAL';
-    }
-  }
-
-  /**
-   * Formats a GeneratedDataSet into the unified API summary response.
-   */
-  private static buildSummaryFromDataSet(dataSet: GeneratedDataSet): DemoDataSummaryResponse {
-    const netSavings = round2(dataSet.totalIncome - dataSet.totalExpenses);
-    const savingsRate =
-      dataSet.totalIncome > 0
-        ? round2(Math.max(0, (netSavings / dataSet.totalIncome) * 100))
-        : 0;
-
-    // Aggregate category expenses
-    const categoryTotals = new Map<string, number>();
-    for (const t of dataSet.transactions) {
-      if (t.type === 'EXPENSE' && t.status === 'COMPLETED') {
-        const current = categoryTotals.get(t.category) || 0;
-        categoryTotals.set(t.category, round2(current + t.amount));
-      }
-    }
-
-    const topCategories = Array.from(categoryTotals.entries())
-      .map(([category, totalSpent]) => ({
-        category,
-        totalSpent,
-        percentage:
-          dataSet.totalExpenses > 0
-            ? round2((totalSpent / dataSet.totalExpenses) * 100)
-            : 0,
-      }))
-      .sort((a, b) => b.totalSpent - a.totalSpent);
-
-    const totalLoanDebt = dataSet.loans.reduce(
-      (acc, l) => round2(acc + (l.status === 'ACTIVE' ? l.outstandingBalance : 0)),
-      0
-    );
-
-    const monthlyEmiTotal = dataSet.loans.reduce(
-      (acc, l) => round2(acc + (l.status === 'ACTIVE' ? l.monthlyEmi : 0)),
-      0
-    );
-
+    const completed = transactions.filter((t) => t.status === 'COMPLETED');
+    const activeLoans = loans.filter((l) => l.status === 'ACTIVE');
+    const income = num(profile.totalIncome);
+    const expenses = num(profile.totalExpenses);
+    const net = round2(income - expenses);
     return {
-      persona: dataSet.persona,
+      persona: profile.persona,
       status: 'COMPLETED',
-      generatedAt: dataSet.generatedAt.toISOString(),
-      generatorVersion: dataSet.generatorVersion,
+      generatedAt: profile.generatedAt.toISOString(),
+      generatorVersion: profile.generatorVersion,
       financials: {
-        initialBalance: dataSet.initialBalance,
-        closingBalance: dataSet.closingBalance,
-        totalIncome: dataSet.totalIncome,
-        totalExpenses: dataSet.totalExpenses,
-        netSavings,
-        savingsRatePercentage: savingsRate,
+        initialBalance: num(profile.initialBalance),
+        closingBalance: num(profile.closingBalance),
+        totalIncome: income,
+        totalExpenses: expenses,
+        netSavings: net,
+        savingsRatePercentage: income > 0 ? round2(Math.max(0, (net / income) * 100)) : 0,
       },
       metrics: {
-        transactionsCount: dataSet.transactions.length,
-        completedTransactionsCount: dataSet.transactions.filter(
-          (t) => t.status === 'COMPLETED'
-        ).length,
-        goalsCount: dataSet.goals.length,
-        activeLoansCount: dataSet.loans.filter((l) => l.status === 'ACTIVE').length,
-        totalLoanDebt,
-        monthlyEmiTotal,
-        communitiesCount: dataSet.communities.length,
+        transactionsCount: transactions.length,
+        completedTransactionsCount: completed.length,
+        goalsCount: goals.length,
+        activeLoansCount: activeLoans.length,
+        totalLoanDebt: sum(activeLoans.map((l) => l.outstandingBalance)),
+        monthlyEmiTotal: sum(activeLoans.map((l) => l.monthlyEmi)),
+        communitiesCount: communities.length,
       },
-      topCategories,
-      goals: dataSet.goals,
-      loans: dataSet.loans,
-      communities: dataSet.communities,
-      recentTransactions: dataSet.transactions.slice(-15).reverse(),
+      topCategories: this.topCategories(completed),
+      goals,
+      loans,
+      communities,
+      recentTransactions: transactions.slice(0, 15),
     };
+  }
+
+  private static topCategories(transactions: GeneratedTransaction[]) {
+    const totals = new Map<string, number>();
+    for (const t of transactions) {
+      if (t.type === 'EXPENSE') totals.set(t.category, (totals.get(t.category) ?? 0) + t.amount);
+    }
+    const all = [...totals.values()].reduce((a, b) => a + b, 0);
+    return [...totals]
+      .map(([category, spent]) => ({
+        category,
+        totalSpent: round2(spent),
+        percentage: round2((spent / all) * 100),
+      }))
+      .sort((a, b) => b.totalSpent - a.totalSpent);
+  }
+
+  private static assertSandbox() {
+    if (!ENV.SANDBOX_MODE) throw new ServiceUnavailableError('Demo data is only available in sandbox mode');
+  }
+
+  /** Makes concurrent demo changes for one member wait for each other. */
+  private static lock(tx: Tx, userId: string) {
+    return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`demo-data:${userId}`}))`;
+  }
+
+  private static async replacePart(userId: string, replace: (tx: Tx, persona: UserPersona) => Promise<void>) {
+    this.assertSandbox();
+    const isReady = (await this.getStatus(userId)).isInitialized;
+    if (!isReady) {
+      await this.initialize(userId);
+      return;
+    }
+    await EventBus.transaction(
+      async (tx) => {
+        await this.lock(tx, userId);
+        const profile = await tx.demoDataProfile.findUniqueOrThrow({ where: { userId } });
+        await replace(tx, profile.persona);
+        await EventBus.publish(tx, { type: 'demo-data.initialized', userId, payload: { persona: profile.persona } });
+      },
+      { timeout: 30_000 }
+    );
+  }
+
+  private static async personaFor(tx: Tx, userId: string): Promise<UserPersona> {
+    const profile = await tx.financialProfile.findUnique({ where: { userId }, select: { occupation: true } });
+    return (profile && PERSONA_BY_OCCUPATION[profile.occupation]) ?? 'WORKING_PROFESSIONAL';
+  }
+
+  private static async clear(tx: Tx, userId: string) {
+    const where = { userId, isDemo: true };
+    await tx.transaction.deleteMany({ where });
+    await tx.goal.deleteMany({ where });
+    await tx.loan.deleteMany({ where });
+    await tx.community.deleteMany({ where });
+  }
+
+  private static async saveTransactions(tx: Tx, userId: string, transactions: GeneratedTransaction[]) {
+    await tx.transaction.createMany({
+      data: transactions.map((t) => ({ ...t, merchantName: t.merchant, source: 'DEMO' })),
+    });
+  }
+
+  private static async saveGoals(tx: Tx, goals: GeneratedGoal[]) {
+    // No contribution rows: demo savings are not part of the member's own balance.
+    await tx.goal.createMany({
+      data: goals.map(({ progressPercentage: _progress, ...g }) => ({
+        ...g,
+        isCompleted: g.status === 'COMPLETED',
+        monthlyTarget: Math.ceil((g.targetAmount - g.currentAmount) / monthsUntil(g.deadline, 12)),
+      })),
+    });
+  }
+
+  private static async saveLoans(tx: Tx, loans: GeneratedLoan[]) {
+    await tx.loan.createMany({ data: loans.map(({ repayments: _repayments, ...loan }) => loan) });
+    await tx.loanRepayment.createMany({ data: loans.flatMap((l) => l.repayments) });
+  }
+
+  private static async saveCommunities(tx: Tx, communities: GeneratedCommunity[]) {
+    await tx.community.createMany({
+      data: communities.map(({ contributions: _contributions, ...c }) => ({
+        ...c,
+        membersSnapshot: c.membersSnapshot as unknown as Prisma.InputJsonValue,
+        isPublic: false, // Simulated circles are only shown to the member they were made for
+      })),
+    });
+    await tx.communityContribution.createMany({ data: communities.flatMap((c) => c.contributions) });
   }
 }
