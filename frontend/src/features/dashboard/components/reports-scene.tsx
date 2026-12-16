@@ -1,9 +1,11 @@
 'use client'
 
 import { motion } from 'motion/react'
-import { reports, currency } from '@/lib/one-data'
+import { useResource } from '@/hooks/useResource'
+import { currency } from '@/lib/utils/currency'
 import { SceneHeader } from '@/components/common/scene-header'
-import { useDemoData } from '@/hooks/useDemoData'
+import { DashboardService } from '../services/dashboard.service'
+import { DemoNote, ResourceState } from './ResourceState'
 
 const CATEGORY_COLORS = [
   'bg-primary',
@@ -15,20 +17,14 @@ const CATEGORY_COLORS = [
 ]
 
 export function ReportsScene() {
-  const { summary } = useDemoData()
+  const { data: reports, loading, error, reload } = useResource('reports', DashboardService.getReports)
+  if (!reports) return <ResourceState loading={loading} error={error} onRetry={() => reload()} />
 
-  const monthlySpending = summary?.financials?.totalExpenses ?? reports.monthlySpending
-  const monthlySavings = summary?.financials?.netSavings ?? reports.monthlySavings
-
-  const categories = summary?.topCategories && summary.topCategories.length > 0
-    ? summary.topCategories.slice(0, 5).map((c, i) => ({
-        label: c.category,
-        amount: c.totalSpent,
-        color: CATEGORY_COLORS[i % CATEGORY_COLORS.length],
-      }))
-    : reports.categories
-
+  const categories = reports.categories
+    .slice(0, CATEGORY_COLORS.length)
+    .map((c, i) => ({ label: c.label, amount: c.amount, color: CATEGORY_COLORS[i] }))
   const maxAmount = Math.max(...categories.map((c) => c.amount), 1)
+
   return (
     <div>
       <SceneHeader
@@ -37,25 +33,28 @@ export function ReportsScene() {
         subtitle="Visualizing where your money goes and how your wealth grows over time."
       />
 
+      <DemoNote source={reports.dataSource} />
+
       {/* Summary Cards */}
       <div className="mb-6 grid grid-cols-2 gap-4">
         <div className="rounded-3xl border border-border bg-card p-6">
-          <p className="text-sm text-muted-foreground">Monthly Spending</p>
+          <p className="text-sm text-muted-foreground">Average Monthly Spending</p>
           <p className="mt-1 font-serif text-3xl font-medium tracking-tight">
-            {currency(monthlySpending)}
+            {currency(reports.monthlySpending)}
           </p>
         </div>
         <div className="rounded-3xl border border-border bg-card p-6">
-          <p className="text-sm text-muted-foreground">Monthly Net Savings</p>
+          <p className="text-sm text-muted-foreground">Average Monthly Savings</p>
           <p className="mt-1 font-serif text-3xl font-medium tracking-tight text-primary">
-            {currency(monthlySavings)}
+            {currency(reports.monthlySavings)}
           </p>
         </div>
       </div>
 
-      {/* Category Breakdown (Simulated Chart) */}
-      <p className="mb-3 text-sm font-medium text-muted-foreground">Spending Breakdown</p>
+      {/* Category Breakdown */}
+      <p className="mb-3 text-sm font-medium text-muted-foreground">Spending over the last {reports.periodDays} days</p>
       <div className="rounded-3xl border border-border bg-card p-6">
+        {categories.length === 0 && <p className="text-sm text-muted-foreground">There is no spending to show yet.</p>}
         <div className="flex h-32 w-full items-end gap-2">
           {categories.map((cat, i) => {
             const height = (cat.amount / maxAmount) * 100

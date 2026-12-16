@@ -1,26 +1,17 @@
 'use client'
 
 import { motion } from 'motion/react'
-import { journey, currency } from '@/lib/one-data'
+import { useResource } from '@/hooks/useResource'
+import { currency } from '@/lib/utils/currency'
 import { SceneHeader } from '@/components/common/scene-header'
-import { useDemoData } from '@/hooks/useDemoData'
+import { DashboardService } from '../services/dashboard.service'
+import { DemoNote, ResourceState } from './ResourceState'
 
 export function JourneyScene() {
-  const { summary } = useDemoData()
+  const { data: journey, loading, error, reload } = useResource('journey', DashboardService.getJourney)
+  if (!journey) return <ResourceState loading={loading} error={error} onRetry={() => reload()} />
 
-  const netWorthNow = summary?.financials?.closingBalance ?? journey.netWorthNow
-  const netWorthStart = summary?.financials?.initialBalance ?? journey.netWorthStart
-  const growth = netWorthStart > 0
-    ? Math.round(((netWorthNow - netWorthStart) / netWorthStart) * 100)
-    : 15
-
-  const points = summary?.recentTransactions && summary.recentTransactions.length > 0
-    ? summary.recentTransactions.slice(0, 7).map((t, idx) => ({
-        month: new Date(t.date).toLocaleDateString(undefined, { month: 'short' }),
-        value: Math.round(netWorthStart + (idx + 1) * ((netWorthNow - netWorthStart) / 7)),
-      }))
-    : journey.points
-
+  const { points, change, growthPercent } = journey
   const values = points.map((p) => p.value)
   const min = Math.min(...values)
   const max = Math.max(...values, min + 1)
@@ -42,27 +33,34 @@ export function JourneyScene() {
         subtitle="Most apps only show today. ONE remembers where you started — and shows you the line that connects it all."
       />
 
+      <DemoNote source={journey.dataSource} />
+
       {/* growth headline */}
       <div className="mb-4 flex flex-wrap items-end gap-x-8 gap-y-3 rounded-3xl border border-border bg-card p-6">
         <div>
-          <p className="text-sm text-muted-foreground">Net worth today</p>
+          <p className="text-sm text-muted-foreground">Balance today</p>
           <p className="font-serif text-4xl font-medium tracking-tight">
-            {currency(netWorthNow)}
+            {journey.balanceNow === null ? 'Link a bank' : currency(journey.balanceNow)}
           </p>
         </div>
-        <div>
-          <p className="text-sm text-muted-foreground">Since start</p>
-          <p className="font-serif text-2xl font-medium tracking-tight text-primary">
-            +{growth}%
+        {growthPercent !== null && (
+          <div>
+            <p className="text-sm text-muted-foreground">Since {points[0].label}</p>
+            <p className="font-serif text-2xl font-medium tracking-tight text-primary">
+              {growthPercent > 0 ? '+' : ''}
+              {growthPercent}%
+            </p>
+          </div>
+        )}
+        {change !== null && (
+          <p className="ml-auto max-w-xs text-sm leading-relaxed text-muted-foreground">
+            Your accounts hold {currency(Math.abs(change))} {change >= 0 ? 'more' : 'less'} than when the line starts.
           </p>
-        </div>
-        <p className="ml-auto max-w-xs text-sm leading-relaxed text-muted-foreground">
-          That&apos;s {currency(Math.abs(netWorthNow - netWorthStart))} of liquid momentum — but
-          the streak behind it matters more.
-        </p>
+        )}
       </div>
 
       {/* growth chart */}
+      {points.length > 1 && (
       <div className="mb-4 overflow-hidden rounded-3xl border border-border bg-card p-6">
         <svg viewBox={`0 0 ${w} ${h}`} className="h-48 w-full" preserveAspectRatio="none">
           <defs>
@@ -105,11 +103,12 @@ export function JourneyScene() {
           ))}
         </svg>
         <div className="mt-2 flex justify-between text-xs text-muted-foreground">
-          {journey.points.map((p) => (
+          {points.map((p) => (
             <span key={p.label}>{p.label}</span>
           ))}
         </div>
       </div>
+      )}
 
       {/* milestones timeline */}
       <p className="mb-3 text-sm font-medium text-muted-foreground">Milestones</p>
@@ -124,7 +123,7 @@ export function JourneyScene() {
             className="mb-6 ml-6"
           >
             <span className="absolute -left-[7px] mt-1.5 size-3.5 rounded-full border-2 border-background bg-primary" />
-            <p className="font-mono text-xs uppercase tracking-wider text-primary">{m.year}</p>
+            <p className="font-mono text-xs uppercase tracking-wider text-primary">{m.date}</p>
             <p className="mt-1 font-serif text-lg font-medium">{m.title}</p>
             <p className="text-sm leading-relaxed text-muted-foreground">{m.note}</p>
           </motion.li>

@@ -1,7 +1,10 @@
 'use client'
 
 import { motion } from 'motion/react'
-import { calendarEvents } from '@/lib/one-data'
+import Link from 'next/link'
+import { useResource } from '@/hooks/useResource'
+import { DashboardService } from '../services/dashboard.service'
+import { ResourceState } from './ResourceState'
 import { SceneHeader } from '@/components/common/scene-header'
 import { Calendar, Bell, Plane, Target } from 'lucide-react'
 
@@ -20,6 +23,8 @@ const COLOR_MAP = {
 }
 
 export function CalendarScene() {
+  const { data: events, loading, error, reload } = useResource('calendar', DashboardService.getCalendar)
+
   return (
     <div>
       <SceneHeader
@@ -28,8 +33,15 @@ export function CalendarScene() {
         subtitle="Keep track of your financial milestones, upcoming trips, and important deadlines."
       />
 
+      {!events && <ResourceState loading={loading} error={error} onRetry={() => reload()} />}
+      {events?.length === 0 && (
+        <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
+          Nothing is due in the next few months.
+        </p>
+      )}
+
       <div className="grid gap-3">
-        {calendarEvents.map((ev, i) => {
+        {events?.map((ev, i) => {
           const Icon = ICON_MAP[ev.type]
           const colors = COLOR_MAP[ev.type]
           return (
@@ -37,9 +49,12 @@ export function CalendarScene() {
               key={ev.id}
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: i * 0.1, duration: 0.4 }}
-              className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-primary/40"
+              transition={{ delay: Math.min(i * 0.05, 0.5), duration: 0.4 }}
             >
+              <Link
+                href={ev.href}
+                className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-primary/40"
+              >
               <div className={`flex size-10 items-center justify-center rounded-full ${colors}`}>
                 <Icon className="size-5" />
               </div>
@@ -53,6 +68,7 @@ export function CalendarScene() {
                   {ev.date}
                 </div>
               </div>
+              </Link>
             </motion.div>
           )
         })}

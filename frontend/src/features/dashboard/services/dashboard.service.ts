@@ -1,21 +1,9 @@
-import { briefing, insights, calendarEvents, reports } from '@/lib/one-data';
-import type { BriefingData, DashboardReportsData, CalendarEvent, Insight } from '../types';
+import { api } from '@/services/api';
+import type { Briefing, CalendarEvent, Journey, Reports } from '../types';
 
-export class DashboardService {
-  static getBriefing(): BriefingData {
-    return briefing;
-  }
-
-  static getInsights(): Insight[] {
-    return insights;
-  }
-
-  static getCalendarEvents(): CalendarEvent[] {
-    return calendarEvents;
-  }
-
-  static getReports(): DashboardReportsData {
-    return reports;
-  }
-}
-
+export const DashboardService = {
+  getBriefing: () => api.get<Briefing>('/dashboard/briefing'),
+  getCalendar: () => api.get<CalendarEvent[]>('/dashboard/calendar'),
+  getReports: () => api.get<Reports>('/dashboard/reports'),
+  getJourney: () => api.get<Journey>('/dashboard/journey'),
+};

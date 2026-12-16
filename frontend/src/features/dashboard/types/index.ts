@@ -1,27 +1,46 @@
-import type { Insight, CalendarEvent } from '@/types';
+/** Where the figures come from, so the app can label simulated ones. */
+export type DataSource = 'LIVE' | 'DEMO' | 'MIXED' | 'NONE';
 
-export interface BriefingData {
-  greeting: string;
+export interface Briefing {
   headline: string;
   summary: string;
-  safeToSpend: number;
+  dataSource: DataSource;
+  safeToSpend: number | null;
   safeToSpendNote: string;
-  momentum: number;
+  topGoal: { id: string; title: string; progress: number } | null;
+  upcomingTrip: { id: string; destination: string; progress: number } | null;
+  circle: { id: string; name: string; progress: number } | null;
+  insights: {
+    id: string;
+    kind: 'opportunity' | 'caution' | 'win' | 'nudge';
+    title: string;
+    body: string;
+    action: string;
+    href: string;
+  }[];
 }
 
-export type DashboardTab = 'briefing' | 'calendar' | 'reports' | 'journey';
-
-export interface DashboardReportCategory {
-  label: string;
-  amount: number;
-  color: string;
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  type: 'deadline' | 'trip' | 'reminder' | 'milestone';
+  date: string;
+  href: string;
 }
 
-export interface DashboardReportsData {
-  monthlySavings: number;
+export interface Reports {
+  dataSource: DataSource;
+  periodDays: number;
   monthlySpending: number;
-  categories: DashboardReportCategory[];
+  monthlySavings: number;
+  categories: { key: string; label: string; amount: number; share: number }[];
 }
 
-export type { Insight, CalendarEvent };
-
+export interface Journey {
+  dataSource: DataSource;
+  balanceNow: number | null;
+  change: number | null;
+  growthPercent: number | null;
+  points: { label: string; value: number }[];
+  milestones: { year: string; date: string; title: string; note: string }[];
+}

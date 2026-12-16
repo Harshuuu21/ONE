@@ -1,21 +1,61 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { motion } from 'motion/react'
 import { ArrowUpRight, TrendingUp, AlertCircle, Trophy } from 'lucide-react'
-import { briefing, insights, goals, conversations, trip } from '@/lib/one-data'
 import { OneOrb } from '@/components/common/one-mark'
 import { SceneHeader } from '@/components/common/scene-header'
-
 import { useAuth } from '@/hooks/useAuth'
-import { useDemoData } from '@/hooks/useDemoData'
+import { useResource } from '@/hooks/useResource'
+import { currency } from '@/lib/utils/currency'
 import { SpendingDistribution } from '@/features/spending'
+import { DashboardService } from '../services/dashboard.service'
+import { DemoNote, ResourceState } from './ResourceState'
 
 const ICONS = {
   opportunity: TrendingUp,
   caution: AlertCircle,
   win: Trophy,
   nudge: TrendingUp,
+}
+
+const VIEWS = [
+  { label: 'Calendar', href: '/calendar' },
+  { label: 'Reports', href: '/reports' },
+  { label: 'Journey', href: '/journey' },
+]
+
+function Priority({
+  label,
+  title,
+  progress,
+  note,
+  href,
+  barClass = 'bg-primary',
+}: {
+  label: string
+  title: string
+  progress: number
+  note: string
+  href: string
+  barClass?: string
+}) {
+  return (
+    <Link href={href} className="rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/40">
+      <p className="text-xs text-muted-foreground mb-1">{label}</p>
+      <p className="font-medium truncate">{title}</p>
+      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+        <motion.div
+          className={`h-full rounded-full ${barClass}`}
+          initial={{ width: 0 }}
+          animate={{ width: `${progress}%` }}
+          transition={{ duration: 1, ease: 'easeOut' }}
+        />
+      </div>
+      <p className="mt-1.5 text-[11px] text-muted-foreground">{note}</p>
+    </Link>
+  )
 }
 
 function getTimeGreeting() {
@@ -40,7 +80,7 @@ function getTimeGreeting() {
 
 export function BriefingScene() {
   const { user } = useAuth()
-  const { summary } = useDemoData()
+  const { data: briefing, loading, error, reload } = useResource('briefing', DashboardService.getBriefing)
   const [timeContext, setTimeContext] = useState(getTimeGreeting)
 
   useEffect(() => {
@@ -51,64 +91,23 @@ export function BriefingScene() {
     return () => clearInterval(interval)
   }, [])
 
-  const displayName = user?.firstName || 'Maya'
-  const greeting = `${timeContext.salutation}, ${displayName}`
+  const greeting = [timeContext.salutation, user?.firstName].filter(Boolean).join(', ')
 
-  // Dynamic Percentage Improvement Calculation:
-  // Formula: Percentage Improvement = (Current Improvement / Previous Month Baseline) * 100
-  // No currency display, handles positive, negative, and neutral comparisons dynamically.
-  const calculateHeadlineText = () => {
-    if (summary?.financials) {
-      const currentImprovement = summary.financials.netSavings
-      const previousMonthBaseline = summary.financials.initialBalance
-
-      if (previousMonthBaseline && previousMonthBaseline > 0) {
-        const percentage = Math.round((Math.abs(currentImprovement) / previousMonthBaseline) * 100)
-        if (currentImprovement > 0 && percentage > 0) {
-          return `You're ${percentage}% ahead of where you were last month.`
-        }
-        if (currentImprovement < 0 && percentage > 0) {
-          return `You're ${percentage}% behind where you were last month.`
-        }
-        return `You're on track with where you were last month.`
-      }
-
-      // Graceful fallback when baseline is zero or unavailable
-      if (summary.financials.savingsRatePercentage && summary.financials.savingsRatePercentage > 0) {
-        const percentage = Math.round(summary.financials.savingsRatePercentage)
-        return `You're ${percentage}% ahead of where you were last month.`
-      }
-
-      return `You're on track with where you were last month.`
-    }
-
-    const fallbackPct = briefing.momentum
-      ? Math.round(briefing.momentum <= 1 ? (briefing.momentum > 0.5 ? 18 : briefing.momentum * 100) : briefing.momentum)
-      : 18
-    return `You're ${fallbackPct}% ahead of where you were last month.`
+  if (!briefing) {
+    return (
+      <div>
+        <SceneHeader eyebrow={timeContext.eyebrow} title={greeting} />
+        <ResourceState loading={loading} error={error} onRetry={() => reload()} />
+      </div>
+    )
   }
 
-  const headlineText = calculateHeadlineText()
-
-  const summaryText = summary
-    ? `Spending settled across ${summary.metrics.transactionsCount} transactions with steady pacing. Your ${summary.goals[0]?.title || 'top savings goal'} is at ${summary.goals[0]?.progressPercentage || 50}% progress.`
-    : briefing.summary
-
-  const topGoal = summary?.goals?.[0] || {
-    title: goals[0].title,
-    currentAmount: goals[0].saved,
-    targetAmount: goals[0].target,
-    progressPercentage: Math.round((goals[0].saved / goals[0].target) * 100),
-  }
-
-  const topCommunity = summary?.communities?.[0] || {
-    name: 'Top 12% Contributor',
-    progress: 57,
-  }
+  const { topGoal, upcomingTrip, circle, insights } = briefing
 
   return (
     <div>
       <SceneHeader eyebrow={timeContext.eyebrow} title={greeting} />
+      <DemoNote source={briefing.dataSource} />
 
       {/* the headline insight */}
       <div className="relative overflow-hidden rounded-3xl border border-border bg-card p-7 md:p-9">
@@ -117,11 +116,28 @@ export function BriefingScene() {
           <OneOrb size={40} />
           <div>
             <p className="font-serif text-2xl font-medium leading-snug text-balance md:text-3xl">
-              {headlineText}
+              {briefing.headline}
             </p>
             <p className="mt-4 max-w-xl leading-relaxed text-muted-foreground">
-              {summaryText}
+              {briefing.summary}
             </p>
+            {briefing.safeToSpend !== null && (
+              <p className="mt-3 max-w-xl text-sm text-muted-foreground">
+                <span className="font-medium text-foreground">Safe to spend: {currency(briefing.safeToSpend)}.</span>{' '}
+                {briefing.safeToSpendNote}
+              </p>
+            )}
+            <div className="mt-5 flex flex-wrap gap-2">
+              {VIEWS.map((view) => (
+                <Link
+                  key={view.href}
+                  href={view.href}
+                  className="rounded-full border border-border px-3.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                >
+                  {view.label}
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -136,56 +152,39 @@ export function BriefingScene() {
         Active Priorities
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
-        {/* Goals Summary */}
-        <div className="rounded-2xl border border-border bg-card p-5">
-          <p className="text-xs text-muted-foreground mb-1">Top Goal</p>
-          <p className="font-medium truncate">{topGoal.title}</p>
-          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-            <motion.div
-              className="h-full rounded-full bg-primary"
-              initial={{ width: 0 }}
-              animate={{ width: `${topGoal.progressPercentage}%` }}
-              transition={{ duration: 1, ease: 'easeOut' }}
-            />
-          </div>
-          <p className="mt-1.5 text-[11px] text-muted-foreground">{topGoal.progressPercentage}% completed</p>
-        </div>
-
-        {/* Trips Summary */}
-        <div className="rounded-2xl border border-border bg-card p-5">
-          <p className="text-xs text-muted-foreground mb-1">Upcoming Trip</p>
-          <p className="font-medium truncate">{trip.destination}</p>
-          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-            <motion.div
-              className="h-full rounded-full bg-primary"
-              initial={{ width: 0 }}
-              animate={{ width: `${Math.round((trip.saved / trip.budget) * 100)}%` }}
-              transition={{ duration: 1, ease: 'easeOut' }}
-            />
-          </div>
-          <p className="mt-1.5 text-[11px] text-muted-foreground">{Math.round((trip.saved / trip.budget) * 100)}% funded</p>
-        </div>
-
-        {/* Community Summary */}
-        <div className="rounded-2xl border border-border bg-card p-5">
-          <p className="text-xs text-muted-foreground mb-1">Community Circle</p>
-          <p className="font-medium truncate">{topCommunity.name}</p>
-          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-            <motion.div
-              className="h-full rounded-full bg-emerald-500"
-              initial={{ width: 0 }}
-              animate={{ width: `${topCommunity.progress}%` }}
-              transition={{ duration: 1, ease: 'easeOut' }}
-            />
-          </div>
-          <p className="mt-1.5 text-[11px] text-emerald-600 dark:text-emerald-400">{topCommunity.progress}% pooled</p>
-        </div>
+        <Priority
+          label="Top Goal"
+          title={topGoal?.title ?? 'No goal yet'}
+          progress={topGoal?.progress ?? 0}
+          note={topGoal ? `${topGoal.progress}% completed` : 'Create your first goal'}
+          href="/goals"
+        />
+        <Priority
+          label="Upcoming Trip"
+          title={upcomingTrip?.destination ?? 'No trip yet'}
+          progress={upcomingTrip?.progress ?? 0}
+          note={upcomingTrip ? `${upcomingTrip.progress}% funded` : 'Plan a trip'}
+          href="/trips"
+        />
+        <Priority
+          label="Community Circle"
+          title={circle?.name ?? 'No circle yet'}
+          progress={circle?.progress ?? 0}
+          note={circle ? `${circle.progress}% pooled` : 'Join a savings circle'}
+          href="/community"
+          barClass="bg-emerald-500"
+        />
       </div>
 
       {/* insight cards */}
       <p className="mb-3 mt-8 text-sm font-medium text-muted-foreground">
         What I&apos;d do next
       </p>
+      {insights.length === 0 && (
+        <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
+          Nothing needs your attention. Link a bank or add a goal to get suggestions.
+        </p>
+      )}
       <div className="grid gap-3">
         {insights.map((ins, i) => {
           const Icon = ICONS[ins.kind]
@@ -210,10 +209,13 @@ export function BriefingScene() {
                 <p className="font-medium">{ins.title}</p>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{ins.body}</p>
               </div>
-              <button className="flex items-center gap-1 self-center rounded-full bg-secondary px-3.5 py-2 text-sm font-medium text-secondary-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+              <Link
+                href={ins.href}
+                className="flex items-center gap-1 self-center rounded-full bg-secondary px-3.5 py-2 text-sm font-medium text-secondary-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground"
+              >
                 {ins.action}
                 <ArrowUpRight className="size-3.5" />
-              </button>
+              </Link>
             </motion.div>
           )
         })}
