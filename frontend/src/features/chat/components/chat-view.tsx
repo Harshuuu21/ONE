@@ -1,85 +1,76 @@
 'use client'
 
-import { useState } from 'react'
-import { motion, AnimatePresence } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
+import { motion } from 'motion/react'
 import { Send, ArrowRight } from 'lucide-react'
 import { OneOrb } from '@/components/common/one-mark'
 import { SceneHeader } from '@/components/common/scene-header'
 import { useAuth } from '@/hooks/useAuth'
-import { useBankAccounts } from '@/features/bank-accounts'
-import { formatCurrency } from '@/lib/utils/currency'
+import { useResource } from '@/hooks/useResource'
+import { errorMessage } from '@/services/api'
+import { ChatService, type ChatMessage } from '../services/chat.service'
 
-type Message = {
-  id: string
-  role: 'user' | 'assistant'
-  content: string
-  timestamp: string
+const WELCOME: ChatMessage = {
+  id: 'welcome',
+  role: 'assistant',
+  content: 'Hello. Ask about your linked account balances, safe spending limits, savings goals, or upcoming travel plans.',
+  createdAt: '',
 }
 
-const INITIAL_MESSAGES: Message[] = [
-  {
-    id: '1',
-    role: 'assistant',
-    content: "Hello. Ask about your linked account balances, safe spending limits, savings goals, or upcoming travel plans.",
-    timestamp: 'Just now',
-  },
-]
+const formatTime = (value: string) =>
+  new Date(value).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
 const QUICK_PROMPTS = [
-  'How much can I safely spend on dining this weekend?',
-  'Am I still on track for my Tokyo trip next spring?',
-  'Can I afford to lend ₹200 in the community pool?',
-  'Summarize my financial trajectory over the last 6 months',
+  'How much can I safely spend this month?',
+  'Am I on track for my trips?',
+  'Can I afford to lend ₹2,000 in the community pool?',
+  'Where does my money go?',
 ]
 
 export function ChatView() {
   const { user } = useAuth()
-  const { linkedAccounts, totalBalance } = useBankAccounts()
-  const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES)
+  const { data: history, setData: setHistory, error: loadError } = useResource('chat', ChatService.history)
+  const [pending, setPending] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [input, setInput] = useState('')
-  const [isTyping, setIsTyping] = useState(false)
+  const endRef = useRef<HTMLDivElement>(null)
 
-  const handleSend = (textToSend?: string) => {
-    const text = textToSend || input
-    if (!text.trim()) return
+  const messages = [
+    WELCOME,
+    ...(history ?? []),
+    ...(pending ? [{ id: 'pending', role: 'user' as const, content: pending, createdAt: '' }] : []),
+  ]
+  const isTyping = pending !== null
 
-    const userMsg: Message = {
-      id: Date.now().toString(),
-      role: 'user',
-      content: text,
-      timestamp: 'Now',
+  useEffect(() => {
+    if (messages.length > 1) endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [messages.length])
+
+  const handleSend = async (text: string) => {
+    const content = text.trim()
+    if (!content || isTyping) return
+    setPending(content)
+    setError(null)
+    setInput('')
+    try {
+      const { question, reply } = await ChatService.send(content)
+      setHistory([...(history ?? []), question, reply])
+    } catch (err) {
+      setError(errorMessage(err))
+      setInput(content)
+    } finally {
+      setPending(null)
     }
+  }
 
-    setMessages((prev) => [...prev, userMsg])
-    if (!textToSend) setInput('')
-    setIsTyping(true)
-
-    // Dynamic AI response based on real accounts and user profile
-    setTimeout(() => {
-      let replyContent = `I've analyzed your portfolio, ${user?.firstName || 'Harsh'}. You have ${formatCurrency(totalBalance)} across ${linkedAccounts.length} linked accounts under active RBI Account Aggregator consent.`
-      const lower = text.toLowerCase()
-      if (lower.includes('balance') || lower.includes('bank') || lower.includes('account')) {
-        const bankSummary = linkedAccounts.map((a) => `${a.bankName} (${a.accountNumberMasked}): ${formatCurrency(a.balance)}`).join(', ')
-        replyContent = `You have ${linkedAccounts.length} connected bank account(s) totaling ${formatCurrency(totalBalance)}: ${bankSummary || 'No banks linked yet'}.`
-      } else if (lower.includes('dining') || lower.includes('spend')) {
-        replyContent = `Based on your recurring subscriptions and planned bills for this cycle, you have ${formatCurrency(Math.round(totalBalance * 0.05))} in safe discretionary spend without dipping into your emergency buffer.`
-      } else if (lower.includes('tokyo') || lower.includes('trip')) {
-        replyContent = "You're 54% funded for Tokyo and currently 3 weeks ahead of schedule. At your current pace, you'll hit your full target comfortably before departure."
-      } else if (lower.includes('lend') || lower.includes('community')) {
-        replyContent = `Yes! You have sufficient liquidity, and backing a peer in the community pool would strengthen your trust circle while maintaining your reputation score (${user?.reputationScore || 780}).`
-      }
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: (Date.now() + 1).toString(),
-          role: 'assistant',
-          content: replyContent,
-          timestamp: 'Just now',
-        },
-      ])
-      setIsTyping(false)
-    }, 900)
+  const handleClear = async () => {
+    setError(null)
+    try {
+      await ChatService.clear()
+      setHistory([])
+    } catch (err) {
+      setError(errorMessage(err))
+    }
   }
 
   return (
@@ -113,10 +104,12 @@ export function ChatView() {
                   : 'border border-border bg-card text-card-foreground shadow-sm rounded-tl-sm'
               }`}
             >
-              <p>{msg.content}</p>
-              <span className={`block mt-2 text-[10px] ${msg.role === 'user' ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
-                {msg.timestamp}
-              </span>
+              <p className="whitespace-pre-line">{msg.content}</p>
+              {msg.createdAt && (
+                <span className={`block mt-2 text-[10px] ${msg.role === 'user' ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
+                  {formatTime(msg.createdAt)}
+                </span>
+              )}
             </div>
             {msg.role === 'user' && (
               <div className="flex size-8 items-center justify-center rounded-full bg-secondary text-xs font-semibold mt-1">
@@ -134,7 +127,15 @@ export function ChatView() {
             </div>
           </motion.div>
         )}
+        <div ref={endRef} />
       </div>
+
+      {(error ?? loadError) && <p className="py-2 text-sm text-destructive">{error ?? loadError}</p>}
+      {history && history.length > 0 && (
+        <button onClick={handleClear} className="self-end py-2 text-xs text-muted-foreground hover:text-foreground">
+          Clear conversation
+        </button>
+      )}
 
       {/* Prompt Suggestions */}
       {messages.length <= 2 && (
@@ -157,7 +158,7 @@ export function ChatView() {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            handleSend()
+            handleSend(input)
           }}
           className="relative flex items-center"
         >
