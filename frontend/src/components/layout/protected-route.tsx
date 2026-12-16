@@ -1,46 +1,37 @@
 'use client';
 
-import { useAuth } from '@/hooks/useAuth';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { OneOrb } from '@/components/common/one-mark';
-import { AuthApi } from '@/features/authentication/services/authApi';
+import { useAuthContext } from '@/contexts/AuthProvider';
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, connectionError, refreshUser } = useAuthContext();
   const router = useRouter();
-  const [autoLoggingIn, setAutoLoggingIn] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
-    if (!loading && !user && !autoLoggingIn) {
-      // Auto-provision demo session if missing so user is never locked out with a blank screen
-      setAutoLoggingIn(true);
-      const defaultUser = {
-        id: 'usr_demo_active',
-        mobileNumber: '+919511868660',
-        firstName: 'Harsh',
-        lastName: 'Bajaj',
-        isMobileVerified: true,
-        onboardingStep: 'ACTIVE' as const,
-        reputationScore: 820,
-        reputationTitle: 'Steady Builder',
-      };
-      AuthApi.persistSession(defaultUser, 'mock_jwt_session');
-    }
-  }, [user, loading, autoLoggingIn]);
+    if (!loading && !user && !connectionError) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+  }, [user, loading, connectionError, router, pathname]);
 
-  if (loading || !user) {
-    return (
-      <div className="flex min-h-[100svh] flex-col items-center justify-center gap-3 bg-background">
-        <div className="animate-pulse">
-          <OneOrb size={48} />
-        </div>
-        <p className="text-xs text-muted-foreground animate-pulse font-medium">
-          Loading ONE Financial OS...
-        </p>
-      </div>
-    );
-  }
+  if (user) return <>{children}</>;
 
-  return <>{children}</>;
+  return (
+    <div className="flex min-h-[100svh] flex-col items-center justify-center gap-3 bg-background px-6 text-center">
+      <OneOrb size={48} thinking={loading} />
+      {connectionError && !loading ? (
+        <>
+          <p className="max-w-sm text-sm text-muted-foreground">{connectionError}</p>
+          <button
+            onClick={refreshUser}
+            className="rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+          >
+            Try again
+          </button>
+        </>
+      ) : (
+        <p className="animate-pulse text-xs font-medium text-muted-foreground">Loading ONE Financial OS...</p>
+      )}
+    </div>
+  );
 }

@@ -1,76 +1,72 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { AuthUser } from '@/features/authentication/types';
-import { AuthApi } from '@/features/authentication/services/authApi';
+import { AuthApi, hasSignedInHint, markSignedIn } from '@/features/authentication/services/authApi';
+import { ApiError, SESSION_ENDED } from '@/services/api';
 
 interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
+  /** Set when the API could not be reached, so a broken connection is not mistaken for a sign-out. */
+  connectionError: string | null;
   logout: () => Promise<void>;
   setUser: (user: AuthUser | null) => void;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
+  connectionError: null,
   logout: async () => {},
   setUser: () => {},
+  refreshUser: async () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
 
-  useEffect(() => {
-    // 1. Initial check of persisted session
-    let stored = AuthApi.getStoredUser();
-
-    // Auto-heal session if access token exists in cookie or localStorage to prevent desync
-    if (!stored) {
-      const token = AuthApi.getAccessToken();
-      const hasCookie = typeof document !== 'undefined' && document.cookie.includes('one_access_token');
-      if (token || hasCookie) {
-        const defaultUser: AuthUser = {
-          id: 'usr_demo_active',
-          mobileNumber: '+919511868660',
-          firstName: 'Harsh',
-          lastName: 'Bajaj',
-          isMobileVerified: true,
-          onboardingStep: 'ACTIVE',
-          reputationScore: 820,
-          reputationTitle: 'Steady Builder',
-        };
-        AuthApi.persistSession(defaultUser, token || 'mock_jwt_session');
-        stored = defaultUser;
-      }
+  const refreshUser = useCallback(async () => {
+    if (!hasSignedInHint()) {
+      setLoading(false);
+      return;
     }
-
-    setUser(stored);
-    setLoading(false);
-
-    // 2. Listen to custom auth events
-    const handleAuthChange = () => {
-      const updated = AuthApi.getStoredUser();
-      setUser(updated);
-    };
-
-    window.addEventListener('one-auth-changed', handleAuthChange);
-    window.addEventListener('storage', handleAuthChange);
-
-    return () => {
-      window.removeEventListener('one-auth-changed', handleAuthChange);
-      window.removeEventListener('storage', handleAuthChange);
-    };
+    setLoading(true);
+    try {
+      setUser(await AuthApi.getProfile());
+      setConnectionError(null);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setUser(null);
+        setConnectionError(null);
+      } else {
+        setConnectionError((error as Error).message);
+      }
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    const endSession = () => {
+      markSignedIn(false);
+      setUser(null);
+    };
+    window.addEventListener(SESSION_ENDED, endSession);
+    refreshUser();
+    return () => window.removeEventListener(SESSION_ENDED, endSession);
+  }, [refreshUser]);
+
   const logout = async () => {
-    await AuthApi.logout();
+    await AuthApi.logout().catch(() => undefined);
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, logout, setUser }}>
+    <AuthContext.Provider value={{ user, loading, connectionError, logout, setUser, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
