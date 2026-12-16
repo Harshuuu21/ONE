@@ -59,7 +59,8 @@ const PERSONA_DETAILS: Record<
 };
 
 export function DemoDataSettings() {
-  const { status, summary, loading, isResetting, resetDemoData, initializeDemoData } = useDemoData();
+  const { status, summary, isResetting, error, resetDemoData, removeDemoData } = useDemoData();
+  const isActive = status?.isInitialized ?? false;
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -67,8 +68,14 @@ export function DemoDataSettings() {
   const personaConfig = PERSONA_DETAILS[currentPersona];
 
   const handleResetConfirm = async (persona: UserPersona) => {
-    await resetDemoData(persona);
+    if (!(await resetDemoData(persona))) return;
     setSuccessMessage(`Successfully generated fresh financial simulation for ${PERSONA_DETAILS[persona].title}.`);
+    setTimeout(() => setSuccessMessage(null), 5000);
+  };
+
+  const handleRemove = async () => {
+    if (!(await removeDemoData())) return;
+    setSuccessMessage('Demo data removed. Only your own records are left.');
     setTimeout(() => setSuccessMessage(null), 5000);
   };
 
@@ -85,7 +92,7 @@ export function DemoDataSettings() {
               <div className="flex items-center gap-2">
                 <h3 className="font-serif text-lg font-medium">Sample Dataset Controls</h3>
                 <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                  {status?.status === 'COMPLETED' ? 'Active' : 'Ready'}
+                  {isActive ? 'Active' : 'Not created'}
                 </span>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -101,7 +108,7 @@ export function DemoDataSettings() {
             className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:opacity-95 disabled:opacity-50 transition-opacity"
           >
             <RefreshCw className={`size-3.5 ${isResetting ? 'animate-spin' : ''}`} />
-            <span>Regenerate Dataset</span>
+            <span>{isActive ? 'Regenerate Dataset' : 'Create Dataset'}</span>
           </button>
         </div>
 
@@ -111,6 +118,10 @@ export function DemoDataSettings() {
             <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <span>{successMessage}</span>
           </div>
+        )}
+
+        {error && (
+          <div className="mt-4 rounded-2xl border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive">{error}</div>
         )}
 
         {/* Current Active Persona Summary */}
@@ -148,7 +159,7 @@ export function DemoDataSettings() {
             <p className="mt-1 font-serif text-xl font-medium">
               {summary?.metrics.transactionsCount || status?.recordCounts?.transactions || 0}
             </p>
-            <span className="text-[10px] text-muted-foreground">over 75 days</span>
+            <span className="text-[10px] text-muted-foreground">over 120 days</span>
           </div>
 
           <div className="rounded-2xl border border-border bg-background/30 p-3.5">
@@ -184,6 +195,17 @@ export function DemoDataSettings() {
             <span className="text-[10px] text-muted-foreground">simulated pools</span>
           </div>
         </div>
+
+        {isActive && (
+          <button
+            type="button"
+            onClick={handleRemove}
+            disabled={isResetting}
+            className="mt-4 text-xs font-medium text-destructive hover:underline disabled:opacity-50"
+          >
+            Remove demo data
+          </button>
+        )}
 
         {/* Data Isolation Guarantee */}
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-border bg-background/40 p-4 text-xs text-muted-foreground">

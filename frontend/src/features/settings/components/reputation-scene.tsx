@@ -2,26 +2,34 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { Lock, Check, ShieldCheck, Trophy, Compass, HandHeart } from 'lucide-react'
-import { reputation, user } from '@/lib/one-data'
+import { Check, Lock } from 'lucide-react'
+import { useAuthContext } from '@/contexts/AuthProvider'
+import { useResource } from '@/hooks/useResource'
+import { SettingsService } from '../services/settings.service'
 import { ProgressRing } from '@/components/common/progress-ring'
 import { SceneHeader } from '@/components/common/scene-header'
-import Image from 'next/image'
 
 type Tab = 'reputation' | 'achievements' | 'history'
 
 export function ReputationScene() {
   const [activeTab, setActiveTab] = useState<Tab>('reputation')
+  const { user } = useAuthContext()
+  const { data: reputation, loading, error } = useResource('reputation', SettingsService.getReputation)
+  const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Member'
+
+  if (!reputation) {
+    return <p className="text-sm text-muted-foreground">{loading ? 'Loading your reputation...' : error}</p>
+  }
 
   return (
     <div className="pb-20">
       <div className="mb-6 flex items-center gap-4">
         <div className="flex size-16 items-center justify-center rounded-full bg-secondary text-xl font-medium text-secondary-foreground">
-          {user.name.charAt(0)}
+          {name.charAt(0)}
         </div>
         <div>
-          <h2 className="font-serif text-3xl font-medium">{user.name}</h2>
-          <p className="text-sm text-muted-foreground">Joined {user.joinedYear} · {user.reputationTitle}</p>
+          <h2 className="font-serif text-3xl font-medium">{name}</h2>
+          <p className="text-sm text-muted-foreground">{reputation.title}</p>
         </div>
       </div>
 
@@ -78,7 +86,7 @@ export function ReputationScene() {
                 </ProgressRing>
               </div>
               <p className="mt-5 font-serif text-2xl font-medium">{reputation.title}</p>
-              <p className="mt-1 text-sm text-primary">{reputation.percentile}</p>
+              <p className="mt-1 text-sm text-primary">Top {reputation.percentile}% of members</p>
             </div>
 
             {/* facets */}
@@ -156,44 +164,34 @@ export function ReputationScene() {
             transition={{ duration: 0.2 }}
             className="space-y-6"
           >
-            <div>
-              <h3 className="mb-3 font-serif text-xl font-medium">Lending History</h3>
-              <div className="rounded-2xl border border-border bg-card p-5">
-                <div className="flex items-center gap-4 border-b border-border/50 pb-4 mb-4">
-                  <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <HandHeart className="size-5" />
+            <h3 className="font-serif text-xl font-medium">What changed your score</h3>
+            {reputation.history.length === 0 ? (
+              <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
+                Nothing yet. Finishing goals, helping members and repaying on time will show up here.
+              </p>
+            ) : (
+              <div className="divide-y divide-border/50 rounded-2xl border border-border bg-card px-5">
+                {reputation.history.map((event) => (
+                  <div key={event.id} className="flex items-center gap-4 py-4">
+                    <span
+                      className={`w-12 shrink-0 font-serif text-lg font-medium ${
+                        event.points < 0 ? 'text-destructive' : 'text-primary'
+                      }`}
+                    >
+                      {event.points > 0 ? '+' : ''}
+                      {event.points}
+                    </span>
+                    <div>
+                      <p className="font-medium">{event.reason}</p>
+                      <p className="text-xs text-muted-foreground">
+                        <span className="capitalize">{event.dimension}</span> · score {event.scoreAfter} ·{' '}
+                        {new Date(event.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="font-medium">Backed Daniel R.</p>
-                    <p className="text-xs text-muted-foreground">Repaid on time · Earned +12 Trust Score</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-4">
-                  <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <HandHeart className="size-5" />
-                  </div>
-                  <div>
-                    <p className="font-medium">Backed Priya S.</p>
-                    <p className="text-xs text-muted-foreground">Currently backing · 2 months left</p>
-                  </div>
-                </div>
+                ))}
               </div>
-            </div>
-
-            <div>
-              <h3 className="mb-3 font-serif text-xl font-medium">Travel History</h3>
-              <div className="rounded-2xl border border-border bg-card p-5">
-                <div className="flex items-center gap-4">
-                  <div className="flex size-10 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-                    <Compass className="size-5" />
-                  </div>
-                  <div>
-                    <p className="font-medium">No trips completed yet</p>
-                    <p className="text-xs text-muted-foreground">Your upcoming trip to Japan will appear here.</p>
-                  </div>
-                </div>
-              </div>
-            </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

@@ -1,112 +1,44 @@
 'use client';
 
 import React, { useState } from 'react';
-import {
-  Building2,
-  ShieldCheck,
-  ShieldAlert,
-  Plus,
-  Trash2,
-  RotateCcw,
-  RefreshCw,
-  ExternalLink,
-  AlertTriangle,
-  Info,
-} from 'lucide-react';
+import { AlertTriangle, Building2, Info, Plus, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
 import { useBankAccounts } from '@/features/bank-accounts';
 import { formatCurrency } from '@/lib/utils/currency';
 import { useConsent, ConsentReviewModal, ConsentDetailCard, ConsentHistoryList } from '@/features/consent';
-import { useAccountAggregator } from '@/features/account-aggregator';
-import { AAProviderSelector } from '@/features/account-aggregator/components/AAProviderSelector';
-import { AccountDiscoveryList } from '@/features/bank-accounts/components/AccountDiscoveryList';
+import { CONSENT_TERMS } from '@/features/consent/constants';
+import { ConnectBankDialog } from '@/features/bank-accounts/components/ConnectBankDialog';
+
+/** The only aggregator connected today. */
+const SANDBOX_PROVIDER = 'SAHAMATI_MOCK';
 
 export function ConnectedBanksSettings() {
-  const {
-    linkedAccounts,
-    totalBalance,
-    loading: bankLoading,
-    fetchLinked,
-    delink,
-    discover,
-    discovered,
-    selectedAccounts,
-    toggleAccountSelection,
-    setSelectedAccounts,
-    linkSelected,
-  } = useBankAccounts();
-
-  const {
-    consents,
-    activeConsent,
-    loading: consentLoading,
-    fetchConsents,
-    revokeConsent,
-    requestConsent,
-  } = useConsent();
-
-  const {
-    providers,
-    initiate,
-    loading: aaLoading,
-  } = useAccountAggregator();
+  const banks = useBankAccounts();
+  const { linkedAccounts, loading: bankLoading, delink, sync } = banks;
+  const consent = useConsent();
+  const { consents, activeConsent, revokeConsent } = consent;
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [addStep, setAddStep] = useState<'SELECT_PROVIDER' | 'SELECT_ACCOUNTS'>('SELECT_PROVIDER');
-  const [selectedProviderId, setSelectedProviderId] = useState('SAHAMATI_MOCK');
   const [delinkTargetId, setDelinkTargetId] = useState<string | null>(null);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-
-  const handleProviderContinue = async (providerId: string) => {
-    setSelectedProviderId(providerId);
-    setActionError(null);
-    try {
-      const res = await initiate(providerId);
-      await discover(providerId, res.sessionId);
-      setAddStep('SELECT_ACCOUNTS');
-    } catch {
-      await discover(providerId);
-      setAddStep('SELECT_ACCOUNTS');
-    }
-  };
-
-  const handleLinkNewAccounts = async () => {
-    setActionError(null);
-    try {
-      await linkSelected(selectedProviderId);
-      setIsAddModalOpen(false);
-      setAddStep('SELECT_PROVIDER');
-      fetchLinked();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to link accounts');
-    }
-  };
+  const actionError = banks.error ?? consent.error;
+  const openAddBank = () => setIsAddModalOpen(true);
 
   const handleConfirmDelink = async () => {
     if (!delinkTargetId) return;
-    try {
-      await delink(delinkTargetId);
-      setDelinkTargetId(null);
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to delink account');
-    }
+    await delink(delinkTargetId).catch(() => undefined);
+    setDelinkTargetId(null);
   };
 
   const handleRenewConsent = async () => {
-    setActionError(null);
     try {
-      const accountIds = linkedAccounts.map((a) => a.id);
-      await requestConsent({
-        providerId: selectedProviderId,
-        purpose: '101 - Personal financial management and financial analytics',
-        dataTypes: ['TRANSACTIONS', 'PROFILE', 'SUMMARY'],
-        durationDays: 365,
-        accountIds: accountIds.length > 0 ? accountIds : ['mock_acc_1'],
+      await consent.grantConsent({
+        ...CONSENT_TERMS,
+        providerId: SANDBOX_PROVIDER,
+        accountIds: linkedAccounts.map((a) => a.id),
       });
-      fetchConsents();
       setReviewModalOpen(false);
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to renew consent');
+    } catch {
+      // The window stays open and shows the reason
     }
   };
 
@@ -122,10 +54,7 @@ export function ConnectedBanksSettings() {
         </div>
         <button
           type="button"
-          onClick={() => {
-            setAddStep('SELECT_PROVIDER');
-            setIsAddModalOpen(true);
-          }}
+          onClick={openAddBank}
           className="flex items-center gap-2 rounded-2xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition-all hover:opacity-95 shadow-md shadow-primary/20"
         >
           <Plus className="size-4" />
@@ -161,7 +90,7 @@ export function ConnectedBanksSettings() {
           </h4>
           <button
             type="button"
-            onClick={fetchLinked}
+            onClick={() => sync().catch(() => undefined)}
             disabled={bankLoading}
             className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
           >
@@ -178,10 +107,7 @@ export function ConnectedBanksSettings() {
               Connect your bank via Account Aggregator to enable automated insights.
             </p>
             <button
-              onClick={() => {
-                setAddStep('SELECT_PROVIDER');
-                setIsAddModalOpen(true);
-              }}
+              onClick={openAddBank}
               className="text-xs font-semibold px-4 py-2 rounded-xl bg-primary text-primary-foreground"
             >
               Connect First Bank
@@ -321,75 +247,17 @@ export function ConnectedBanksSettings() {
         </div>
       )}
 
-      {/* Add Bank Modal */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-md">
-          <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <h4 className="font-serif font-bold text-lg text-foreground">
-                {addStep === 'SELECT_PROVIDER' ? 'Link Bank via Account Aggregator' : 'Select Discovered Accounts'}
-              </h4>
-              <button
-                type="button"
-                onClick={() => setIsAddModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-xs"
-              >
-                Close
-              </button>
-            </div>
-
-            {addStep === 'SELECT_PROVIDER' ? (
-              <AAProviderSelector
-                providers={providers}
-                onContinue={handleProviderContinue}
-                loading={aaLoading}
-              />
-            ) : (
-              <div className="space-y-4">
-                <AccountDiscoveryList
-                  accounts={discovered}
-                  selectedAccounts={selectedAccounts}
-                  onToggleAccount={toggleAccountSelection}
-                  onSelectAll={() => setSelectedAccounts(discovered)}
-                  onDeselectAll={() => setSelectedAccounts([])}
-                />
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setAddStep('SELECT_PROVIDER')}
-                    className="px-4 py-2 text-xs rounded-xl border border-border text-muted-foreground"
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleLinkNewAccounts}
-                    disabled={selectedAccounts.length === 0}
-                    className="px-4 py-2 text-xs font-semibold rounded-xl bg-primary text-primary-foreground disabled:opacity-50"
-                  >
-                    Link {selectedAccounts.length} Account(s)
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      {isAddModalOpen && <ConnectBankDialog onClose={() => setIsAddModalOpen(false)} />}
 
       {/* Review / Renew Consent Modal */}
       <ConsentReviewModal
         isOpen={reviewModalOpen}
         onClose={() => setReviewModalOpen(false)}
         onApprove={handleRenewConsent}
-        loading={consentLoading}
+        loading={consent.loading}
+        error={consent.error}
         providerName="Sahamati AA Sandbox"
-        selectedAccounts={linkedAccounts.map((a) => ({
-          fipId: a.fipId,
-          bankName: a.bankName,
-          accountType: a.accountType,
-          accountNumberMasked: a.accountNumberMasked,
-          accountRefNumber: a.accountRefNumber,
-        }))}
+        selectedAccounts={linkedAccounts}
       />
     </div>
   );
