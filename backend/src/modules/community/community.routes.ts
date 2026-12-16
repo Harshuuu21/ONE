@@ -1,51 +1,49 @@
 import { Router } from 'express';
-import { CommunityController } from './community.controller.js';
-import { requireAuth, optionalAuth } from '../../middleware/authMiddleware.js';
+import { requireAuth } from '../../middleware/authMiddleware.js';
+import { idempotent } from '../../middleware/idempotency.js';
 import { validateRequest } from '../../middleware/validateRequest.js';
+import { CommunityController } from './community.controller.js';
 import {
-  createLendingRequestSchema,
-  contributeLendingSchema,
-  createPostSchema,
-  createReplySchema,
-  createCircleSchema,
   contributeCircleSchema,
+  createCircleSchema,
   createGroupSchema,
   createGroupThreadSchema,
-  createGroupThreadReplySchema,
+  createPostSchema,
+  createReplySchema,
 } from './community.schema.js';
 
 const router = Router();
 
-// Overview & Leaderboard
-router.get('/overview', optionalAuth, CommunityController.getOverview);
-router.get('/leaderboard', optionalAuth, CommunityController.getLeaderboard);
+router.use(requireAuth);
+router.get('/overview', CommunityController.overview);
+router.get('/leaderboard', CommunityController.leaderboard);
 
-// Community Discussions / Feed
-router.get('/posts', optionalAuth, CommunityController.listPosts);
-router.post('/posts', requireAuth, validateRequest(createPostSchema), CommunityController.createPost);
-router.post('/posts/:id/helpful', requireAuth, CommunityController.toggleHelpful);
-router.post('/posts/:id/replies', requireAuth, validateRequest(createReplySchema), CommunityController.addReply);
-router.delete('/posts/:id', requireAuth, CommunityController.deletePost);
+router.get('/posts', CommunityController.listPosts);
+router.post('/posts', validateRequest(createPostSchema), CommunityController.createPost);
+router.post('/posts/:id/helpful', CommunityController.toggleHelpful);
+router.post('/posts/:id/replies', validateRequest(createReplySchema), CommunityController.addReply);
+router.delete('/posts/:id', CommunityController.deletePost);
 
-// Peer Lending Pool
-router.get('/pool', optionalAuth, CommunityController.listPoolRequests);
-router.post('/request', requireAuth, validateRequest(createLendingRequestSchema), CommunityController.createRequest);
-router.post('/request/:id/contribute', requireAuth, validateRequest(contributeLendingSchema), CommunityController.contribute);
-router.delete('/request/:id', requireAuth, CommunityController.cancelRequest);
+router.get('/circles', CommunityController.listCircles);
+router.post('/circles', validateRequest(createCircleSchema), CommunityController.createCircle);
+router.post('/circles/:id/join', CommunityController.toggleJoinCircle);
+router.post(
+  '/circles/:id/contribute',
+  idempotent,
+  validateRequest(contributeCircleSchema),
+  CommunityController.contributeToCircle
+);
 
-// Savings Circles
-router.get('/circles', optionalAuth, CommunityController.listCircles);
-router.post('/circles', requireAuth, validateRequest(createCircleSchema), CommunityController.createCircle);
-router.post('/circles/:id/join', requireAuth, CommunityController.toggleJoinCircle);
-router.post('/circles/:id/contribute', requireAuth, validateRequest(contributeCircleSchema), CommunityController.contributeToCircle);
-
-// Interest-Based Discussion Groups (Shopping, Hoteling, Stocks, etc.)
-router.get('/groups', optionalAuth, CommunityController.listGroups);
-router.post('/groups', requireAuth, validateRequest(createGroupSchema), CommunityController.createGroup);
-router.post('/groups/:id/join', requireAuth, CommunityController.toggleJoinGroup);
-router.post('/groups/:id/threads', requireAuth, validateRequest(createGroupThreadSchema), CommunityController.createGroupThread);
-router.post('/groups/:id/threads/:threadId/helpful', requireAuth, CommunityController.toggleGroupThreadHelpful);
-router.post('/groups/:id/threads/:threadId/replies', requireAuth, validateRequest(createGroupThreadReplySchema), CommunityController.addGroupThreadReply);
-router.delete('/groups/:id/threads/:threadId', requireAuth, CommunityController.deleteGroupThread);
+router.get('/groups', CommunityController.listGroups);
+router.post('/groups', validateRequest(createGroupSchema), CommunityController.createGroup);
+router.post('/groups/:id/join', CommunityController.toggleJoinGroup);
+router.post('/groups/:id/threads', validateRequest(createGroupThreadSchema), CommunityController.createThread);
+router.post('/groups/:id/threads/:threadId/helpful', CommunityController.toggleThreadHelpful);
+router.post(
+  '/groups/:id/threads/:threadId/replies',
+  validateRequest(createReplySchema),
+  CommunityController.addThreadReply
+);
+router.delete('/groups/:id/threads/:threadId', CommunityController.deleteThread);
 
 export default router;
