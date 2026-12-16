@@ -38,8 +38,8 @@ export class ForbiddenError extends AppError {
 }
 
 export class ConflictError extends AppError {
-  constructor(message = 'Conflict with existing state') {
-    super(message, 409);
+  constructor(message = 'Conflict with existing state', details?: any) {
+    super(message, 409, true, details);
   }
 }
 
@@ -49,3 +49,16 @@ export class TooManyRequestsError extends AppError {
   }
 }
 
+
+/** The request is valid but a business policy does not allow it. */
+export class PolicyDeniedError extends AppError {
+  constructor(message: string, details?: any) {
+    super(message, 422, true, details);
+  }
+}
+
+export class ServiceUnavailableError extends AppError {
+  constructor(message = 'Service unavailable') {
+    super(message, 503);
+  }
+}
