@@ -1,28 +1,23 @@
 import { z } from 'zod';
 
+const isoDate = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Enter a valid date');
+const dataType = z.enum(['TRANSACTIONS', 'PROFILE', 'SUMMARY']);
+
 export const requestConsentSchema = z.object({
   body: z.object({
-    providerId: z.string().min(1, 'Provider ID is required'),
-    purpose: z.string().optional().default('101 - Personal financial management and financial analytics'),
-    dataTypes: z.array(z.string()).optional().default(['TRANSACTIONS', 'PROFILE', 'SUMMARY']),
-    dataRangeFrom: z.string().datetime().optional(),
-    dataRangeTo: z.string().datetime().optional(),
-    fetchFrequency: z.string().optional().default('DAILY'),
-    durationDays: z.number().int().positive().optional().default(365),
-    accountIds: z.array(z.string()).min(1, 'Please select at least one account for consent authorization'),
+    providerId: z.string().min(1, 'Provider is required').max(40),
+    purpose: z.string().max(200).default('101 - Personal financial management and financial analytics'),
+    dataTypes: z.array(dataType).min(1).default(['TRANSACTIONS', 'PROFILE', 'SUMMARY']),
+    dataRangeFrom: isoDate.optional(),
+    dataRangeTo: isoDate.optional(),
+    fetchFrequency: z.enum(['DAILY', 'WEEKLY', 'MONTHLY', 'ONETIME']).default('DAILY'),
+    durationDays: z.number().int().positive().max(730).default(365),
+    accountIds: z.array(z.string()).min(1, 'Link a bank account before giving consent'),
   }),
 });
 
-export const consentCallbackSchema = z.object({
-  body: z.object({
-    providerId: z.string().min(1, 'Provider ID is required'),
-    consentHandle: z.string().min(1, 'Consent handle is required'),
-    consentId: z.string().optional(),
-    status: z.enum(['APPROVED', 'REJECTED', 'EXPIRED', 'REVOKED']),
-    signature: z.string().optional(),
-    metadata: z.record(z.any()).optional(),
-  }),
+export const revokeConsentSchema = z.object({
+  body: z.object({ reason: z.string().max(200).optional() }).default({}),
 });
 
 export type RequestConsentInput = z.infer<typeof requestConsentSchema>['body'];
-export type ConsentCallbackInput = z.infer<typeof consentCallbackSchema>['body'];
