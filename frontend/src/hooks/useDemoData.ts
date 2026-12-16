@@ -1,108 +1,38 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import {
-  DemoDataService,
-  DemoDataStatusResponse,
-  DemoDataSummaryResponse,
-  UserPersona,
-} from '@/services/demoDataService';
+import { useState } from 'react';
+import { useResource } from '@/hooks/useResource';
+import { errorMessage } from '@/services/api';
+import { DemoDataService, UserPersona } from '@/services/demoDataService';
 
 export function useDemoData() {
-  const [status, setStatus] = useState<DemoDataStatusResponse | null>(null);
-  const [summary, setSummary] = useState<DemoDataSummaryResponse | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [isResetting, setIsResetting] = useState<boolean>(false);
+  const status = useResource('demo-data/status', DemoDataService.getStatus);
+  const summary = useResource('demo-data/summary', DemoDataService.getSummary);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchStatusAndSummary = useCallback(async () => {
+  const run = async (action: () => Promise<unknown>): Promise<boolean> => {
+    setBusy(true);
+    setError(null);
     try {
-      setLoading(true);
-      setError(null);
-      const [statusRes, summaryRes] = await Promise.all([
-        DemoDataService.getStatus(),
-        DemoDataService.getSummary(),
-      ]);
-      setStatus(statusRes);
-      setSummary(summaryRes);
-    } catch (err: any) {
-      setError(err?.message || 'Failed to fetch demo data');
+      await action();
+      await Promise.all([status.reload(true), summary.reload(true)]);
+      return true;
+    } catch (err) {
+      setError(errorMessage(err));
+      return false;
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
-  }, []);
-
-  const initializeDemoData = useCallback(
-    async (persona?: UserPersona, force?: boolean) => {
-      try {
-        setLoading(true);
-        setError(null);
-        const newSummary = await DemoDataService.initialize(persona, force);
-        setSummary(newSummary);
-        setStatus({
-          isInitialized: true,
-          status: 'COMPLETED',
-          persona: newSummary.persona,
-          generatedAt: newSummary.generatedAt,
-          generatorVersion: newSummary.generatorVersion,
-          recordCounts: {
-            transactions: newSummary.metrics.transactionsCount,
-            goals: newSummary.metrics.goalsCount,
-            loans: newSummary.metrics.activeLoansCount,
-            communities: newSummary.metrics.communitiesCount,
-          },
-        });
-      } catch (err: any) {
-        setError(err?.message || 'Failed to initialize demo data');
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
-
-  const resetDemoData = useCallback(
-    async (persona?: UserPersona) => {
-      try {
-        setIsResetting(true);
-        setError(null);
-        const newSummary = await DemoDataService.reset(persona);
-        setSummary(newSummary);
-        setStatus({
-          isInitialized: true,
-          status: 'COMPLETED',
-          persona: newSummary.persona,
-          generatedAt: newSummary.generatedAt,
-          generatorVersion: newSummary.generatorVersion,
-          recordCounts: {
-            transactions: newSummary.metrics.transactionsCount,
-            goals: newSummary.metrics.goalsCount,
-            loans: newSummary.metrics.activeLoansCount,
-            communities: newSummary.metrics.communitiesCount,
-          },
-        });
-      } catch (err: any) {
-        setError(err?.message || 'Failed to reset demo data');
-      } finally {
-        setIsResetting(false);
-      }
-    },
-    []
-  );
-
-  useEffect(() => {
-    fetchStatusAndSummary();
-  }, [fetchStatusAndSummary]);
+  };
 
   return {
-    status,
-    summary,
-    loading,
-    isResetting,
-    error,
-    initializeDemoData,
-    resetDemoData,
-    refresh: fetchStatusAndSummary,
+    status: status.data,
+    summary: summary.data,
+    loading: status.loading || summary.loading,
+    isResetting: busy,
+    error: error ?? status.error ?? summary.error,
+    resetDemoData: (persona?: UserPersona) => run(() => DemoDataService.reset(persona)),
+    removeDemoData: () => run(() => DemoDataService.remove()),
   };
 }
-

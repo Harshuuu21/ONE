@@ -1,0 +1,93 @@
+/** The only place the app talks to the ONE backend. Sign-in lives in httpOnly cookies, never in JavaScript. */
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+
+/** Fired after a successful change, so screens on display reload what they show. */
+export const DATA_CHANGED = 'one-data-changed';
+/** Fired when the session has ended and could not be renewed. */
+export const SESSION_ENDED = 'one-session-ended';
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public details?: unknown
+  ) {
+    super(message);
+  }
+}
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+type Query = Record<string, string | number | boolean | null | undefined>;
+interface Options {
+  query?: Query;
+  /** Lets the server recognise a retry, so money never moves twice. */
+  idempotencyKey?: string;
+}
+
+/** Requests where a 401 is the answer itself, not an expired session. */
+const SIGN_IN_PATHS = /^\/auth\/(otp|identify|refresh|logout$|passkey\/login)/;
+
+let refreshing: Promise<boolean> | null = null;
+
+/** One refresh at a time: refresh tokens rotate, so parallel refreshes would end the session. */
+function refreshSession(): Promise<boolean> {
+  refreshing ??= fetch(`${API_BASE}/auth/refresh`, { method: 'POST', credentials: 'include' })
+    .then((r) => r.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+function buildUrl(path: string, query: Query = {}) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+  }
+  return `${API_BASE}${path}${params.size > 0 ? `?${params}` : ''}`;
+}
+
+async function request<T>(method: Method, path: string, body?: unknown, options: Options = {}): Promise<T> {
+  const send = () =>
+    fetch(buildUrl(path, options.query), {
+      method,
+      credentials: 'include',
+      headers: {
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
+  let response: Response;
+  try {
+    response = await send();
+    if (response.status === 401 && !SIGN_IN_PATHS.test(path)) {
+      if (await refreshSession()) response = await send();
+      if (response.status === 401) window.dispatchEvent(new Event(SESSION_ENDED));
+    }
+  } catch {
+    throw new ApiError('Cannot reach ONE right now. Check your connection and try again.', 0);
+  }
+
+  const json = await response.json().catch(() => null);
+  if (!response.ok || !json?.success) {
+    const field = json?.errors?.[0]?.message;
+    throw new ApiError(field || json?.message || 'Something went wrong. Please try again.', response.status, json?.details);
+  }
+  if (method !== 'GET' && !path.startsWith('/auth/')) window.dispatchEvent(new Event(DATA_CHANGED));
+  return json.data as T;
+}
+
+export const api = {
+  get: <T>(path: string, query?: Query) => request<T>('GET', path, undefined, { query }),
+  post: <T>(path: string, body: unknown = {}, options?: Options) => request<T>('POST', path, body, options),
+  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
+  patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
+  delete: <T>(path: string, body?: unknown) => request<T>('DELETE', path, body),
+};
+
+export const errorMessage = (error: unknown, fallback = 'Something went wrong. Please try again.') =>
+  error instanceof Error && error.message ? error.message : fallback;
