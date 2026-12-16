@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { ConfidenceScoringService, DEFAULT_SCORING_WEIGHTS } from '../services/confidence-scoring.service.js';
 import { TransactionClassificationService } from '../services/transaction-classification.service.js';
 import { MerchantNormalizationService } from '../services/merchant-normalization.service.js';
-import { MerchantRepository } from '../repositories/merchant.repository.js';
 import { CategorizationService } from '../services/categorization.service.js';
 
 console.log('=== STARTING SMART SPENDING INTELLIGENCE ENGINE TESTS ===\n');
@@ -309,27 +308,33 @@ console.log('12. Testing Decision Thresholds (High, Moderate with/without corrob
 // ---------------------------------------------------------------------------
 console.log('13. Testing User-Confirmed Merchant History Learning...');
 {
-  const userId = 'usr_test_learning';
   const customMerchant = 'local tea vendor corner';
 
   // Initially unclassified
   const resInitial = TransactionClassificationService.classify({
-    userId,
     amount: 40,
     merchantName: customMerchant,
     isConfirmedPayment: true,
   });
   assert.equal(resInitial.finalCategory, 'MISCELLANEOUS');
 
-  // User manually confirms/overrides it to FOOD
-  MerchantRepository.saveUserConfirmedMapping(userId, customMerchant, 'FOOD', false);
+  // The member's confirmed category is passed in; the pure classifier never reads a database
+  const userMapping = {
+    id: 'mapping',
+    userId: 'member',
+    merchantKey: customMerchant,
+    assignedCategory: 'FOOD' as const,
+    confirmationCount: 1,
+    lastConfirmedAt: new Date(),
+    isAmbiguousPersonalVpa: false,
+  };
 
   // Subsequent transaction now recognizes history
   const resLearned = TransactionClassificationService.classify({
-    userId,
     amount: 40,
     merchantName: customMerchant,
     isConfirmedPayment: true,
+    userMapping,
   });
   assert.equal(resLearned.predictedCategory, 'FOOD');
   console.log('  ✓ User-confirmed merchant mapping successfully learned and prioritized.');

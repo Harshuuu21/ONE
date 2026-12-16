@@ -38,7 +38,8 @@ export interface RawTransactionInput {
   transactionRef?: string;
   paymentSource?: 'UPI' | 'CARD' | 'NET_BANKING' | 'ACCOUNT_AGGREGATOR' | 'MANUAL';
   isConfirmedPayment: boolean; // Must be true for processing
-  userId?: string;
+  /** The category this member already confirmed for the merchant, if any. */
+  userMapping?: UserMerchantMappingRecord | null;
 }
 
 export interface ExtractedMerchantInfo {
@@ -57,7 +58,7 @@ export interface ExtractedMerchantInfo {
   transactionReference?: string;
   paymentSource?: string;
   isConfirmedPayment: boolean;
-  userId?: string;
+  userMapping?: UserMerchantMappingRecord | null;
 }
 
 export interface VerifiedMerchantRecord {

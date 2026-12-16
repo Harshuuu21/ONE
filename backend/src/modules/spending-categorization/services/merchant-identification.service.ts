@@ -48,13 +48,7 @@ export class MerchantIdentificationService {
 
     // --- Priority 3: User-Specific Previously Confirmed Merchant History ---
     // Checked before keyword matching to respect user overrides
-    let userHistoryRecord: UserMerchantMappingRecord | null = null;
-    if (info.userId) {
-      const historyKey = info.merchantIdentifier || info.normalizedUpiId || info.normalizedMerchantName;
-      if (historyKey) {
-        userHistoryRecord = MerchantRepository.findUserConfirmedMapping(info.userId, historyKey);
-      }
-    }
+    const userHistoryRecord = info.userMapping ?? null;
 
     // --- Priority 4: Merchant Name Matching (Checked only if no user-confirmed history) ---
     let nameMatchMerchant: VerifiedMerchantRecord | null = null;
@@ -183,7 +177,7 @@ export class MerchantIdentificationService {
       }
 
       const isUserConfirmedCat = Boolean(
-        userHistoryRecord && userHistoryRecord.assignedCategory === cat && !verifiedMerchant
+        userHistoryRecord && userHistoryRecord.assignedCategory === cat
       );
 
       detectedCandidateCategories.set(cat, {
@@ -194,7 +188,7 @@ export class MerchantIdentificationService {
           historyStrength: sH,
         },
         availability: {
-          hasVerifiedIdentifier: hasVerifiedSignal,
+          hasVerifiedIdentifier: isUserConfirmedCat ? false : hasVerifiedSignal,
           hasMcc: isUserConfirmedCat ? false : hasMccSignal,
           hasNameMatch: isUserConfirmedCat ? false : hasNameSignal,
           hasHistory: hasHistorySignal,

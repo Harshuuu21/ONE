@@ -1,23 +1,12 @@
 import { z } from 'zod';
+import { SPENDING_CATEGORIES } from '../rules/category-rules.js';
+import { SpendingCategory } from '../types/index.js';
 
-const spendingCategoryEnum = z.enum([
-  'INVESTMENT',
-  'MEDICINE',
-  'FOOD',
-  'GROCERIES',
-  'PETROL',
-  'SHOPPING',
-  'SUBSCRIPTION',
-  'TRANSPORT',
-  'OUTING',
-  'BILLS_UTILITIES',
-  'EDUCATION',
-  'RENT',
-  'INSURANCE',
-  'MISCELLANEOUS',
-]);
+export const spendingCategorySchema = z.enum(
+  Object.keys(SPENDING_CATEGORIES) as [SpendingCategory, ...SpendingCategory[]]
+);
 
-export const rawTransactionInputSchema = z.object({
+const payment = z.object({
   transactionId: z.string().optional(),
   amount: z.number().positive('Amount must be positive'),
   merchantName: z.string().max(200).optional(),
@@ -29,21 +18,18 @@ export const rawTransactionInputSchema = z.object({
   transactionRef: z.string().max(100).optional(),
   paymentSource: z.enum(['UPI', 'CARD', 'NET_BANKING', 'ACCOUNT_AGGREGATOR', 'MANUAL']).optional(),
   isConfirmedPayment: z.boolean().default(true),
-  persistToDb: z.boolean().default(false),
 });
 
+export const classifySchema = z.object({ body: payment });
+
 export const batchClassifySchema = z.object({
-  transactions: z.array(rawTransactionInputSchema).min(1, 'At least one transaction required'),
-  persistToDb: z.boolean().default(false),
+  body: z.object({ transactions: z.array(payment).min(1).max(200) }),
 });
 
 export const overrideCategorySchema = z.object({
-  transactionId: z.string().min(1, 'Transaction ID is required'),
-  category: spendingCategoryEnum,
-  merchantKey: z.string().max(100).optional(),
+  body: z.object({
+    transactionId: z.string().min(1, 'Transaction ID is required'),
+    category: spendingCategorySchema,
+    remember: z.boolean().default(false),
+  }),
 });
-
-export type RawTransactionInputDto = z.infer<typeof rawTransactionInputSchema>;
-export type BatchClassifyDto = z.infer<typeof batchClassifySchema>;
-export type OverrideCategoryDto = z.infer<typeof overrideCategorySchema>;
-

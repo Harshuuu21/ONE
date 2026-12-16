@@ -1,14 +1,11 @@
 import { GLOBAL_VERIFIED_MERCHANTS } from '../rules/merchant-rules.js';
 import {
-  SpendingCategory,
-  UserMerchantMappingRecord,
   VerifiedMerchantRecord,
 } from '../types/index.js';
 
 export class MerchantRepository {
   private static verifiedRegistry: Map<string, VerifiedMerchantRecord> = new Map();
   private static upiIndex: Map<string, VerifiedMerchantRecord> = new Map();
-  private static userMappings: Map<string, UserMerchantMappingRecord> = new Map(); // key: `${userId}:${merchantKey}`
 
   // Static initializer loading global directory
   static {
@@ -137,82 +134,5 @@ export class MerchantRepository {
     }
 
     return results.sort((a, b) => b.matchScore - a.matchScore);
-  }
-
-  /**
-   * Retrieves user-confirmed merchant-to-category history mapping
-   */
-  static findUserConfirmedMapping(
-    userId: string | undefined,
-    merchantKey: string | undefined
-  ): UserMerchantMappingRecord | null {
-    if (!userId || !merchantKey) return null;
-    const key = `${userId.toLowerCase()}:${merchantKey.toLowerCase().trim()}`;
-    return this.userMappings.get(key) || null;
-  }
-
-  /**
-   * Records a user-confirmed merchant mapping
-   */
-  static saveUserConfirmedMapping(
-    userId: string,
-    merchantKey: string,
-    category: SpendingCategory,
-    isAmbiguousPersonalVpa = false
-  ): UserMerchantMappingRecord {
-    const key = `${userId.toLowerCase()}:${merchantKey.toLowerCase().trim()}`;
-    const existing = this.userMappings.get(key);
-
-    const record: UserMerchantMappingRecord = {
-      id: existing?.id || `user_map_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      userId,
-      merchantKey: merchantKey.toLowerCase().trim(),
-      assignedCategory: category,
-      confirmationCount: (existing?.confirmationCount || 0) + 1,
-      lastConfirmedAt: new Date().toISOString(),
-      isAmbiguousPersonalVpa,
-    };
-
-    this.userMappings.set(key, record);
-    return record;
-  }
-
-  /**
-   * Lists all user-confirmed merchant mappings for a user
-   */
-  static listUserConfirmedMappings(userId: string): UserMerchantMappingRecord[] {
-    const results: UserMerchantMappingRecord[] = [];
-    const prefix = `${userId.toLowerCase()}:`;
-    for (const [k, v] of this.userMappings.entries()) {
-      if (k.startsWith(prefix)) {
-        results.push(v);
-      }
-    }
-    return results;
-  }
-
-  /**
-   * Deletes a user-confirmed merchant mapping
-   */
-  static deleteUserConfirmedMapping(userId: string, idOrKey: string): boolean {
-    const uLower = userId.toLowerCase();
-    const searchTarget = idOrKey.toLowerCase().trim();
-
-    // Check by exact key first
-    const directKey = `${uLower}:${searchTarget}`;
-    if (this.userMappings.has(directKey)) {
-      this.userMappings.delete(directKey);
-      return true;
-    }
-
-    // Check by id
-    for (const [k, v] of this.userMappings.entries()) {
-      if (k.startsWith(`${uLower}:`) && (v.id === idOrKey || v.merchantKey.toLowerCase() === searchTarget)) {
-        this.userMappings.delete(k);
-        return true;
-      }
-    }
-
-    return false;
   }
 }

@@ -1,91 +1,60 @@
 import { prisma } from '../../../config/database.js';
+import { ORDERED_CATEGORIES } from '../rules/category-rules.js';
 import {
   ClassificationResult,
+  ExtractedMerchantInfo,
   RawTransactionInput,
   SpendingCategory,
-  SpendingCategoryConfig,
+  UserMerchantMappingRecord,
 } from '../types/index.js';
-import { ORDERED_CATEGORIES, SPENDING_CATEGORIES } from '../rules/category-rules.js';
+import { MerchantNormalizationService } from './merchant-normalization.service.js';
 import { TransactionClassificationService } from './transaction-classification.service.js';
-import { MerchantRepository } from '../repositories/merchant.repository.js';
+
+type ClassifyInput = Omit<RawTransactionInput, 'userMapping'>;
+
+/** Keys a merchant can be remembered under, most specific first. */
+export const merchantKeys = (
+  info: Pick<ExtractedMerchantInfo, 'merchantIdentifier' | 'normalizedUpiId' | 'normalizedMerchantName'>
+): string[] =>
+  [info.merchantIdentifier, info.normalizedUpiId, info.normalizedMerchantName]
+    .filter((key): key is string => Boolean(key))
+    .map((key) => key.toLowerCase().trim());
 
 export class CategorizationService {
-  /**
-   * Returns all active spending categories and their metadata
-   */
-  static listCategories(): SpendingCategoryConfig[] {
+  static listCategories() {
     return ORDERED_CATEGORIES.filter((c) => c.isActive);
   }
 
-  /**
-   * Classifies a single confirmed transaction
-   */
-  static async classifyTransaction(
-    input: RawTransactionInput,
-    persistToDb = false
-  ): Promise<ClassificationResult> {
-    const result = TransactionClassificationService.classify(input);
-
-    // Persist category update to database if transactionId exists and persistToDb is true
-    if (persistToDb && input.transactionId) {
-      try {
-        await prisma.transaction.update({
-          where: { id: input.transactionId },
-          data: {
-            category: result.finalCategory,
-          },
-        });
-      } catch (err: any) {
-        console.warn(
-          `[CategorizationService] DB update warning for tx ${input.transactionId}:`,
-          err.message
-        );
-      }
-    }
-
-    return result;
+  static async classify(userId: string, input: ClassifyInput): Promise<ClassificationResult> {
+    return (await this.classifyBatch(userId, [input]))[0];
   }
 
-  /**
-   * Batch categorizes multiple transactions
-   */
-  static async batchClassifyTransactions(
-    inputs: RawTransactionInput[],
-    persistToDb = false
-  ): Promise<ClassificationResult[]> {
-    return Promise.all(inputs.map((input) => this.classifyTransaction(input, persistToDb)));
-  }
-
-  /**
-   * Handles user manual correction of a transaction category
-   * Updates transaction and records user-confirmed merchant mapping for future learning.
-   */
-  static async overrideCategory(
-    userId: string,
-    transactionId: string,
-    newCategory: SpendingCategory,
-    merchantKey?: string
-  ): Promise<{ success: boolean; updatedCategory: SpendingCategory }> {
-    // 1. Update in Database
-    try {
-      await prisma.transaction.update({
-        where: { id: transactionId },
-        data: { category: newCategory },
+  /** Classifies payments using the merchant categories this member has already confirmed. */
+  static async classifyBatch(userId: string, inputs: ClassifyInput[]): Promise<ClassificationResult[]> {
+    const keys = inputs.map((input) => merchantKeys(MerchantNormalizationService.extractAndNormalize(input)));
+    const rows = await prisma.userMerchantCorrection.findMany({
+      where: { userId, normalizedMerchantKey: { in: keys.flat() } },
+    });
+    const confirmed = new Map<string, UserMerchantMappingRecord>(
+      rows.map((r) => [
+        r.normalizedMerchantKey,
+        {
+          id: r.id,
+          userId,
+          merchantKey: r.normalizedMerchantKey,
+          assignedCategory: r.correctedCategoryId as SpendingCategory,
+          confirmationCount: 1,
+          lastConfirmedAt: r.updatedAt,
+          isAmbiguousPersonalVpa: r.isAmbiguousPersonalVpa,
+        },
+      ])
+    );
+    return inputs.map((input, i) => {
+      const key = keys[i].find((k) => confirmed.has(k));
+      return TransactionClassificationService.classify({
+        ...input,
+        userMapping: key ? confirmed.get(key) : null,
       });
-    } catch (err: any) {
-      console.warn(`[CategorizationService] DB override warning:`, err.message);
-    }
-
-    // 2. Save confirmed mapping for this user's merchant history
-    if (merchantKey) {
-      // Check if key is a personal mobile UPI ID e.g. 9876543210@paytm
-      const isPersonal = /^\d{10}@/.test(merchantKey);
-      MerchantRepository.saveUserConfirmedMapping(userId, merchantKey, newCategory, isPersonal);
-    }
-
-    return {
-      success: true,
-      updatedCategory: newCategory,
-    };
+    });
   }
 }

@@ -53,7 +53,7 @@ export class MerchantNormalizationService {
       transactionReference: input.transactionRef?.trim() || undefined,
       paymentSource: input.paymentSource || 'UPI',
       isConfirmedPayment: Boolean(input.isConfirmedPayment),
-      userId: input.userId,
+      userMapping: input.userMapping,
     };
   }
 
