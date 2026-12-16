@@ -379,58 +379,6 @@ export function calculateDonutSlices(
   return slices;
 }
 
-/**
- * Calculates start and end timestamps for financial period filters
- */
-export function getPeriodDateRange(period: PeriodFilter, now = new Date()) {
-  const current = new Date(now);
-
-  switch (period) {
-    case 'THIS_WEEK': {
-      const day = current.getDay();
-      const diffToMonday = (day === 0 ? -6 : 1) - day;
-      const start = new Date(current);
-      start.setDate(current.getDate() + diffToMonday);
-      start.setHours(0, 0, 0, 0);
-
-      const end = new Date(start);
-      end.setDate(start.getDate() + 6);
-      end.setHours(23, 59, 59, 999);
-      return { start, end };
-    }
-
-    case 'THIS_MONTH': {
-      const start = new Date(current.getFullYear(), current.getMonth(), 1, 0, 0, 0, 0);
-      const end = new Date(current.getFullYear(), current.getMonth() + 1, 0, 23, 59, 59, 999);
-      return { start, end };
-    }
-
-    case 'LAST_MONTH': {
-      const start = new Date(current.getFullYear(), current.getMonth() - 1, 1, 0, 0, 0, 0);
-      const end = new Date(current.getFullYear(), current.getMonth(), 0, 23, 59, 59, 999);
-      return { start, end };
-    }
-
-    case 'LAST_3_MONTHS': {
-      const start = new Date(current.getFullYear(), current.getMonth() - 2, 1, 0, 0, 0, 0);
-      const end = new Date(current.getFullYear(), current.getMonth() + 1, 0, 23, 59, 59, 999);
-      return { start, end };
-    }
-
-    case 'THIS_YEAR': {
-      const start = new Date(current.getFullYear(), 0, 1, 0, 0, 0, 0);
-      const end = new Date(current.getFullYear(), 11, 31, 23, 59, 59, 999);
-      return { start, end };
-    }
-
-    default: {
-      const start = new Date(current.getFullYear(), current.getMonth(), 1, 0, 0, 0, 0);
-      const end = new Date(current.getFullYear(), current.getMonth() + 1, 0, 23, 59, 59, 999);
-      return { start, end };
-    }
-  }
-}
-
 export const PERIOD_LABELS: Record<PeriodFilter, string> = {
   THIS_WEEK: 'this week',
   THIS_MONTH: 'this month',

@@ -23,7 +23,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { SpendingCategory, CategoryCorrectionResponse } from '../types';
-import { SpendingService } from '../services/spending.service';
+import { SpendingApi } from '../services/spendingApi';
 import { formatCurrency } from '@/lib/utils/currency';
 
 export interface EditableTransaction {
@@ -162,6 +162,22 @@ const CATEGORY_OPTIONS: CategoryOption[] = [
     borderColor: 'border-teal-600/30',
   },
   {
+    id: 'ENTERTAINMENT',
+    displayName: 'Movies & Streaming',
+    icon: Film,
+    color: '#D946EF',
+    bgColor: 'bg-fuchsia-500/10',
+    borderColor: 'border-fuchsia-500/30',
+  },
+  {
+    id: 'TRAVEL',
+    displayName: 'Travel & Stays',
+    icon: Navigation,
+    color: '#0EA5E9',
+    bgColor: 'bg-sky-500/10',
+    borderColor: 'border-sky-500/30',
+  },
+  {
     id: 'MISCELLANEOUS',
     displayName: 'Miscellaneous',
     icon: HelpCircle,
@@ -218,7 +234,7 @@ export function TransactionCategoryEditor({
     setLoading(true);
     setError(null);
     try {
-      const result = await SpendingService.correctCategory(transaction.id, {
+      const result = await SpendingApi.correctCategory(transaction.id, {
         newCategory: selectedCategory,
         rememberMerchantMapping: rememberMapping && !isPersonalUpi,
       });

@@ -1,6 +1,5 @@
 export * from './types/spending.types';
 export * from './services/spendingApi';
-export * from './services/spending.service';
 export * from './hooks/useSpendingDistribution';
 export * from './utils/spendingChart.utils';
 export * from './components/SpendingDistribution';

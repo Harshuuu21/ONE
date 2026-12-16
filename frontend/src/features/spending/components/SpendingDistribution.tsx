@@ -26,7 +26,6 @@ export function SpendingDistribution() {
     activeSlice,
     isDemo,
     refetch,
-    regenerateDemoData,
   } = useSpendingDistribution('THIS_MONTH');
 
   return (
@@ -40,7 +39,9 @@ export function SpendingDistribution() {
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground dark:text-slate-400">
               Category Insights
             </span>
-
+            {isDemo && (
+              <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">Demo data</span>
+            )}
           </div>
           <h2 className="mt-2 text-xl md:text-2xl font-serif font-semibold text-foreground dark:text-white tracking-tight">
             Spending Distribution
