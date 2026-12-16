@@ -26,14 +26,6 @@ enum TransactionType {
   TRANSFER
 }
 
-enum LendingStatus {
-  PENDING
-  FUNDED
-  ACTIVE
-  REPAID
-  DEFAULTED
-}
-
 enum ConsentStatus {
   PENDING
   APPROVED
@@ -112,39 +104,61 @@ enum LoanStatus {
 }
 
 model User {
-  id                 String                   @id @default(uuid())
-  mobileNumber       String?                  @unique
-  email              String?                  @unique
-  passwordHash       String?
-  isMobileVerified   Boolean                  @default(false)
-  firstName          String?
-  lastName           String?
-  role               Role                     @default(USER)
-  reputationScore    Int                      @default(780)
-  reputationTitle    String                   @default("Reliable Peer")
-  onboardingStep     String                   @default("ACTIVE")
-  createdAt          DateTime                 @default(now())
-  updatedAt          DateTime                 @updatedAt
+  id               String   @id @default(uuid())
+  mobileNumber     String?  @unique
+  email            String?  @unique
+  passwordHash     String?
+  isMobileVerified Boolean  @default(false)
+  firstName        String?
+  lastName         String?
+  role             Role     @default(USER)
+  reputationScore  Int      @default(500) // Written only by the reputation engine
+  reputationTitle  String   @default("New Member")
+  isDemo           Boolean  @default(false) // Simulated community peer; cannot sign in
+  avatarUrl        String?
+  onboardingStep   String   @default("ACTIVE")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
-  accounts           Account[]
-  linkedBankAccounts LinkedBankAccount[]
-  aaConnections      AaConnection[]
-  aaLinkingSessions  AaLinkingSession[]
-  transactions       Transaction[]
-  goals              Goal[]
-  trips              Trip[]
-  lendingRequests    LendingRequest[]
-  consents           Consent[]
-  auditLogs          AuditLog[]
-  devices            UserDevice[]
-  passkeys           PasskeyCredential[]
-  sessions           UserSession[]
-  authAuditLogs      AuthenticationAuditLog[]
-  demoProfile        DemoDataProfile?
-  financialProfile   FinancialProfile?
-  loans              Loan[]
-  communities        Community[]
-  merchantCorrections UserMerchantCorrection[]
+  accounts               Account[]
+  linkedBankAccounts     LinkedBankAccount[]
+  aaConnections          AaConnection[]
+  aaLinkingSessions      AaLinkingSession[]
+  transactions           Transaction[]
+  goals                  Goal[]
+  trips                  Trip[]
+  lendingRequests        LendingRequest[]
+  consents               Consent[]
+  auditLogs              AuditLog[]
+  devices                UserDevice[]
+  passkeys               PasskeyCredential[]
+  sessions               UserSession[]
+  authAuditLogs          AuthenticationAuditLog[]
+  demoProfile            DemoDataProfile?
+  financialProfile       FinancialProfile?
+  loans                  Loan[]
+  communities            Community[]
+  merchantCorrections    UserMerchantCorrection[]
+  lendingContributions   LendingContribution[]
+  communityMemberships   CommunityMember[]
+  communityContributions CommunityContribution[]
+  interestGroups         InterestGroup[]
+  groupMemberships       GroupMember[]
+  communityPosts         CommunityPost[]
+  communityReplies       CommunityReply[]
+  postVotes              PostVote[]
+  reputationProfile      ReputationProfile?
+  reputationEvents       ReputationEvent[]
+  notifications          Notification[]
+  financialSnapshots     FinancialSnapshot[]
+  financialSignals       FinancialSignal[]
+  recommendations        Recommendation[]
+  chatMessages           ChatMessage[]
+  preference             UserPreference?
+  kycVerifications       KycVerification[]
+  autopayMandates        AutopayMandate[]
+  goalContributions      GoalContribution[]
+  tripExpenses           TripExpense[]
 
   @@map("users")
 }
@@ -164,17 +178,17 @@ model OtpVerification {
 }
 
 model UserDevice {
-  id           String              @id @default(uuid())
+  id           String   @id @default(uuid())
   userId       String
-  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   deviceName   String
   userAgent    String?
   ipAddress    String?
-  lastActiveAt DateTime            @default(now())
-  createdAt    DateTime            @default(now())
+  lastActiveAt DateTime @default(now())
+  createdAt    DateTime @default(now())
 
-  passkeys     PasskeyCredential[]
-  sessions     UserSession[]
+  passkeys PasskeyCredential[]
+  sessions UserSession[]
 
   @@index([userId])
   @@map("user_devices")
@@ -251,20 +265,20 @@ model AuthenticationAuditLog {
 // ---------------------------------------------------------------------------
 
 model AaConnection {
-  id                String             @id @default(uuid())
-  userId            String
-  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  providerId        String             // "SETU", "ANUMATI", "ONEMONEY", "FINVU", "MOCK_AA"
-  providerName      String             // "Setu AA", "Anumati (Perfios)", "OneMoney", "Finvu", "Sahamati Mock"
-  aaCustomerHandle  String?            // e.g. "9876543210@onemoney"
-  status            AAConnectionStatus @default(PENDING)
-  metadata          Json?
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
+  id               String             @id @default(uuid())
+  userId           String
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  providerId       String // "SETU", "ANUMATI", "ONEMONEY", "FINVU", "MOCK_AA"
+  providerName     String // "Setu AA", "Anumati (Perfios)", "OneMoney", "Finvu", "Sahamati Mock"
+  aaCustomerHandle String? // e.g. "9876543210@onemoney"
+  status           AAConnectionStatus @default(PENDING)
+  metadata         Json?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
 
-  linkingSessions   AaLinkingSession[]
-  linkedAccounts    LinkedBankAccount[]
-  consents          Consent[]
+  linkingSessions AaLinkingSession[]
+  linkedAccounts  LinkedBankAccount[]
+  consents        Consent[]
 
   @@unique([userId, providerId])
   @@index([userId, status])
@@ -279,9 +293,9 @@ model AaLinkingSession {
   aaConnection       AaConnection?          @relation(fields: [aaConnectionId], references: [id], onDelete: SetNull)
   providerId         String
   correlationId      String                 @unique // Cryptographic correlation token for redirect & callbacks
-  redirectUrl        String                 // Authorized hosted AA portal URL
+  redirectUrl        String // Authorized hosted AA portal URL
   status             AALinkingSessionStatus @default(INITIATED)
-  discoveredAccounts Json?                  // Discovered accounts payload
+  discoveredAccounts Json? // Discovered accounts payload
   errorReason        String?
   expiresAt          DateTime
   createdAt          DateTime               @default(now())
@@ -298,12 +312,12 @@ model LinkedBankAccount {
   user                User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   aaConnectionId      String?
   aaConnection        AaConnection?       @relation(fields: [aaConnectionId], references: [id], onDelete: SetNull)
-  fipId               String              // e.g. "FIP_HDFC", "FIP_ICICI", "FIP_SBI", "FIP_AXIS"
-  bankName            String              // "HDFC Bank", "State Bank of India", etc.
+  fipId               String // e.g. "FIP_HDFC", "FIP_ICICI", "FIP_SBI", "FIP_AXIS"
+  bankName            String // "HDFC Bank", "State Bank of India", etc.
   bankLogoUrl         String?
   accountType         AccountType         @default(SAVINGS)
-  accountNumberMasked String              // "XXXXXXXX4091" - Masked only, never raw
-  accountRefNumber    String              // Provider FIP reference token
+  accountNumberMasked String // "XXXXXXXX4091" - Masked only, never raw
+  accountRefNumber    String // Provider FIP reference token
   currency            String              @default("INR")
   balance             Decimal             @default(0.0)
   status              LinkedAccountStatus @default(LINKED)
@@ -312,7 +326,7 @@ model LinkedBankAccount {
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
 
-  transactions        Transaction[]
+  transactions Transaction[]
 
   @@unique([userId, fipId, accountNumberMasked])
   @@index([userId, status])
@@ -320,28 +334,28 @@ model LinkedBankAccount {
 }
 
 model Consent {
-  id             String         @id @default(uuid())
+  id             String        @id @default(uuid())
   userId         String
-  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   aaConnectionId String?
-  aaConnection   AaConnection?  @relation(fields: [aaConnectionId], references: [id], onDelete: SetNull)
-  consentHandle  String         @unique // ReBIT consent request handle
-  consentId      String?        @unique // Assigned ReBIT consent ID after approval
-  purpose        String         // Purpose code & description (e.g., "101 - Wealth management and analytics")
-  dataTypes      String[]       @default(["TRANSACTIONS", "PROFILE", "SUMMARY"])
-  status         ConsentStatus  @default(PENDING)
-  dataRangeFrom  DateTime       @default(now())
-  dataRangeTo    DateTime       @default(now())
-  fetchFrequency String         @default("DAILY")
-  validUntil     DateTime       // Consent expiry date
+  aaConnection   AaConnection? @relation(fields: [aaConnectionId], references: [id], onDelete: SetNull)
+  consentHandle  String        @unique // ReBIT consent request handle
+  consentId      String?       @unique // Assigned ReBIT consent ID after approval
+  purpose        String // Purpose code & description (e.g., "101 - Wealth management and analytics")
+  dataTypes      String[]      @default(["TRANSACTIONS", "PROFILE", "SUMMARY"])
+  status         ConsentStatus @default(PENDING)
+  dataRangeFrom  DateTime      @default(now())
+  dataRangeTo    DateTime      @default(now())
+  fetchFrequency String        @default("DAILY")
+  validUntil     DateTime // Consent expiry date
   grantedAt      DateTime?
   revokedAt      DateTime?
-  accounts       Json?          // Array of linked bank account IDs covered by this consent
+  accounts       Json? // Array of linked bank account IDs covered by this consent
   metadata       Json?
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
-  events         ConsentEvent[]
+  events ConsentEvent[]
 
   @@index([userId, status])
   @@map("consents")
@@ -352,7 +366,7 @@ model ConsentEvent {
   consentId String
   consent   Consent          @relation(fields: [consentId], references: [id], onDelete: Cascade)
   eventType ConsentEventType
-  actor     String?          // "USER", "AA_PROVIDER", "SYSTEM"
+  actor     String? // "USER", "AA_PROVIDER", "SYSTEM"
   reason    String?
   ipAddress String?
   userAgent String?
@@ -367,7 +381,7 @@ model ProviderCallbackEvent {
   id            String         @id @default(uuid())
   providerId    String
   correlationId String?
-  eventType     String         // "ACCOUNT_LINKING", "CONSENT_STATUS", "DISCOVERY"
+  eventType     String // "ACCOUNT_LINKING", "CONSENT_STATUS", "DISCOVERY"
   signature     String?
   payload       Json
   status        CallbackStatus @default(PROCESSED)
@@ -383,62 +397,63 @@ model ProviderCallbackEvent {
 // ---------------------------------------------------------------------------
 
 model Account {
-  id                  String        @id @default(uuid())
+  id                  String      @id @default(uuid())
   userId              String
-  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   bankName            String
   accountNumberMasked String
-  accountType         AccountType   @default(SAVINGS)
-  balance             Decimal       @default(0.0)
-  currency            String        @default("INR")
-  isConnected         Boolean       @default(true)
+  accountType         AccountType @default(SAVINGS)
+  balance             Decimal     @default(0.0)
+  currency            String      @default("INR")
+  isConnected         Boolean     @default(true)
   aaConnectionId      String?
-  createdAt           DateTime      @default(now())
-  updatedAt           DateTime      @updatedAt
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
 
-  transactions        Transaction[]
+  transactions Transaction[]
 
+  @@unique([userId, bankName, accountNumberMasked])
   @@map("accounts")
 }
 
 model Transaction {
-  id                        String                     @id @default(uuid())
-  userId                    String
-  user                      User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accountId                 String?
-  account                   Account?                   @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  linkedBankAccountId       String?
-  linkedBankAccount         LinkedBankAccount?         @relation(fields: [linkedBankAccountId], references: [id], onDelete: SetNull)
-  transactionRef            String?                    // External provider transaction reference for deduplication
-  sourceTransactionId       String?                    // Explicit source transaction identifier
-  source                    String                     @default("MANUAL") // "ACCOUNT_AGGREGATOR" | "BANK_FEED" | "MANUAL" | "PAYMENT_GATEWAY"
-  title                     String
-  amount                    Decimal                    @db.Decimal(12, 2)
-  category                  String                     // Final assigned category
-  type                      TransactionType            @default(EXPENSE)
-  merchant                  String?                    // Display merchant name
-  merchantName              String?                    // Raw merchant name
-  normalizedMerchantName    String?                    // Normalized merchant name
-  upiId                     String?                    // UPI VPA if available
-  merchantId                String?                    // Verified merchant identifier
-  mcc                       String?                    // ISO 18245 MCC code
-  paymentMethod             String?                    // "UPI" | "CARD" | "BANK_TRANSFER" | "CASH"
-  status                    String                     @default("COMPLETED") // "COMPLETED" | "PENDING" | "FAILED" | "REVERSED" | "REFUNDED"
-  isDemo                    Boolean                    @default(false)
-  date                      DateTime                   @default(now())
-  note                      String?
-  
+  id                     String             @id @default(uuid())
+  userId                 String
+  user                   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId              String?
+  account                Account?           @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  linkedBankAccountId    String?
+  linkedBankAccount      LinkedBankAccount? @relation(fields: [linkedBankAccountId], references: [id], onDelete: SetNull)
+  transactionRef         String? // External provider transaction reference for deduplication
+  sourceTransactionId    String? // Explicit source transaction identifier
+  source                 String             @default("MANUAL") // "ACCOUNT_AGGREGATOR" | "BANK_FEED" | "MANUAL" | "PAYMENT_GATEWAY"
+  title                  String
+  amount                 Decimal            @db.Decimal(12, 2)
+  category               String // Final assigned category
+  type                   TransactionType    @default(EXPENSE)
+  merchant               String? // Display merchant name
+  merchantName           String? // Raw merchant name
+  normalizedMerchantName String? // Normalized merchant name
+  upiId                  String? // UPI VPA if available
+  merchantId             String? // Verified merchant identifier
+  mcc                    String? // ISO 18245 MCC code
+  paymentMethod          String? // "UPI" | "CARD" | "BANK_TRANSFER" | "CASH"
+  status                 String             @default("COMPLETED") // "COMPLETED" | "PENDING" | "FAILED" | "REVERSED" | "REFUNDED"
+  isDemo                 Boolean            @default(false)
+  date                   DateTime           @default(now())
+  note                   String?
+
   // Categorization & Machine Learning Audit Provenance
-  originalPredictedCategory String?                    // Preserved original predicted category
-  confidenceScore           Decimal?                   @db.Decimal(5, 2) // 0.00 to 100.00
-  classificationMethod      String?                    // VERIFIED_IDENTIFIER | MCC_MATCH | NAME_MATCH | HISTORY_MATCH | MULTI_SIGNAL | USER_CONFIRMED_MAPPING | FALLBACK_MISCELLANEOUS
-  isManuallyCorrected       Boolean                    @default(false)
+  originalPredictedCategory String? // Preserved original predicted category
+  confidenceScore           Decimal?  @db.Decimal(5, 2) // 0.00 to 100.00
+  classificationMethod      String? // VERIFIED_IDENTIFIER | MCC_MATCH | NAME_MATCH | HISTORY_MATCH | MULTI_SIGNAL | USER_CONFIRMED_MAPPING | FALLBACK_MISCELLANEOUS
+  isManuallyCorrected       Boolean   @default(false)
   correctionTimestamp       DateTime?
-  
-  classificationRecord      TransactionClassification?
-  
-  createdAt                 DateTime                   @default(now())
-  updatedAt                 DateTime                   @default(now()) @updatedAt
+
+  classificationRecord TransactionClassification?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 
   @@unique([userId, transactionRef])
   @@index([userId, date])
@@ -461,11 +476,33 @@ model Goal {
   status        String    @default("IN_PROGRESS") // "IN_PROGRESS" | "COMPLETED"
   isCompleted   Boolean   @default(false)
   isDemo        Boolean   @default(false)
+  monthlyTarget Decimal?  @db.Decimal(12, 2) // Planned monthly contribution
+  image         String?
+  emoji         String?
+  tone          String? // Short status line chosen by the user
+  completedAt   DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  contributions GoalContribution[]
+
   @@index([userId, isDemo])
   @@map("goals")
+}
+
+model GoalContribution {
+  id        String   @id @default(uuid())
+  goalId    String
+  goal      Goal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount    Decimal  @db.Decimal(12, 2)
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([goalId, createdAt])
+  @@index([userId, createdAt])
+  @@map("goal_contributions")
 }
 
 model Trip {
@@ -473,44 +510,59 @@ model Trip {
   userId         String
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   destination    String
-  budget         Decimal
-  spent          Decimal   @default(0.0)
+  budget         Decimal   @db.Decimal(12, 2)
+  spent          Decimal   @default(0.0) @db.Decimal(12, 2)
+  saved          Decimal   @default(0.0) @db.Decimal(12, 2)
   startDate      DateTime?
   endDate        DateTime?
   travelersCount Int       @default(1)
+  budgetTier     String    @default("COMFORT") // "BUDGET" | "COMFORT" | "PREMIUM"
+  status         String    @default("PLANNING") // "PLANNING" | "FUNDED" | "ONGOING" | "COMPLETED" | "CANCELLED"
+  image          String?
+  breakdown      Json      @default("[]") // [{ label, planned }]
+  itinerary      Json      @default("[]") // [{ day, title, activities[] }]
+  decision       Json? // DecisionContext from the planning engine
   isCompleted    Boolean   @default(false)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
+  expenses TripExpense[]
+
+  @@index([userId, status])
   @@map("trips")
 }
 
-model LendingRequest {
-  id           String        @id @default(uuid())
-  userId       String
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reason       String
-  amount       Decimal
-  termMonths   Int           @default(3)
-  interestRate Decimal       @default(4.5)
-  status       LendingStatus @default(PENDING)
-  fundedAmount Decimal       @default(0.0)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+model TripExpense {
+  id        String   @id @default(uuid())
+  tripId    String
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String // Matches a breakdown label
+  amount    Decimal  @db.Decimal(12, 2)
+  note      String?
+  createdAt DateTime @default(now())
 
-  @@map("lending_requests")
+  @@index([tripId])
+  @@map("trip_expenses")
 }
 
 model AuditLog {
-  id        String   @id @default(uuid())
-  userId    String?
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  action    String
-  resource  String
-  ipAddress String?
-  userAgent String?
-  createdAt DateTime @default(now())
+  id            String   @id @default(uuid())
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action        String
+  resource      String
+  resourceId    String?
+  outcome       String   @default("SUCCESS")
+  correlationId String?
+  metadata      Json?
+  ipAddress     String?
+  userAgent     String?
+  createdAt     DateTime @default(now())
 
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
   @@map("audit_logs")
 }
 
@@ -540,7 +592,7 @@ model Loan {
   type               LoanType
   lenderName         String
   principal          Decimal
-  interestRate       Decimal         // Annual rate in % (e.g. 10.5)
+  interestRate       Decimal // Annual rate in % (e.g. 10.5)
   tenureMonths       Int
   monthlyEmi         Decimal
   startDate          DateTime
@@ -576,45 +628,6 @@ model LoanRepayment {
   @@map("loan_repayments")
 }
 
-model Community {
-  id                 String                  @id @default(uuid())
-  userId             String
-  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name               String
-  description        String
-  category           String
-  adminName          String
-  memberCount        Int                     @default(1)
-  membersSnapshot    Json                    // Array of fictional members [{ id, name, role, avatar, joinedAt, totalContributed }]
-  sharedGoal         String
-  targetAmount       Decimal
-  totalContributions Decimal                 @default(0.0)
-  progress           Decimal                 @default(0.0) // Percentage 0 - 100
-  isDemo             Boolean                 @default(true)
-  contributions      CommunityContribution[]
-  createdAt          DateTime                @default(now())
-  updatedAt          DateTime                @updatedAt
-
-  @@index([userId, isDemo])
-  @@map("communities")
-}
-
-model CommunityContribution {
-  id                 String    @id @default(uuid())
-  communityId        String
-  community          Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
-  contributorName    String
-  isUserContribution Boolean   @default(false)
-  amount             Decimal
-  date               DateTime  @default(now())
-  note               String?
-  isDemo             Boolean   @default(true)
-  createdAt          DateTime  @default(now())
-
-  @@index([communityId])
-  @@map("community_contributions")
-}
-
 // ---------------------------------------------------------------------------
 // Financial Identity & Personalization Engine Models
 // ---------------------------------------------------------------------------
@@ -631,27 +644,27 @@ enum OccupationType {
 }
 
 model FinancialProfile {
-  id                          String         @id @default(uuid())
-  userId                      String         @unique
-  user                        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  occupation                  OccupationType @default(WORKING_PROFESSIONAL)
-  occupationDetails           String?        // Specialization (e.g. "Postgraduate", "Private Sector", "Software Engineering")
-  incomeSource                String?        // Primary income stream
-  monthlyIncomeRange          String?        // Range label (e.g. "50000-100000", "prefer-not-to-disclose")
-  monthlyIncomeMin            Decimal?       // Lower bound in INR
-  monthlyIncomeMax            Decimal?       // Upper bound in INR
-  incomeFrequency             String?        // "MONTHLY" | "IRREGULAR" | "WEEKLY" | "ANNUAL"
-  incomeStability             String?        // "HIGH" | "MODERATE" | "VARIABLE"
-  financialResponsibilities   String?        // Optional responsibilities description
-  financialGoals              Json?          // Array of goals [{ id, name, targetAmount, currentSavings, targetDate, priority }]
-  interests                   String[]       @default([]) // Financial interests array
-  onboardingStep              Int            @default(1)  // Current wizard step 1-5
-  onboardingComplete          Boolean        @default(false)
-  profileScore                Decimal?       // Normalized compatibility score 0-100
-  classifiedCategory          String?        // Inferred identity category
-  metadata                    Json?          // Flexible scoring features vector { O, I, G, P, B }
-  createdAt                   DateTime       @default(now())
-  updatedAt                   DateTime       @updatedAt
+  id                        String         @id @default(uuid())
+  userId                    String         @unique
+  user                      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  occupation                OccupationType @default(WORKING_PROFESSIONAL)
+  occupationDetails         String? // Specialization (e.g. "Postgraduate", "Private Sector", "Software Engineering")
+  incomeSource              String? // Primary income stream
+  monthlyIncomeRange        String? // Range label (e.g. "50000-100000", "prefer-not-to-disclose")
+  monthlyIncomeMin          Decimal? // Lower bound in INR
+  monthlyIncomeMax          Decimal? // Upper bound in INR
+  incomeFrequency           String? // "MONTHLY" | "IRREGULAR" | "WEEKLY" | "ANNUAL"
+  incomeStability           String? // "HIGH" | "MODERATE" | "VARIABLE"
+  financialResponsibilities String? // Optional responsibilities description
+  financialGoals            Json? // Array of goals [{ id, name, targetAmount, currentSavings, targetDate, priority }]
+  interests                 String[]       @default([]) // Financial interests array
+  onboardingStep            Int            @default(1) // Current wizard step 1-5
+  onboardingComplete        Boolean        @default(false)
+  profileScore              Decimal? // Normalized compatibility score 0-100
+  classifiedCategory        String? // Inferred identity category
+  metadata                  Json? // Flexible scoring features vector { O, I, G, P, B }
+  createdAt                 DateTime       @default(now())
+  updatedAt                 DateTime       @updatedAt
 
   @@index([userId, onboardingComplete])
   @@map("financial_profiles")
@@ -666,8 +679,8 @@ model SpendingCategoryModel {
   categoryCode String   @unique // e.g. "INVESTMENT", "MEDICINE", "FOOD", etc.
   displayName  String
   description  String
-  icon         String   // Lucide icon name, e.g. "Stethoscope", "Utensils"
-  chartColor   String   // Hex color, e.g. "#EF4444"
+  icon         String // Lucide icon name, e.g. "Stethoscope", "Utensils"
+  chartColor   String // Hex color, e.g. "#EF4444"
   isActive     Boolean  @default(true)
   displayOrder Int      @default(0)
   createdAt    DateTime @default(now())
@@ -680,7 +693,7 @@ model MerchantMapping {
   id                     String   @id @default(uuid())
   merchantIdentifier     String   @unique // e.g. "MERCH_APOLLO"
   normalizedMerchantName String
-  categoryId             String   // e.g. "MEDICINE"
+  categoryId             String // e.g. "MEDICINE"
   mcc                    String?
   verificationStatus     String   @default("VERIFIED") // "VERIFIED" | "COMMUNITY_VERIFIED" | "PROVISIONAL"
   mappingSource          String   @default("OFFICIAL_REGISTRY") // "OFFICIAL_REGISTRY" | "SYSTEM"
@@ -692,16 +705,16 @@ model MerchantMapping {
 }
 
 model UserMerchantCorrection {
-  id                    String   @id @default(uuid())
-  userId                String
-  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  merchantIdentifier    String?  // If a stable merchant ID exists
-  normalizedMerchantKey String   // Normalized merchant name or clean UPI handle
-  correctedCategoryId   String   // e.g. "MEDICINE"
-  verificationStatus    String   @default("USER_CONFIRMED")
-  isAmbiguousPersonalVpa Boolean @default(false)
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  id                     String   @id @default(uuid())
+  userId                 String
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  merchantIdentifier     String? // If a stable merchant ID exists
+  normalizedMerchantKey  String // Normalized merchant name or clean UPI handle
+  correctedCategoryId    String // e.g. "MEDICINE"
+  verificationStatus     String   @default("USER_CONFIRMED")
+  isAmbiguousPersonalVpa Boolean  @default(false)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
 
   @@unique([userId, normalizedMerchantKey])
   @@index([userId, merchantIdentifier])
@@ -716,8 +729,8 @@ model TransactionClassification {
   finalCategoryId      String
   confidenceScore      Decimal     @db.Decimal(5, 2)
   classificationMethod String
-  matchedSignals       Json?       // Details of supporting signals { verifiedIdentifierUsed, mccUsed, etc. }
-  conflictsDetected    Json?       // Array of conflict strings
+  matchedSignals       Json? // Details of supporting signals { verifiedIdentifierUsed, mccUsed, etc. }
+  conflictsDetected    Json? // Array of conflict strings
   manuallyCorrected    Boolean     @default(false)
   correctedByUserId    String?
   classifiedAt         DateTime    @default(now())
@@ -726,3 +739,547 @@ model TransactionClassification {
   @@map("transaction_classifications")
 }
 
+// ---------------------------------------------------------------------------
+// Peer lending (sandbox only: no real money moves)
+// ---------------------------------------------------------------------------
+
+enum LendingStatus {
+  REQUESTED
+  ELIGIBILITY_CHECK
+  RISK_EVALUATION
+  MATCHING
+  AGREEMENT_PENDING
+  ACTIVE
+  REPAYMENT
+  COMPLETED
+  REJECTED
+  CANCELLED
+  DEFAULTED
+  DISPUTED
+}
+
+enum InstallmentStatus {
+  SCHEDULED
+  OVERDUE
+  PAID
+}
+
+model LendingRequest {
+  id            String         @id @default(uuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason        String
+  story         String?
+  amount        Decimal        @db.Decimal(12, 2)
+  fundedAmount  Decimal        @default(0) @db.Decimal(12, 2)
+  termMonths    Int            @default(3)
+  interestRate  Decimal        @default(0) @db.Decimal(5, 2) // Annual %, set by the terms policy
+  status        LendingStatus  @default(REQUESTED)
+  disputedFrom  LendingStatus? // Status to return to when a dispute is resolved
+  riskScore     Int?
+  riskBand      String?
+  decision      Json? // DecisionContext from the eligibility and risk engines
+  policyVersion String?
+  isSandbox     Boolean        @default(true)
+  isDemo        Boolean        @default(false)
+  activatedAt   DateTime?
+  closedAt      DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  contributions LendingContribution[]
+  agreement     LendingAgreement?
+  installments  LendingInstallment[]
+  repayments    LendingRepayment[]
+  events        LendingEvent[]
+
+  @@index([userId, status])
+  @@index([status, createdAt])
+  @@map("lending_requests")
+}
+
+model LendingContribution {
+  id           String         @id @default(uuid())
+  requestId    String
+  request      LendingRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  lenderId     String
+  lender       User           @relation(fields: [lenderId], references: [id], onDelete: Cascade)
+  amount       Decimal        @db.Decimal(12, 2)
+  repaidAmount Decimal        @default(0) @db.Decimal(12, 2)
+  createdAt    DateTime       @default(now())
+
+  @@index([requestId])
+  @@index([lenderId])
+  @@map("lending_contributions")
+}
+
+model LendingAgreement {
+  id             String         @id @default(uuid())
+  requestId      String         @unique
+  request        LendingRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  principal      Decimal        @db.Decimal(12, 2)
+  interestRate   Decimal        @db.Decimal(5, 2)
+  termMonths     Int
+  emi            Decimal        @db.Decimal(12, 2)
+  totalRepayable Decimal        @db.Decimal(12, 2)
+  terms          Json
+  policyVersion  String
+  acceptedAt     DateTime?
+  createdAt      DateTime       @default(now())
+
+  @@map("lending_agreements")
+}
+
+model LendingInstallment {
+  id        String            @id @default(uuid())
+  requestId String
+  request   LendingRequest    @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  number    Int
+  dueDate   DateTime
+  principal Decimal           @db.Decimal(12, 2)
+  interest  Decimal           @db.Decimal(12, 2)
+  amount    Decimal           @db.Decimal(12, 2)
+  penalty   Decimal           @default(0) @db.Decimal(12, 2)
+  status    InstallmentStatus @default(SCHEDULED)
+  paidAt    DateTime?
+
+  @@unique([requestId, number])
+  @@index([status, dueDate])
+  @@map("lending_installments")
+}
+
+model LendingRepayment {
+  id             String         @id @default(uuid())
+  requestId      String
+  request        LendingRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  installmentId  String         @unique
+  amount         Decimal        @db.Decimal(12, 2)
+  penalty        Decimal        @default(0) @db.Decimal(12, 2)
+  idempotencyKey String         @unique
+  onTime         Boolean
+  createdAt      DateTime       @default(now())
+
+  @@index([requestId])
+  @@map("lending_repayments")
+}
+
+model LendingEvent {
+  id         String         @id @default(uuid())
+  requestId  String
+  request    LendingRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  fromStatus LendingStatus?
+  toStatus   LendingStatus
+  actorId    String?
+  reason     String?
+  createdAt  DateTime       @default(now())
+
+  @@index([requestId, createdAt])
+  @@map("lending_events")
+}
+
+// ---------------------------------------------------------------------------
+// Community: savings circles, posts, interest groups
+// ---------------------------------------------------------------------------
+
+model Community {
+  id                 String                  @id @default(uuid())
+  userId             String // Creator
+  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name               String
+  description        String
+  category           String
+  adminName          String
+  memberCount        Int                     @default(1)
+  membersSnapshot    Json // Simulated demo members; real members live in community_members
+  sharedGoal         String
+  targetAmount       Decimal
+  totalContributions Decimal                 @default(0.0)
+  progress           Decimal                 @default(0.0) // Percentage 0 - 100
+  isDemo             Boolean                 @default(false)
+  isPublic           Boolean                 @default(true)
+  contributions      CommunityContribution[]
+  members            CommunityMember[]
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+
+  @@index([userId, isDemo])
+  @@map("communities")
+}
+
+model CommunityMember {
+  id          String    @id @default(uuid())
+  communityId String
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        String    @default("MEMBER") // "ADMIN" | "MEMBER"
+  joinedAt    DateTime  @default(now())
+
+  @@unique([communityId, userId])
+  @@index([userId])
+  @@map("community_members")
+}
+
+model CommunityContribution {
+  id                 String    @id @default(uuid())
+  communityId        String
+  community          Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  userId             String?
+  user               User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  contributorName    String
+  isUserContribution Boolean   @default(false)
+  amount             Decimal
+  date               DateTime  @default(now())
+  note               String?
+  isDemo             Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+
+  @@index([communityId])
+  @@map("community_contributions")
+}
+
+model InterestGroup {
+  id          String   @id @default(uuid())
+  name        String
+  topic       String
+  description String
+  creatorId   String?
+  creator     User?    @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  isDemo      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  members GroupMember[]
+  posts   CommunityPost[]
+
+  @@index([topic])
+  @@map("interest_groups")
+}
+
+model GroupMember {
+  id       String        @id @default(uuid())
+  groupId  String
+  group    InterestGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime      @default(now())
+
+  @@unique([groupId, userId])
+  @@index([userId])
+  @@map("group_members")
+}
+
+// One table for feed posts (groupId null) and group threads (groupId set).
+model CommunityPost {
+  id        String         @id @default(uuid())
+  authorId  String
+  author    User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  groupId   String?
+  group     InterestGroup? @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  topic     String
+  title     String
+  content   String
+  isDemo    Boolean        @default(false)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  replies CommunityReply[]
+  votes   PostVote[]
+
+  @@index([groupId, createdAt])
+  @@index([authorId])
+  @@map("community_posts")
+}
+
+model CommunityReply {
+  id        String        @id @default(uuid())
+  postId    String
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime      @default(now())
+
+  @@index([postId, createdAt])
+  @@index([authorId])
+  @@map("community_replies")
+}
+
+model PostVote {
+  id        String        @id @default(uuid())
+  postId    String
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@unique([postId, userId])
+  @@index([userId])
+  @@map("post_votes")
+}
+
+// ---------------------------------------------------------------------------
+// Reputation engine
+// ---------------------------------------------------------------------------
+
+model ReputationProfile {
+  userId        String   @id
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contribution  Int      @default(0) // Each dimension is 0-100
+  reliability   Int      @default(0)
+  knowledge     Int      @default(0)
+  engagement    Int      @default(0)
+  collaboration Int      @default(0)
+  leadership    Int      @default(0)
+  moderation    Int      @default(0)
+  score         Int      @default(0) // 0-1000
+  policyVersion String
+  updatedAt     DateTime @updatedAt
+
+  @@map("reputation_profiles")
+}
+
+model ReputationEvent {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dimension   String
+  points      Int
+  reason      String
+  dedupeKey   String   @unique // Guarantees one award per cause
+  scoreBefore Int
+  scoreAfter  Int
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("reputation_events")
+}
+
+// ---------------------------------------------------------------------------
+// Platform: events, policies, flags, notifications, idempotency
+// ---------------------------------------------------------------------------
+
+enum DeliveryStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  DEAD
+}
+
+model DomainEvent {
+  id            String   @id @default(uuid())
+  type          String
+  userId        String?
+  aggregateId   String?
+  payload       Json
+  correlationId String?
+  createdAt     DateTime @default(now())
+
+  deliveries EventDelivery[]
+
+  @@index([type, createdAt])
+  @@index([userId, createdAt])
+  @@map("domain_events")
+}
+
+// One row per (event, handler). DEAD rows are the dead letter queue.
+model EventDelivery {
+  id            String         @id @default(uuid())
+  eventId       String
+  event         DomainEvent    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  handler       String
+  status        DeliveryStatus @default(PENDING)
+  attempts      Int            @default(0)
+  nextAttemptAt DateTime       @default(now())
+  lastError     String?
+  replayedBy    String?
+  replayedAt    DateTime?
+  completedAt   DateTime?
+  updatedAt     DateTime       @updatedAt
+
+  @@unique([eventId, handler])
+  @@index([status, nextAttemptAt])
+  @@map("event_deliveries")
+}
+
+model PolicyVersion {
+  id         String   @id @default(uuid())
+  key        String
+  version    Int
+  config     Json
+  isActive   Boolean  @default(false)
+  changeNote String?
+  createdBy  String?
+  createdAt  DateTime @default(now())
+
+  @@unique([key, version])
+  @@index([key, isActive])
+  @@map("policy_versions")
+}
+
+model FeatureFlag {
+  key         String   @id
+  enabled     Boolean  @default(false)
+  description String
+  updatedBy   String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("feature_flags")
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category  String // "FINANCE" | "GOALS" | "TRIPS" | "COMMUNITY" | "LENDING" | "SECURITY"
+  priority  String    @default("NORMAL") // "LOW" | "NORMAL" | "HIGH" | "CRITICAL"
+  title     String
+  body      String
+  link      String?
+  dedupeKey String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model IdempotencyRecord {
+  id          String   @id @default(uuid())
+  userId      String
+  key         String
+  endpoint    String
+  requestHash String
+  statusCode  Int? // Null while the first request is still running
+  response    Json?
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, key, endpoint])
+  @@map("idempotency_records")
+}
+
+// ---------------------------------------------------------------------------
+// Financial intelligence and decision support
+// ---------------------------------------------------------------------------
+
+model FinancialSnapshot {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period        String // "DAILY" | "WEEKLY" | "MONTHLY"
+  periodKey     String // "2026-12-15" | "2026-W51" | "2026-12"
+  income        Decimal  @db.Decimal(14, 2)
+  expenses      Decimal  @db.Decimal(14, 2)
+  netCashflow   Decimal  @db.Decimal(14, 2)
+  savingsRate   Decimal  @db.Decimal(6, 2)
+  healthScore   Int?
+  metrics       Json
+  dataSource    String // "LIVE" | "DEMO" | "MIXED" | "NONE"
+  policyVersion String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([userId, period, periodKey])
+  @@map("financial_snapshots")
+}
+
+model FinancialSignal {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type       String
+  severity   String // "INFO" | "WARNING" | "CRITICAL" | "POSITIVE"
+  title      String
+  detail     String
+  evidence   Json
+  dedupeKey  String
+  isActive   Boolean   @default(true)
+  detectedAt DateTime  @default(now())
+  resolvedAt DateTime?
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, isActive])
+  @@map("financial_signals")
+}
+
+model Recommendation {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          String
+  title         String
+  body          String
+  priority      Int // 0-100, higher is shown first
+  confidence    Int // 0-100
+  impactAmount  Decimal? @db.Decimal(12, 2)
+  actionLabel   String?
+  actionHref    String?
+  reasoning     Json
+  policyVersion String
+  dedupeKey     String
+  status        String   @default("ACTIVE") // "ACTIVE" | "ACCEPTED" | "DISMISSED" | "EXPIRED"
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, status, priority])
+  @@map("recommendations")
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String // "user" | "assistant"
+  content   String
+  intent    String?
+  context   Json? // Figures the answer was built from
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("chat_messages")
+}
+
+// ---------------------------------------------------------------------------
+// Settings, verification and mandates (sandbox)
+// ---------------------------------------------------------------------------
+
+model UserPreference {
+  userId        String   @id
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notifications Json // { email, push, sms, categories: { FINANCE: true, ... } }
+  privacy       Json // { shareAnonymousInsights, showOnLeaderboard, personalisedAi }
+  permissions   Json // { contacts, notifications, location, sms }
+  updatedAt     DateTime @updatedAt
+
+  @@map("user_preferences")
+}
+
+model KycVerification {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        String // "PAN" | "AADHAAR"
+  maskedValue String // Never the full identifier
+  status      String // "VERIFIED_SANDBOX" | "FAILED"
+  verifiedAt  DateTime @default(now())
+
+  @@unique([userId, type])
+  @@map("kyc_verifications")
+}
+
+model AutopayMandate {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     String // "upi_autopay" | "emandate"
+  status       String    @default("PENDING") // "PENDING" | "ACTIVE" | "CANCELLED"
+  maxAmount    Decimal   @default(5000) @db.Decimal(12, 2)
+  isSandbox    Boolean   @default(true)
+  authorizedAt DateTime?
+  cancelledAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, status])
+  @@map("autopay_mandates")
+}
