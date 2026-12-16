@@ -1,38 +1,38 @@
-import express, { Express } from 'express';
-import cors from 'cors';
-import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import { ENV } from './config/env.js';
-import { requestLogger } from './middleware/requestLogger.js';
+import cors from 'cors';
+import express, { Express } from 'express';
+import helmet from 'helmet';
+import { isAllowedOrigin } from './config/env.js';
+import { correlationId } from './middleware/correlationId.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { apiLimiter } from './middleware/rateLimiter.js';
+import { requestLogger } from './middleware/requestLogger.js';
+import healthRoutes from './modules/health/health.routes.js';
 import routes from './routes/index.js';
+import { NotFoundError } from './shared/errors/index.js';
 
 export const createApp = (): Express => {
   const app = express();
+  app.disable('x-powered-by');
 
-  // Security & Utility Middleware
+  app.use(correlationId);
   app.use(helmet());
   app.use(
     cors({
-      origin: ENV.CLIENT_URL,
+      // Requests without an Origin header (curl, health checks) are not cross-site
+      origin: (origin, done) => done(null, !origin || isAllowedOrigin(origin)),
       credentials: true,
+      exposedHeaders: ['X-Correlation-Id'],
     })
   );
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
+  app.use(express.json({ limit: '200kb' }));
   app.use(cookieParser());
   app.use(requestLogger);
 
-  // Health check
-  app.get('/health', (_req, res) => {
-    res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
-  });
+  app.use('/health', healthRoutes);
+  app.use('/api', apiLimiter, routes);
 
-  // API Routes
-  app.use('/api', routes);
-
-  // Global Error Handler
+  app.use((_req, _res, next) => next(new NotFoundError('This endpoint does not exist')));
   app.use(errorHandler);
-
   return app;
 };
