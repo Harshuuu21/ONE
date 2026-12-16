@@ -1,42 +1,16 @@
-import { Response, NextFunction } from 'express';
+import { param, route } from '../../shared/utils/route.js';
 import { TripService } from './trip.service.js';
-import { AuthenticatedRequest } from '../../shared/types/index.js';
-import { sendSuccess } from '../../shared/utils/response.js';
+import { suggestionsSchema } from './trip.schema.js';
 
-export class TripController {
-  static async listTrips(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-    try {
-      const trips = await TripService.listUserTrips(req.user!.id);
-      return sendSuccess(res, trips, 'Trips retrieved');
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  static async createTrip(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-    try {
-      const trip = await TripService.createTrip(req.user!.id, req.body);
-      return sendSuccess(res, trip, 'Trip created successfully', 201);
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  static async updateTrip(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-    try {
-      const trip = await TripService.updateTrip(req.user!.id, req.params.id as string, req.body);
-      return sendSuccess(res, trip, 'Trip updated successfully');
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  static async deleteTrip(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-    try {
-      await TripService.deleteTrip(req.user!.id, req.params.id as string);
-      return sendSuccess(res, null, 'Trip deleted successfully');
-    } catch (error) {
-      next(error);
-    }
-  }
-}
+export const TripController = {
+  list: route((req) => TripService.listUserTrips(req.user!.id), 'Trips retrieved'),
+  suggestions: route(
+    (req) => TripService.suggestions(suggestionsSchema.parse({ query: req.query }).query),
+    'Destination ideas with rough cost estimates'
+  ),
+  create: route((req) => TripService.createTrip(req.user!.id, req.body), 'Trip created', 201),
+  update: route((req) => TripService.updateTrip(req.user!.id, param(req, 'id'), req.body), 'Trip updated'),
+  fund: route((req) => TripService.fundTrip(req.user!.id, param(req, 'id'), req.body.amount), 'Trip funded'),
+  addExpense: route((req) => TripService.addExpense(req.user!.id, param(req, 'id'), req.body), 'Expense added', 201),
+  remove: route((req) => TripService.deleteTrip(req.user!.id, param(req, 'id')), 'Trip deleted'),
+};
