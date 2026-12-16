@@ -1,48 +1,41 @@
 import { z } from 'zod';
 
+const amount = z.number().max(1_000_000_000);
+const isoDate = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Enter a valid date');
+
+/** `target`, `saved` and `monthlyPace` are the names the web app uses for the same fields. */
+const fields = {
+  title: z.string().trim().min(1, 'Title is required').max(120),
+  targetAmount: amount.positive('Target amount must be positive').optional(),
+  target: amount.positive().optional(),
+  saved: amount.nonnegative().optional(),
+  category: z.string().max(40).optional(),
+  deadline: isoDate.optional(),
+  description: z.string().max(500).optional(),
+  monthly: amount.positive().optional(),
+  monthlyPace: amount.positive().optional(),
+  image: z.string().max(500).optional(),
+  tone: z.string().max(160).optional(),
+  emoji: z.string().max(16).optional(),
+};
+
 export const createGoalSchema = z.object({
-  body: z.object({
-    title: z.string().min(1, 'Title is required'),
-    targetAmount: z.number().positive('Target amount must be positive').optional(),
-    target: z.number().positive().optional(),
-    currentAmount: z.number().nonnegative().optional().default(0),
-    saved: z.number().nonnegative().optional(),
-    category: z.string().optional().default('Savings'),
-    deadline: z.string().optional(),
-    description: z.string().optional(),
-    monthly: z.number().positive().optional(),
-    monthlyPace: z.number().positive().optional(),
-    image: z.string().optional(),
-    tone: z.string().optional(),
-    emoji: z.string().optional(),
-  }),
+  body: z.object({ ...fields, currentAmount: amount.nonnegative().default(0) }),
 });
 
 export const updateGoalSchema = z.object({
   body: z.object({
-    title: z.string().min(1).optional(),
-    targetAmount: z.number().positive().optional(),
-    target: z.number().positive().optional(),
-    currentAmount: z.number().nonnegative().optional(),
-    saved: z.number().nonnegative().optional(),
-    category: z.string().optional(),
-    deadline: z.string().optional(),
-    description: z.string().optional(),
+    ...fields,
+    title: fields.title.optional(),
+    currentAmount: amount.nonnegative().optional(),
     isCompleted: z.boolean().optional(),
-    monthly: z.number().positive().optional(),
-    monthlyPace: z.number().positive().optional(),
-    image: z.string().optional(),
-    tone: z.string().optional(),
-    emoji: z.string().optional(),
   }),
 });
 
 export const contributeGoalSchema = z.object({
-  params: z.object({
-    id: z.string(),
-  }),
   body: z.object({
-    amount: z.number().positive('Contribution amount must be positive'),
+    amount: amount.positive('Contribution amount must be positive'),
+    note: z.string().trim().max(160).optional(),
   }),
 });
 
