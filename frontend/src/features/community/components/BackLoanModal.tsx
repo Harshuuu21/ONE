@@ -10,7 +10,7 @@ import type { LendingRequestItem } from '../types';
 interface BackLoanModalProps {
   request: LendingRequestItem | null;
   onClose: () => void;
-  onConfirmBack: (requestId: string, amount: number) => Promise<LendingRequestItem | null>;
+  onConfirmBack: (requestId: string, amount: number) => Promise<unknown>;
   submitting: boolean;
 }
 
@@ -86,7 +86,7 @@ export function BackLoanModal({
                 You backed {request.name.split(' ')[0]} with {formatCurrency(backedSuccess)}.
               </p>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground text-pretty">
-                Your contribution has been recorded in the trust pool and your reputation score increased by +4 points.
+                Your pledge is recorded in the trust pool. This is a sandbox, so no real money has moved.
               </p>
               <button
                 type="button"

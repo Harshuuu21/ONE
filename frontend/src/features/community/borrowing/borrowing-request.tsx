@@ -1,24 +1,22 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowRight, HandHeart } from 'lucide-react';
-import { CommunityService } from '../services/community.service';
+import { ArrowRight } from 'lucide-react';
+import { errorMessage } from '@/services/api';
 import type { CreateBorrowRequestPayload } from '../types';
 
 interface BorrowingRequestProps {
-  onSubmitPayload?: (payload: CreateBorrowRequestPayload) => Promise<any>;
-  onSuccess?: () => void;
-  onCancel?: () => void;
+  onSubmitPayload: (payload: CreateBorrowRequestPayload) => Promise<void>;
+  onCancel: () => void;
 }
 
-export function BorrowingRequest({ onSubmitPayload, onSuccess, onCancel }: BorrowingRequestProps) {
+export function BorrowingRequest({ onSubmitPayload, onCancel }: BorrowingRequestProps) {
   const [reason, setReason] = useState('');
   const [story, setStory] = useState('');
   const [amount, setAmount] = useState('');
   const [termMonths, setTermMonths] = useState(4);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,33 +39,13 @@ export function BorrowingRequest({ onSubmitPayload, onSuccess, onCancel }: Borro
         story: story.trim() || undefined,
         amount: parsedAmount,
         termMonths,
-        interestRate: 4.5,
       };
-      if (onSubmitPayload) {
-        await onSubmitPayload(payload);
-      } else {
-        await CommunityService.createBorrowRequest(payload);
-      }
-      setDone(true);
-      onSuccess?.();
-    } catch (err: any) {
-      setError(err?.message || 'Unable to submit request.');
-    } finally {
+      await onSubmitPayload(payload);
+    } catch (err) {
+      setError(errorMessage(err));
       setSubmitting(false);
     }
   };
-
-  if (done) {
-    return (
-      <div className="rounded-3xl border border-primary/20 bg-primary/5 p-6 text-center">
-        <HandHeart className="mx-auto size-8 text-primary mb-2" />
-        <h4 className="font-serif text-lg font-medium">Request Posted to Pool</h4>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Your community circle can now review and back your request.
-        </p>
-      </div>
-    );
-  }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -133,18 +111,20 @@ export function BorrowingRequest({ onSubmitPayload, onSuccess, onCancel }: Borro
         />
       </div>
 
+      <p className="text-xs text-muted-foreground">
+        Your interest rate and limit come from ONE&apos;s published lending policy. This is a sandbox: no real money moves.
+      </p>
+
       {error && <p className="text-xs font-medium text-destructive">{error}</p>}
 
       <div className="flex items-center justify-end gap-3 pt-2 border-t border-border">
-        {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded-full px-5 py-2.5 text-sm font-medium text-muted-foreground hover:bg-secondary"
-          >
-            Cancel
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-full px-5 py-2.5 text-sm font-medium text-muted-foreground hover:bg-secondary"
+        >
+          Cancel
+        </button>
         <button
           type="submit"
           disabled={submitting}

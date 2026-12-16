@@ -16,7 +16,7 @@ const POST_TOPICS: Array<Exclude<CommunityTopic, 'All'>> = [
 interface CreatePostModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (payload: CreatePostPayload) => Promise<any>;
+  onSubmit: (payload: CreatePostPayload) => Promise<void>;
   submitting: boolean;
 }
 

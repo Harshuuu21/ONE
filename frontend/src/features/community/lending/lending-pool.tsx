@@ -4,16 +4,33 @@ import { motion } from 'motion/react';
 import { HandHeart, ShieldCheck, CheckCircle2, Trash2 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils/currency';
 import { MemberAvatar } from '../components/MemberAvatar';
-import type { LendingRequestItem } from '../types';
+import type { LendingRequestItem, LendingStage } from '../types';
+
+const REPAYABLE: LendingStage[] = ['ACTIVE', 'REPAYMENT', 'DEFAULTED'];
+const FUNDED_LABELS: Partial<Record<LendingStage, string>> = {
+  ACTIVE: 'Funded and being repaid',
+  REPAYMENT: 'Funded and being repaid',
+  COMPLETED: 'Repaid in full',
+  DISPUTED: 'Under review',
+  DEFAULTED: 'Repayment overdue',
+};
+const ACTION =
+  'w-full rounded-full bg-primary py-2.5 text-sm font-medium text-primary-foreground hover:opacity-95 disabled:opacity-50';
 
 export function LendingPool({
   requests,
   onBack,
   onCancelRequest,
+  onAccept,
+  onRepay,
+  actionLoading,
 }: {
   requests: LendingRequestItem[];
   onBack: (req: LendingRequestItem) => void;
-  onCancelRequest?: (requestId: string) => void;
+  onCancelRequest: (requestId: string) => void;
+  onAccept: (requestId: string) => void;
+  onRepay: (requestId: string, installment: number) => void;
+  actionLoading: string | null;
 }) {
   if (requests.length === 0) {
     return (
@@ -63,7 +80,7 @@ export function LendingPool({
                     ) : null}
                   </div>
 
-                  {r.isOwnRequest && onCancelRequest && !isFunded && (
+                  {r.isOwnRequest && !isFunded && (
                     <button
                       type="button"
                       onClick={() => onCancelRequest(r.id)}
@@ -92,7 +109,7 @@ export function LendingPool({
                   </span>
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {r.backers} {r.backers === 1 ? 'backer' : 'backers'} · {r.termMonths} mo term
+                  {r.backers} {r.backers === 1 ? 'backer' : 'backers'} · {r.termMonths} mo at {r.interestRate}%
                   {remaining > 0 ? ` · ${formatCurrency(remaining)} left` : ''}
                 </span>
               </div>
@@ -107,11 +124,43 @@ export function LendingPool({
             </div>
 
             <div className="mt-4">
-              {isFunded ? (
+              {r.isOwnRequest && r.stage === 'AGREEMENT_PENDING' && r.agreement ? (
+                <div className="space-y-3 rounded-2xl border border-primary/30 bg-primary/5 p-4">
+                  <p className="text-sm">
+                    Fully funded. Repay {formatCurrency(r.agreement.emi)} a month for {r.termMonths} months,{' '}
+                    {formatCurrency(r.agreement.totalRepayable)} in total.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onAccept(r.id)}
+                    disabled={actionLoading === `accept_${r.id}`}
+                    className={ACTION}
+                  >
+                    Accept agreement
+                  </button>
+                </div>
+              ) : r.isOwnRequest && r.nextInstallment && REPAYABLE.includes(r.stage) ? (
+                <div className="space-y-3 rounded-2xl border border-border bg-background/50 p-4">
+                  <p className="text-sm text-muted-foreground">
+                    Instalment {r.nextInstallment.number} of {r.termMonths} is due{' '}
+                    {new Date(r.nextInstallment.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onRepay(r.id, r.nextInstallment!.number)}
+                    disabled={actionLoading === `repay_${r.id}`}
+                    className={ACTION}
+                  >
+                    Repay {formatCurrency(r.nextInstallment.amount)}
+                  </button>
+                </div>
+              ) : isFunded ? (
                 <div className="flex w-full items-center justify-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 py-2.5 text-sm font-medium text-emerald-700 dark:text-emerald-300">
                   <CheckCircle2 className="size-4" />
-                  <span>Fully Funded</span>
+                  <span>{FUNDED_LABELS[r.stage] ?? 'Fully Funded'}</span>
                 </div>
+              ) : r.isOwnRequest ? (
+                <p className="text-center text-sm text-muted-foreground">Waiting for members to back this request.</p>
               ) : (
                 <button
                   type="button"

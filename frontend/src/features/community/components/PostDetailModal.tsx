@@ -9,9 +9,9 @@ import type { CommunityPost } from '../types';
 interface PostDetailModalProps {
   post: CommunityPost | null;
   onClose: () => void;
-  onToggleHelpful: (postId: string) => Promise<void>;
-  onAddReply: (postId: string, content: string) => Promise<void>;
-  onDeletePost: (postId: string) => Promise<void>;
+  onToggleHelpful: (postId: string) => Promise<boolean>;
+  onAddReply: (postId: string, content: string) => Promise<boolean>;
+  onDeletePost: (postId: string) => Promise<boolean>;
   actionLoading: string | null;
 }
 
@@ -54,8 +54,7 @@ export function PostDetailModal({
     e.preventDefault();
     const clean = replyText.trim();
     if (!clean) return;
-    await onAddReply(post.id, clean);
-    setReplyText('');
+    if (await onAddReply(post.id, clean)) setReplyText('');
   };
 
   return (

@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { CommunityService } from '../services/community.service';
+import { useMemo, useState } from 'react';
+import { useResource } from '@/hooks/useResource';
+import { errorMessage } from '@/services/api';
+import { CommunityService, LendingService } from '../services/community.service';
 import type {
-  CommunityOverview,
   CommunityPost,
   CommunityTab,
   CommunityTopic,
@@ -19,300 +20,103 @@ import type {
 } from '../types';
 
 export function useCommunity() {
+  const { data: overview, loading, error: loadError, reload } = useResource('community', CommunityService.getOverview);
   const [activeTab, setActiveTab] = useState<CommunityTab>('feed');
-  const [overview, setOverview] = useState<CommunityOverview | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Feed filters & modals
   const [topicFilter, setTopicFilter] = useState<CommunityTopic>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedPost, setSelectedPost] = useState<CommunityPost | null>(null);
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [isCreatePostOpen, setIsCreatePostOpen] = useState<boolean>(false);
 
   // Lending filters & modals
   const [lendingFilter, setLendingFilter] = useState<'ALL' | 'OPEN' | 'FUNDED' | 'MINE'>('ALL');
-  const [backingTarget, setBackingTarget] = useState<LendingRequestItem | null>(null);
+  const [backing, setBacking] = useState<{ request: LendingRequestItem; key: string } | null>(null);
   const [isBorrowModalOpen, setIsBorrowModalOpen] = useState<boolean>(false);
 
   // Groups filters & modals
   const [groupTopicFilter, setGroupTopicFilter] = useState<GroupFilterTopic>('All');
   const [groupSearchQuery, setGroupSearchQuery] = useState<string>('');
-  const [selectedGroup, setSelectedGroup] = useState<InterestGroup | null>(null);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [isCreateGroupOpen, setIsCreateGroupOpen] = useState<boolean>(false);
 
   // Circles modals
-  const [selectedCircle, setSelectedCircle] = useState<SavingsCircle | null>(null);
+  const [selectedCircleId, setSelectedCircleId] = useState<string | null>(null);
   const [isCreateCircleOpen, setIsCreateCircleOpen] = useState<boolean>(false);
 
-  const loadOverview = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  /** Saves, then shows what the server now holds. Errors are thrown to the form that called it. */
+  const save = async <T,>(label: string, action: () => Promise<T>): Promise<T> => {
+    setActionLoading(label);
+    setActionError(null);
     try {
-      const data = await CommunityService.getOverview();
-      setOverview(data);
-    } catch {
-      setError('Unable to load community data. Please try again.');
+      const result = await action();
+      await reload(true);
+      return result;
     } finally {
-      setLoading(false);
+      setActionLoading(null);
     }
-  }, []);
+  };
 
-  useEffect(() => {
-    loadOverview();
-  }, [loadOverview]);
-
-  const syncFromCache = useCallback(() => {
-    const cached = CommunityService.getCachedOverview();
-    setOverview(cached);
-    setSelectedPost((prev) =>
-      prev ? cached.posts.find((p) => p.id === prev.id) || prev : null
+  /** For buttons with nowhere to show an error themselves. Resolves to whether it worked. */
+  const run = (label: string, action: () => Promise<unknown>): Promise<boolean> =>
+    save(label, action).then(
+      () => true,
+      (err) => {
+        setActionError(errorMessage(err));
+        return false;
+      }
     );
-    setSelectedGroup((prev) =>
-      prev ? (cached.groups || []).find((g) => g.id === prev.id) || prev : null
-    );
-    setSelectedCircle((prev) =>
-      prev ? cached.circles.find((c) => c.id === prev.id) || prev : null
-    );
-  }, []);
 
   // Feed actions
-  const handleCreatePost = useCallback(
-    async (payload: CreatePostPayload) => {
-      setActionLoading('create_post');
-      try {
-        const created = await CommunityService.createPost(payload);
-        syncFromCache();
-        setIsCreatePostOpen(false);
-        return created;
-      } finally {
-        setActionLoading(null);
-      }
-    },
-    [syncFromCache]
-  );
-
-  const handleToggleHelpful = useCallback(async (postId: string) => {
-    setActionLoading(`helpful_${postId}`);
-    try {
-      const updated = await CommunityService.toggleHelpful(postId);
-      if (updated) {
-        syncFromCache();
-      }
-    } finally {
-      setActionLoading(null);
-    }
-  }, [syncFromCache]);
-
-  const handleAddReply = useCallback(
-    async (postId: string, content: string) => {
-      setActionLoading(`reply_${postId}`);
-      try {
-        const result = await CommunityService.addReply(postId, content);
-        if (result?.post) {
-          syncFromCache();
-          setSelectedPost(result.post);
-        }
-      } finally {
-        setActionLoading(null);
-      }
-    },
-    [syncFromCache]
-  );
-
-  const handleDeletePost = useCallback(async (postId: string) => {
-    setActionLoading(`delete_post_${postId}`);
-    try {
-      await CommunityService.deletePost(postId);
-      syncFromCache();
-      setSelectedPost((prev) => (prev?.id === postId ? null : prev));
-    } finally {
-      setActionLoading(null);
-    }
-  }, [syncFromCache]);
+  const handleCreatePost = async (payload: CreatePostPayload) => {
+    await save('create_post', () => CommunityService.createPost(payload));
+    setIsCreatePostOpen(false);
+  };
+  const handleToggleHelpful = (id: string) => run(`helpful_${id}`, () => CommunityService.toggleHelpful(id));
+  const handleAddReply = (id: string, content: string) =>
+    run(`reply_${id}`, () => CommunityService.addReply(id, content));
+  const handleDeletePost = (id: string) => run(`delete_post_${id}`, () => CommunityService.deletePost(id));
 
   // Lending actions
-  const handleCreateBorrowRequest = useCallback(
-    async (payload: CreateBorrowRequestPayload) => {
-      setActionLoading('create_borrow');
-      try {
-        const created = await CommunityService.createBorrowRequest(payload);
-        syncFromCache();
-        setIsBorrowModalOpen(false);
-        return created;
-      } finally {
-        setActionLoading(null);
-      }
-    },
-    [syncFromCache]
-  );
-
-  const handleBackRequest = useCallback(
-    async (requestId: string, amount: number) => {
-      setActionLoading(`back_${requestId}`);
-      try {
-        const updated = await CommunityService.backRequest(requestId, amount);
-        if (updated) {
-          syncFromCache();
-        }
-        return updated;
-      } finally {
-        setActionLoading(null);
-      }
-    },
-    [syncFromCache]
-  );
-
-  const handleCancelBorrowRequest = useCallback(async (requestId: string) => {
-    setActionLoading(`cancel_${requestId}`);
-    try {
-      await CommunityService.cancelRequest(requestId);
-      syncFromCache();
-    } finally {
-      setActionLoading(null);
-    }
-  }, [syncFromCache]);
+  const handleCreateBorrowRequest = async (payload: CreateBorrowRequestPayload) => {
+    await save('create_borrow', () => LendingService.create(payload));
+    setIsBorrowModalOpen(false);
+  };
+  const setBackingTarget = (request: LendingRequestItem | null) =>
+    setBacking(request && { request, key: `back:${request.id}:${Date.now()}` });
+  const handleBackRequest = (id: string, amount: number) =>
+    save(`back_${id}`, () => LendingService.contribute(id, amount, backing!.key));
+  const handleCancelBorrowRequest = (id: string) => run(`cancel_${id}`, () => LendingService.cancel(id));
+  const handleAcceptAgreement = (id: string) => run(`accept_${id}`, () => LendingService.accept(id));
+  const handleRepay = (id: string, installment: number) =>
+    run(`repay_${id}`, () => LendingService.repay(id, installment));
 
   // Circle actions
-  const handleCreateCircle = useCallback(
-    async (payload: CreateCirclePayload) => {
-      setActionLoading('create_circle');
-      try {
-        const created = await CommunityService.createCircle(payload);
-        syncFromCache();
-        setIsCreateCircleOpen(false);
-        return created;
-      } finally {
-        setActionLoading(null);
-      }
-    },
-    [syncFromCache]
-  );
-
-  const handleToggleJoinCircle = useCallback(async (circleId: string) => {
-    setActionLoading(`join_${circleId}`);
-    try {
-      const updated = await CommunityService.toggleJoinCircle(circleId);
-      if (updated) {
-        syncFromCache();
-      }
-    } finally {
-      setActionLoading(null);
-    }
-  }, [syncFromCache]);
-
-  const handleContributeToCircle = useCallback(
-    async (circleId: string, amount: number, note?: string) => {
-      setActionLoading(`contrib_circle_${circleId}`);
-      try {
-        const updated = await CommunityService.contributeToCircle(circleId, amount, note);
-        if (updated) {
-          syncFromCache();
-        }
-        return updated;
-      } finally {
-        setActionLoading(null);
-      }
-    },
-    [syncFromCache]
-  );
+  const handleCreateCircle = async (payload: CreateCirclePayload) => {
+    await save('create_circle', () => CommunityService.createCircle(payload));
+    setIsCreateCircleOpen(false);
+  };
+  const handleToggleJoinCircle = (id: string) => run(`join_${id}`, () => CommunityService.toggleJoinCircle(id));
+  const handleContributeToCircle = (id: string, amount: number, note?: string) =>
+    run(`contrib_circle_${id}`, () => CommunityService.contributeToCircle(id, amount, note));
 
   // Group actions
-  const handleCreateGroup = useCallback(
-    async (payload: CreateGroupPayload) => {
-      setActionLoading('create_group');
-      try {
-        const created = await CommunityService.createGroup(payload);
-        syncFromCache();
-        setIsCreateGroupOpen(false);
-        setSelectedGroup(created);
-        return created;
-      } finally {
-        setActionLoading(null);
-      }
-    },
-    [syncFromCache]
-  );
-
-  const handleToggleJoinGroup = useCallback(
-    async (groupId: string) => {
-      setActionLoading(`join_group_${groupId}`);
-      try {
-        const updated = await CommunityService.toggleJoinGroup(groupId);
-        if (updated) {
-          syncFromCache();
-        }
-      } finally {
-        setActionLoading(null);
-      }
-    },
-    [syncFromCache]
-  );
-
-  const handleCreateGroupThread = useCallback(
-    async (groupId: string, payload: CreateGroupThreadPayload) => {
-      setActionLoading(`thread_${groupId}`);
-      try {
-        const updatedGroup = await CommunityService.createGroupThread(groupId, payload);
-        if (updatedGroup) {
-          syncFromCache();
-          setSelectedGroup(updatedGroup);
-        }
-      } finally {
-        setActionLoading(null);
-      }
-    },
-    [syncFromCache]
-  );
-
-  const handleToggleGroupThreadHelpful = useCallback(
-    async (groupId: string, threadId: string) => {
-      setActionLoading(`thread_helpful_${threadId}`);
-      try {
-        const updatedGroup = await CommunityService.toggleGroupThreadHelpful(groupId, threadId);
-        if (updatedGroup) {
-          syncFromCache();
-          setSelectedGroup(updatedGroup);
-        }
-      } finally {
-        setActionLoading(null);
-      }
-    },
-    [syncFromCache]
-  );
-
-  const handleAddGroupThreadReply = useCallback(
-    async (groupId: string, threadId: string, content: string) => {
-      setActionLoading(`thread_reply_${threadId}`);
-      try {
-        const updatedGroup = await CommunityService.addGroupThreadReply(groupId, threadId, content);
-        if (updatedGroup) {
-          syncFromCache();
-          setSelectedGroup(updatedGroup);
-        }
-      } finally {
-        setActionLoading(null);
-      }
-    },
-    [syncFromCache]
-  );
-
-  const handleDeleteGroupThread = useCallback(
-    async (groupId: string, threadId: string) => {
-      setActionLoading(`thread_delete_${threadId}`);
-      try {
-        const updatedGroup = await CommunityService.deleteGroupThread(groupId, threadId);
-        if (updatedGroup) {
-          syncFromCache();
-          setSelectedGroup(updatedGroup);
-        }
-      } finally {
-        setActionLoading(null);
-      }
-    },
-    [syncFromCache]
-  );
+  const handleCreateGroup = async (payload: CreateGroupPayload) => {
+    const group = await save('create_group', () => CommunityService.createGroup(payload));
+    setIsCreateGroupOpen(false);
+    setSelectedGroupId(group.id);
+  };
+  const handleToggleJoinGroup = (id: string) => run(`join_group_${id}`, () => CommunityService.toggleJoinGroup(id));
+  const handleCreateGroupThread = (groupId: string, payload: CreateGroupThreadPayload) =>
+    run(`thread_${groupId}`, () => CommunityService.createGroupThread(groupId, payload));
+  const handleToggleGroupThreadHelpful = (groupId: string, threadId: string) =>
+    run(`thread_helpful_${threadId}`, () => CommunityService.toggleThreadHelpful(groupId, threadId));
+  const handleAddGroupThreadReply = (groupId: string, threadId: string, content: string) =>
+    run(`thread_reply_${threadId}`, () => CommunityService.addThreadReply(groupId, threadId, content));
+  const handleDeleteGroupThread = (groupId: string, threadId: string) =>
+    run(`thread_delete_${threadId}`, () => CommunityService.deleteThread(groupId, threadId));
 
   const filteredPosts = useMemo(() => {
     const posts = overview?.posts || [];
@@ -367,8 +171,10 @@ export function useCommunity() {
     overview,
     loading,
     actionLoading,
-    error,
-    reload: loadOverview,
+    error: loadError,
+    actionError,
+    clearActionError: () => setActionError(null),
+    reload: () => reload(),
 
     // Feed
     topicFilter,
@@ -376,8 +182,8 @@ export function useCommunity() {
     searchQuery,
     setSearchQuery,
     filteredPosts,
-    selectedPost,
-    setSelectedPost,
+    selectedPost: overview?.posts.find((p) => p.id === selectedPostId) ?? null,
+    setSelectedPost: (post: CommunityPost | null) => setSelectedPostId(post?.id ?? null),
     isCreatePostOpen,
     setIsCreatePostOpen,
     handleCreatePost,
@@ -389,19 +195,16 @@ export function useCommunity() {
     lendingFilter,
     setLendingFilter,
     filteredLendingRequests,
-    lendingSummary: overview?.lendingSummary || {
-      trustCircle: 14,
-      activelyBacking: 2,
-      totalBacked: 18500,
-      onTimeRate: 100,
-    },
-    backingTarget,
+    lendingSummary: overview?.lendingSummary,
+    backingTarget: backing?.request ?? null,
     setBackingTarget,
     isBorrowModalOpen,
     setIsBorrowModalOpen,
     handleCreateBorrowRequest,
     handleBackRequest,
     handleCancelBorrowRequest,
+    handleAcceptAgreement,
+    handleRepay,
 
     // Groups
     groups: overview?.groups || [],
@@ -410,8 +213,8 @@ export function useCommunity() {
     setGroupTopicFilter,
     groupSearchQuery,
     setGroupSearchQuery,
-    selectedGroup,
-    setSelectedGroup,
+    selectedGroup: overview?.groups.find((g) => g.id === selectedGroupId) ?? null,
+    setSelectedGroup: (group: InterestGroup | null) => setSelectedGroupId(group?.id ?? null),
     isCreateGroupOpen,
     setIsCreateGroupOpen,
     handleCreateGroup,
@@ -423,8 +226,8 @@ export function useCommunity() {
 
     // Circles
     circles: overview?.circles || [],
-    selectedCircle,
-    setSelectedCircle,
+    selectedCircle: overview?.circles.find((c) => c.id === selectedCircleId) ?? null,
+    setSelectedCircle: (circle: SavingsCircle | null) => setSelectedCircleId(circle?.id ?? null),
     isCreateCircleOpen,
     setIsCreateCircleOpen,
     handleCreateCircle,
@@ -432,11 +235,6 @@ export function useCommunity() {
     handleContributeToCircle,
 
     // Leaderboard
-    leaderboard: overview?.leaderboard || {
-      entries: [],
-      myRank: 1,
-      myScore: 824,
-      myPercentile: 12,
-    },
+    leaderboard: overview?.leaderboard,
   };
 }

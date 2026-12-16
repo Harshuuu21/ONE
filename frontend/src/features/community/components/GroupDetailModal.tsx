@@ -20,11 +20,11 @@ import type { CreateGroupThreadPayload, InterestGroup } from '../types';
 interface GroupDetailModalProps {
   group: InterestGroup | null;
   onClose: () => void;
-  onToggleJoin: (groupId: string) => Promise<void>;
-  onCreateThread: (groupId: string, payload: CreateGroupThreadPayload) => Promise<void>;
-  onToggleThreadHelpful: (groupId: string, threadId: string) => Promise<void>;
-  onAddThreadReply: (groupId: string, threadId: string, content: string) => Promise<void>;
-  onDeleteThread: (groupId: string, threadId: string) => Promise<void>;
+  onToggleJoin: (groupId: string) => Promise<boolean>;
+  onCreateThread: (groupId: string, payload: CreateGroupThreadPayload) => Promise<boolean>;
+  onToggleThreadHelpful: (groupId: string, threadId: string) => Promise<boolean>;
+  onAddThreadReply: (groupId: string, threadId: string, content: string) => Promise<boolean>;
+  onDeleteThread: (groupId: string, threadId: string) => Promise<boolean>;
   actionLoading: string | null;
 }
 
@@ -72,10 +72,11 @@ export function GroupDetailModal({
       setComposerError('Please enter a message of at least 4 characters.');
       return;
     }
-    await onCreateThread(group.id, {
+    const isPosted = await onCreateThread(group.id, {
       title: threadTitle.trim(),
       content: threadContent.trim(),
     });
+    if (!isPosted) return;
     setThreadTitle('');
     setThreadContent('');
     setComposerOpen(false);

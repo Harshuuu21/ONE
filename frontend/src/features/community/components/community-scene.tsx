@@ -34,6 +34,8 @@ export function CommunityScene() {
     loading,
     actionLoading,
     error,
+    actionError,
+    clearActionError,
     reload,
 
     // Feed
@@ -63,6 +65,8 @@ export function CommunityScene() {
     handleCreateBorrowRequest,
     handleBackRequest,
     handleCancelBorrowRequest,
+    handleAcceptAgreement,
+    handleRepay,
 
     // Groups
     groups,
@@ -161,7 +165,8 @@ export function CommunityScene() {
         </div>
       )}
 
-      {loading && !overview ? (
+      {!overview || !lendingSummary || !leaderboard ? (
+        loading && (
         <div className="grid gap-4">
           {[1, 2, 3].map((i) => (
             <div
@@ -170,6 +175,7 @@ export function CommunityScene() {
             />
           ))}
         </div>
+        )
       ) : (
         <AnimatePresence mode="wait">
           {activeTab === 'feed' && (
@@ -237,7 +243,7 @@ export function CommunityScene() {
                   },
                   {
                     label: 'On-time rate',
-                    value: `${lendingSummary.onTimeRate}%`,
+                    value: lendingSummary.onTimeRate === null ? '—' : `${lendingSummary.onTimeRate}%`,
                     icon: ShieldCheck,
                   },
                 ].map((s) => {
@@ -294,6 +300,9 @@ export function CommunityScene() {
                 requests={filteredLendingRequests}
                 onBack={(req) => setBackingTarget(req)}
                 onCancelRequest={handleCancelBorrowRequest}
+                onAccept={handleAcceptAgreement}
+                onRepay={handleRepay}
+                actionLoading={actionLoading}
               />
             </motion.div>
           )}
@@ -328,6 +337,18 @@ export function CommunityScene() {
             </motion.div>
           )}
         </AnimatePresence>
+      )}
+
+      {actionError && (
+        <div
+          role="alert"
+          className="fixed inset-x-4 top-4 z-[60] mx-auto flex max-w-md items-center justify-between gap-4 rounded-2xl border border-destructive/30 bg-card px-4 py-3 text-sm text-destructive shadow-2xl"
+        >
+          <span>{actionError}</span>
+          <button type="button" onClick={clearActionError} className="font-semibold underline">
+            Dismiss
+          </button>
+        </div>
       )}
 
       {/* Modals */}

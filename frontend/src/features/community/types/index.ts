@@ -68,6 +68,18 @@ export interface CommunityPost {
   createdAt: string;
 }
 
+export type LendingStage =
+  | 'REQUESTED'
+  | 'ELIGIBILITY_CHECK'
+  | 'RISK_EVALUATION'
+  | 'MATCHING'
+  | 'AGREEMENT_PENDING'
+  | 'ACTIVE'
+  | 'REPAYMENT'
+  | 'COMPLETED'
+  | 'DISPUTED'
+  | 'DEFAULTED';
+
 export interface LendingRequestItem {
   id: string;
   userId?: string;
@@ -80,9 +92,15 @@ export interface LendingRequestItem {
   reason: string;
   story: string;
   termMonths: number;
-  interestRate?: number;
+  interestRate: number;
   backers: number;
-  status?: string;
+  status: 'PENDING' | 'FUNDED';
+  /** Where the loan is in its life. */
+  stage: LendingStage;
+  isDemo: boolean;
+  /** Only the borrower and backers receive the fields below. */
+  agreement?: { emi: number; totalRepayable: number; terms: string; acceptedAt: string | null } | null;
+  nextInstallment?: { number: number; dueDate: string; amount: number } | null;
   isOwnRequest?: boolean;
   myContribution?: number;
   createdAt?: string;
@@ -92,7 +110,7 @@ export interface LendingSummary {
   trustCircle: number;
   activelyBacking: number;
   totalBacked: number;
-  onTimeRate: number;
+  onTimeRate: number | null;
 }
 
 export interface CircleMember {
@@ -176,7 +194,6 @@ export interface CreateBorrowRequestPayload {
   story?: string;
   amount: number;
   termMonths: number;
-  interestRate?: number;
 }
 
 export interface CreateCirclePayload {

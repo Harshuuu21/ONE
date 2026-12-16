@@ -18,7 +18,7 @@ const TOPICS: GroupTopic[] = [
 interface CreateGroupModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (payload: CreateGroupPayload) => Promise<any>;
+  onSubmit: (payload: CreateGroupPayload) => Promise<void>;
   submitting: boolean;
 }
 

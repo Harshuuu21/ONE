@@ -8,7 +8,7 @@ import type { CreateBorrowRequestPayload } from '../types';
 interface BorrowRequestModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (payload: CreateBorrowRequestPayload) => Promise<any>;
+  onSubmit: (payload: CreateBorrowRequestPayload) => Promise<void>;
 }
 
 export function BorrowRequestModal({ isOpen, onClose, onSubmit }: BorrowRequestModalProps) {

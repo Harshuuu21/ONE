@@ -10,8 +10,8 @@ import type { SavingsCircle } from '../types';
 interface CircleDetailModalProps {
   circle: SavingsCircle | null;
   onClose: () => void;
-  onContribute: (circleId: string, amount: number, note?: string) => Promise<SavingsCircle | null>;
-  onToggleJoin: (circleId: string) => Promise<void>;
+  onContribute: (circleId: string, amount: number, note?: string) => Promise<boolean>;
+  onToggleJoin: (circleId: string) => Promise<boolean>;
   actionLoading: string | null;
 }
 
@@ -35,7 +35,7 @@ export function CircleDetailModal({
     e.preventDefault();
     const val = Number(amount);
     if (!Number.isFinite(val) || val <= 0) return;
-    await onContribute(circle.id, val, note.trim() || undefined);
+    if (!(await onContribute(circle.id, val, note.trim() || undefined))) return;
     setSuccessMsg(`Added ${formatCurrency(val)} to ${circle.name}.`);
     setNote('');
     setTimeout(() => setSuccessMsg(null), 3500);

@@ -10,7 +10,7 @@ const CIRCLE_CATEGORIES = ['Wealth Building', 'Travel', 'Emergency', 'Business',
 interface CreateCircleModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (payload: CreateCirclePayload) => Promise<any>;
+  onSubmit: (payload: CreateCirclePayload) => Promise<void>;
   submitting: boolean;
 }
 
