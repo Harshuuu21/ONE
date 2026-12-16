@@ -5,19 +5,17 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
     "start": "node dist/server.js",
-    "test": "tsx src/modules/spending-categorization/tests/categorization.test.ts",
-    "test:categorization": "tsx src/modules/spending-categorization/tests/categorization.test.ts",
-    "test:spending": "tsx src/modules/spending-analytics/tests/spending-intelligence-part2.test.ts",
-    "test:demo-spending": "tsx src/modules/spending-categorization/tests/demo-spending-distribution.test.ts",
-    "test:demo-data": "tsx src/modules/demo-data/demo-data.test.ts",
-    "test:goals": "tsx src/modules/goals/goals.test.ts",
-    "test:auth": "tsx src/modules/authentication/auth-security.test.ts",
-    "test:financial-identity": "tsx src/modules/financial-identity/financial-identity.test.ts",
-    "test:all": "tsx src/modules/authentication/auth-security.test.ts && tsx src/modules/spending-categorization/tests/categorization.test.ts && tsx src/modules/spending-analytics/tests/spending-intelligence-part2.test.ts && tsx src/modules/demo-data/demo-data.test.ts && tsx src/modules/financial-identity/financial-identity.test.ts && tsx src/modules/goals/goals.test.ts",
+    "test": "node scripts/run-tests.mjs",
+    "db:start": "node scripts/local-db.mjs start",
+    "db:stop": "node scripts/local-db.mjs stop",
+    "db:status": "node scripts/local-db.mjs status",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy",
+    "admin:grant": "tsx src/scripts/grant-admin.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.21.1",
@@ -30,6 +28,7 @@
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
+    "prisma": "^5.21.1",
     "zod": "^3.23.8"
   },
   "devDependencies": {
@@ -40,7 +39,6 @@
     "@types/jsonwebtoken": "^9.0.7",
     "@types/morgan": "^1.9.9",
     "@types/node": "^22.8.7",
-    "prisma": "^5.21.1",
     "tsx": "^4.19.2",
     "typescript": "^5.6.3"
   }
