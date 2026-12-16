@@ -1,95 +1,46 @@
 import { prisma } from '../../config/database.js';
-import { NotFoundError } from '../../shared/errors/index.js';
+import { ConflictError, NotFoundError } from '../../shared/errors/index.js';
+import { AuditTrail } from '../audit/audit.service.js';
+import { toAuthUser } from '../authentication/auth.service.js';
 import { UpdateUserInput } from './user.schema.js';
-
-// In-memory fallback user profiles for offline dev
-const inMemoryProfiles = new Map<string, any>();
 
 export class UserService {
   static async getProfile(userId: string) {
-    try {
-      const user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: {
-          id: true,
-          email: true,
-          firstName: true,
-          lastName: true,
-          mobileNumber: true,
-          reputationScore: true,
-          reputationTitle: true,
-          role: true,
-          createdAt: true,
-          accounts: true,
-          consents: true,
-        },
-      });
-
-      if (user) return user;
-    } catch (err: any) {
-      console.warn('[UserService] DB getProfile fallback:', err.message);
-    }
-
-    const memUser = inMemoryProfiles.get(userId);
-    if (memUser) return memUser;
-
-    return {
-      id: userId,
-      email: 'member@one.financial',
-      firstName: 'ONE',
-      lastName: 'Member',
-      mobileNumber: '+919511868660',
-      reputationScore: 780,
-      reputationTitle: 'Prime Sovereign',
-      role: 'USER',
-      createdAt: new Date(),
-      accounts: [],
-      consents: [],
-    };
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundError('User not found');
+    return { ...toAuthUser(user), avatarUrl: user.avatarUrl, createdAt: user.createdAt };
   }
 
   static async updateProfile(userId: string, input: UpdateUserInput) {
-    try {
-      const updated = await prisma.user.update({
-        where: { id: userId },
-        data: input,
-        select: {
-          id: true,
-          email: true,
-          firstName: true,
-          lastName: true,
-          mobileNumber: true,
-          reputationScore: true,
-          reputationTitle: true,
-          role: true,
-          updatedAt: true,
-        },
-      });
-
-      return updated;
-    } catch (err: any) {
-      console.warn('[UserService] DB updateProfile fallback:', err.message);
+    if (input.email) {
+      const owner = await prisma.user.findUnique({ where: { email: input.email }, select: { id: true } });
+      if (owner && owner.id !== userId) throw new ConflictError('That email address is already in use');
     }
+    await prisma.user.update({ where: { id: userId }, data: input });
+    await AuditTrail.record({
+      userId,
+      action: 'PROFILE_UPDATED',
+      resource: 'user',
+      resourceId: userId,
+      metadata: { fields: Object.keys(input) },
+    });
+    return this.getProfile(userId);
+  }
 
-    const current = inMemoryProfiles.get(userId) || {
-      id: userId,
-      email: 'member@one.financial',
-      firstName: 'ONE',
-      lastName: 'Member',
-      mobileNumber: '+919511868660',
-      reputationScore: 780,
-      reputationTitle: 'Prime Sovereign',
-      role: 'USER',
-      createdAt: new Date(),
-    };
-
-    const updated = {
-      ...current,
-      ...input,
-      updatedAt: new Date(),
-    };
-    inMemoryProfiles.set(userId, updated);
-    return updated;
+  /** Erases the member and everything they own. Refused while money is owed in either direction. */
+  static async deleteAccount(userId: string) {
+    const openLoans = await prisma.lendingRequest.count({
+      where: {
+        OR: [{ userId }, { contributions: { some: { lenderId: userId } } }],
+        status: { in: ['AGREEMENT_PENDING', 'ACTIVE', 'REPAYMENT', 'DISPUTED', 'DEFAULTED'] },
+      },
+    });
+    if (openLoans > 0) throw new ConflictError('Close your open community loans before deleting your account');
+    await prisma.$transaction(async (tx) => {
+      await AuditTrail.record({ action: 'ACCOUNT_DELETED', resource: 'user', resourceId: userId }, tx);
+      await tx.domainEvent.deleteMany({ where: { userId } });
+      await tx.user.delete({ where: { id: userId } });
+    });
+    return { deleted: true };
   }
 }
-
