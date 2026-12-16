@@ -1,282 +1,165 @@
+import { LinkedBankAccount, Prisma } from '@prisma/client';
 import { prisma } from '../../config/database.js';
+import { EventBus } from '../../shared/events/event-bus.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../../shared/errors/index.js';
+import { num, sum } from '../../shared/utils/money.js';
 import { AAProviderFactory } from '../account-aggregator/adapters/providers/provider.factory.js';
+import { AAService } from '../account-aggregator/services/aa.service.js';
+import { AuditTrail } from '../audit/audit.service.js';
+import { DemoDataService } from '../demo-data/demo-data.service.js';
 import { LinkAccountsInput } from './bank-accounts.schema.js';
-import { NotFoundError, BadRequestError } from '../../shared/errors/index.js';
-import { LinkedAccountStatus } from '@prisma/client';
 
-// In-memory fallback repository when PostgreSQL is offline or unauthenticated in development
-const inMemoryLinkedAccounts = new Map<string, any[]>();
+const serialize = <T extends LinkedBankAccount>(account: T) => ({ ...account, balance: num(account.balance) });
 
+/**
+ * Linked accounts and their synchronisation. `linked_bank_accounts` holds what the provider
+ * returned; `accounts` mirrors the connected ones and is what the financial engines read.
+ */
 export class BankAccountsService {
-  /**
-   * Discovers financial accounts across supported FIPs using the AA provider
-   */
-  static async discoverAccounts(userId: string, providerId = 'SAHAMATI_MOCK', correlationId?: string) {
-    let userMobile = '+919511868660';
-
-    try {
-      const user = await prisma.user.findUnique({
-        where: { id: userId },
+  static async discover(userId: string, providerId: string, correlationId?: string) {
+    const provider = AAProviderFactory.get(providerId);
+    const session = correlationId ? await AAService.openSession(userId, correlationId) : null;
+    const [accounts, linked] = await Promise.all([
+      provider.discoverAccounts(userId),
+      prisma.linkedBankAccount.findMany({ where: { userId, status: 'LINKED' } }),
+    ]);
+    if (session) {
+      await prisma.aaLinkingSession.update({
+        where: { id: session.id },
+        data: { status: 'DISCOVERED', discoveredAccounts: accounts as unknown as Prisma.InputJsonValue },
       });
-      if (user?.mobileNumber) {
-        userMobile = user.mobileNumber;
-      }
-    } catch (err: any) {
-      console.warn('[BankAccountsService] DB read user fallback:', err.message);
+    }
+    const linkedRefs = new Set(linked.map((a) => a.accountRefNumber));
+    return accounts.map((a) => ({ ...a, isAlreadyLinked: linkedRefs.has(a.accountRefNumber) }));
+  }
+
+  static async link(userId: string, input: LinkAccountsInput) {
+    const provider = AAProviderFactory.get(input.providerId);
+    const session = input.correlationId ? await AAService.openSession(userId, input.correlationId) : null;
+    const available = await provider.discoverAccounts(userId);
+    const wanted = new Set(input.accounts.map((a) => a.accountRefNumber));
+    const chosen = available.filter((a) => wanted.has(a.accountRefNumber));
+    if (chosen.length !== wanted.size) {
+      throw new BadRequestError('One of the selected accounts was not found at your Account Aggregator');
     }
 
-    const provider = AAProviderFactory.getProvider(providerId);
-
-    // Call provider account discovery
-    const accounts = await provider.discoverAccounts({
-      userMobile,
-      correlationId,
+    const accounts = await EventBus.transaction(async (tx) => {
+      const { id: providerId, name: providerName } = provider.metadata;
+      const connection = await tx.aaConnection.upsert({
+        where: { userId_providerId: { userId, providerId } },
+        create: { userId, providerId, providerName, status: 'ACTIVE' },
+        update: { status: 'ACTIVE' },
+      });
+      const linked: LinkedBankAccount[] = [];
+      for (const { fipId, bankName, accountType, accountNumberMasked, accountRefNumber, balance } of chosen) {
+        const state = { aaConnectionId: connection.id, accountRefNumber, balance, status: 'LINKED' as const };
+        linked.push(
+          await tx.linkedBankAccount.upsert({
+            where: { userId_fipId_accountNumberMasked: { userId, fipId, accountNumberMasked } },
+            create: { userId, fipId, bankName, accountType, accountNumberMasked, ...state },
+            update: state,
+          })
+        );
+        const mirror = { balance, accountType, isConnected: true, aaConnectionId: connection.id };
+        await tx.account.upsert({
+          where: { userId_bankName_accountNumberMasked: { userId, bankName, accountNumberMasked } },
+          create: { userId, bankName, accountNumberMasked, ...mirror },
+          update: mirror,
+        });
+      }
+      if (session) {
+        await tx.aaLinkingSession.update({
+          where: { id: session.id },
+          data: { status: 'COMPLETED', aaConnectionId: connection.id },
+        });
+      }
+      await AuditTrail.record(
+        {
+          userId,
+          action: 'BANK_ACCOUNTS_LINKED',
+          resource: 'aa-connection',
+          resourceId: connection.id,
+          metadata: { providerId, count: linked.length },
+        },
+        tx
+      );
+      await EventBus.publish(tx, {
+        type: 'bank.linked',
+        userId,
+        aggregateId: connection.id,
+        payload: { count: linked.length, banks: [...new Set(linked.map((a) => a.bankName))] },
+      });
+      return linked;
     });
+    return { linkedCount: accounts.length, accounts: accounts.map(serialize) };
+  }
 
-    let existingLinked: Array<{ fipId: string; accountNumberMasked: string }> = [];
+  static async list(userId: string) {
+    const rows = await prisma.linkedBankAccount.findMany({
+      where: { userId, status: 'LINKED' },
+      include: { aaConnection: { select: { id: true, providerId: true, providerName: true, status: true } } },
+      orderBy: { linkedAt: 'asc' },
+    });
+    const accounts = rows.map(serialize);
+    return { totalBalance: sum(accounts.map((a) => a.balance)), accountsCount: accounts.length, accounts };
+  }
 
-    try {
-      existingLinked = await prisma.linkedBankAccount.findMany({
-        where: {
-          userId,
-          status: LinkedAccountStatus.LINKED,
-        },
-        select: {
-          fipId: true,
-          accountNumberMasked: true,
-        },
+  static async delink(userId: string, id: string) {
+    const account = await EventBus.transaction(async (tx) => {
+      const current = await tx.linkedBankAccount.findFirst({ where: { id, userId, status: 'LINKED' } });
+      if (!current) throw new NotFoundError('Linked account not found');
+      const { bankName, accountNumberMasked } = current;
+      const updated = await tx.linkedBankAccount.update({ where: { id }, data: { status: 'DELINKED' } });
+      await tx.account.updateMany({
+        where: { userId, bankName, accountNumberMasked },
+        data: { isConnected: false },
       });
-    } catch {
-      const mem = inMemoryLinkedAccounts.get(userId) || [];
-      existingLinked = mem
-        .filter((a) => a.status === 'LINKED')
-        .map((a) => ({ fipId: a.fipId, accountNumberMasked: a.accountNumberMasked }));
-    }
-
-    const linkedSet = new Set(existingLinked.map((a) => `${a.fipId}_${a.accountNumberMasked}`));
-
-    return accounts.map((acc) => ({
-      ...acc,
-      isAlreadyLinked: linkedSet.has(`${acc.fipId}_${acc.accountNumberMasked}`),
-    }));
+      await AuditTrail.record(
+        { userId, action: 'BANK_ACCOUNT_DELINKED', resource: 'linked-account', resourceId: id },
+        tx
+      );
+      await EventBus.publish(tx, { type: 'bank.delinked', userId, aggregateId: id, payload: { bankName } });
+      return updated;
+    });
+    return { delinkedAccount: serialize(account) };
   }
 
   /**
-   * Links multiple selected bank accounts to the ONE user
+   * Brings in bank transactions. Refused without an approved consent that covers the
+   * accounts. In the sandbox the transactions are the member's labelled demo history.
    */
-  static async linkAccounts(userId: string, input: LinkAccountsInput) {
-    let aaConnectionId = input.aaConnectionId;
+  static async sync(userId: string) {
+    const consent = await prisma.consent.findFirst({
+      where: { userId, status: 'APPROVED', validUntil: { gt: new Date() } },
+      orderBy: { grantedAt: 'desc' },
+    });
+    if (!consent) throw new ForbiddenError('An active consent is needed before ONE can read your bank data');
 
-    try {
-      if (!aaConnectionId) {
-        const conn = await prisma.aaConnection.findFirst({
-          where: { userId, providerId: input.providerId },
-        });
-        if (conn) {
-          aaConnectionId = conn.id;
-        }
-      }
-    } catch (err: any) {
-      console.warn('[BankAccountsService] DB connection query fallback:', err.message);
-    }
+    const covered = (consent.accounts as string[] | null) ?? [];
+    const accounts = await prisma.linkedBankAccount.findMany({
+      where: { userId, status: 'LINKED', id: { in: covered } },
+      include: { aaConnection: true },
+      orderBy: { linkedAt: 'asc' },
+    });
+    if (accounts.length === 0) throw new BadRequestError('Your consent does not cover any linked account');
 
-    const linkedResults = [];
+    // Throws when a provider cannot be used any more
+    accounts.forEach((a) => AAProviderFactory.get(a.aaConnection?.providerId ?? ''));
+    await DemoDataService.initialize(userId);
 
-    for (const acc of input.accounts) {
-      try {
-        const linked = await prisma.linkedBankAccount.upsert({
-          where: {
-            userId_fipId_accountNumberMasked: {
-              userId,
-              fipId: acc.fipId,
-              accountNumberMasked: acc.accountNumberMasked,
-            },
-          },
-          create: {
-            userId,
-            aaConnectionId: aaConnectionId || null,
-            fipId: acc.fipId,
-            bankName: acc.bankName,
-            bankLogoUrl: acc.bankLogoUrl || null,
-            accountType: acc.accountType,
-            accountNumberMasked: acc.accountNumberMasked,
-            accountRefNumber: acc.accountRefNumber,
-            balance: acc.balance || 0,
-            status: LinkedAccountStatus.LINKED,
-            lastSyncedAt: new Date(),
-          },
-          update: {
-            aaConnectionId: aaConnectionId || undefined,
-            balance: acc.balance !== undefined ? acc.balance : undefined,
-            status: LinkedAccountStatus.LINKED,
-            lastSyncedAt: new Date(),
-          },
-        });
-
-        // Synchronize with Account model
-        await prisma.account.create({
-          data: {
-            userId,
-            bankName: acc.bankName,
-            accountNumberMasked: acc.accountNumberMasked,
-            accountType: acc.accountType as any,
-            balance: acc.balance || 0,
-            isConnected: true,
-            aaConnectionId: aaConnectionId || null,
-          },
-        }).catch(() => {});
-
-        linkedResults.push(linked);
-      } catch (dbError: any) {
-        console.warn('[BankAccountsService] DB write fallback for account:', acc.bankName, dbError.message);
-        const memLinked = {
-          id: `linked_${Math.random().toString(36).substring(2, 9)}`,
-          userId,
-          aaConnectionId: aaConnectionId || 'aa_conn_mock',
-          fipId: acc.fipId,
-          bankName: acc.bankName,
-          bankLogoUrl: acc.bankLogoUrl || null,
-          accountType: acc.accountType,
-          accountNumberMasked: acc.accountNumberMasked,
-          accountRefNumber: acc.accountRefNumber,
-          currency: 'INR',
-          balance: acc.balance || 0,
-          status: 'LINKED' as const,
-          linkedAt: new Date().toISOString(),
-          lastSyncedAt: new Date().toISOString(),
-        };
-        linkedResults.push(memLinked);
-      }
-    }
-
-    // Save in-memory
-    const existing = inMemoryLinkedAccounts.get(userId) || [];
-    const merged = [...existing];
-    for (const res of linkedResults) {
-      const idx = merged.findIndex((m) => m.fipId === res.fipId && m.accountNumberMasked === res.accountNumberMasked);
-      if (idx >= 0) {
-        merged[idx] = res;
-      } else {
-        merged.push(res);
-      }
-    }
-    inMemoryLinkedAccounts.set(userId, merged);
-
-    return {
-      linkedCount: linkedResults.length,
-      accounts: linkedResults,
-    };
-  }
-
-  /**
-   * Retrieves all active linked accounts for the user
-   */
-  static async listLinkedAccounts(userId: string) {
-    try {
-      const linked = await prisma.linkedBankAccount.findMany({
-        where: {
-          userId,
-          status: LinkedAccountStatus.LINKED,
-        },
-        include: {
-          aaConnection: {
-            select: {
-              id: true,
-              providerName: true,
-              providerId: true,
-              status: true,
-            },
-          },
-        },
-        orderBy: { createdAt: 'desc' },
+    const syncedAt = new Date();
+    const imported = await EventBus.transaction(async (tx) => {
+      const count = await DemoDataService.attachToAccount(tx, userId, accounts[0].id);
+      await tx.linkedBankAccount.updateMany({
+        where: { id: { in: accounts.map((a) => a.id) } },
+        data: { lastSyncedAt: syncedAt },
       });
-
-      if (linked.length > 0) {
-        const totalBalance = linked.reduce((sum, acc) => sum + Number(acc.balance), 0);
-        return {
-          totalBalance,
-          accountsCount: linked.length,
-          accounts: linked,
-        };
-      }
-    } catch (err: any) {
-      console.warn('[BankAccountsService] DB list fallback:', err.message);
-    }
-
-    // Return from in-memory fallback
-    const mem = inMemoryLinkedAccounts.get(userId) || [
-      {
-        id: 'acc_hdfc_01',
-        fipId: 'FIP_HDFC',
-        bankName: 'HDFC Bank',
-        bankLogoUrl: 'https://images.unsplash.com/photo-1541354329998-f4d9a9f9297f?w=64&auto=format&fit=crop&q=80',
-        accountType: 'SAVINGS',
-        accountNumberMasked: 'XXXXXXXX4091',
-        accountRefNumber: 'HDFC_ACC_01',
-        currency: 'INR',
-        balance: 142580.50,
-        status: 'LINKED',
-        linkedAt: new Date().toISOString(),
-        lastSyncedAt: new Date().toISOString(),
-      },
-      {
-        id: 'acc_icici_02',
-        fipId: 'FIP_ICICI',
-        bankName: 'ICICI Bank',
-        bankLogoUrl: 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=64&auto=format&fit=crop&q=80',
-        accountType: 'SAVINGS',
-        accountNumberMasked: 'XXXXXXXX1182',
-        accountRefNumber: 'ICICI_ACC_01',
-        currency: 'INR',
-        balance: 230150.00,
-        status: 'LINKED',
-        linkedAt: new Date().toISOString(),
-        lastSyncedAt: new Date().toISOString(),
-      },
-    ];
-
-    const totalBalance = mem.reduce((sum, acc) => sum + Number(acc.balance), 0);
-
-    return {
-      totalBalance,
-      accountsCount: mem.length,
-      accounts: mem,
-    };
-  }
-
-  /**
-   * De-links a bank account
-   */
-  static async delinkAccount(userId: string, accountId: string) {
-    try {
-      const account = await prisma.linkedBankAccount.findFirst({
-        where: { id: accountId, userId },
+      await tx.consentEvent.create({
+        data: { consentId: consent.id, eventType: 'FETCHED', actor: 'SYSTEM', payload: { accounts: accounts.length } },
       });
-
-      if (account) {
-        const updated = await prisma.linkedBankAccount.update({
-          where: { id: accountId },
-          data: { status: LinkedAccountStatus.DELINKED },
-        });
-
-        return {
-          success: true,
-          delinkedAccount: updated,
-        };
-      }
-    } catch (err: any) {
-      console.warn('[BankAccountsService] DB delink fallback:', err.message);
-    }
-
-    const mem = inMemoryLinkedAccounts.get(userId) || [];
-    const target = mem.find((m) => m.id === accountId);
-    if (target) {
-      target.status = 'DELINKED';
-    }
-
-    return {
-      success: true,
-      delinkedAccount: target || { id: accountId, status: 'DELINKED' },
-    };
+      await EventBus.publish(tx, { type: 'transactions.imported', userId, payload: { count } });
+      return count;
+    });
+    return { accounts: accounts.length, imported, lastSyncedAt: syncedAt };
   }
 }
