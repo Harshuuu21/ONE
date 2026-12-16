@@ -36,35 +36,27 @@ ONE/
 │   │   ├── components/           # Cross-cutting UI primitives & layouts
 │   │   ├── contexts/             # Global React providers (AuthProvider)
 │   │   ├── hooks/                # Application-wide reusable hooks
-│   │   ├── middleware.ts         # Edge server session verification & route guard
-│   │   ├── services/             # Shared API clients & adapters
-│   │   └── types/                # Centralized TypeScript declarations
+│   │   ├── proxy.ts              # Sends signed-out visitors to the login page
+│   │   └── services/             # The API client every feature uses
 │   ├── .env.example
 │   └── package.json
 │
 ├── backend/                      # Node.js + Express + Prisma ORM + PostgreSQL
 │   ├── src/
-│   │   ├── modules/              # Modular domain architecture
-│   │   │   ├── authentication/   # Mobile OTP, rate limiting, audit logging
-│   │   │   ├── passkeys/         # FIDO2 / WebAuthn server registration & login
-│   │   │   ├── account-aggregator/ # AA adapters (Sahamati, Setu, OneMoney)
-│   │   │   ├── bank-accounts/    # Multi-bank discovery & account linking
-│   │   │   ├── consent/          # ReBIT consent lifecycle & event logging
-│   │   │   ├── transactions/     # Normalized transactions & deduplication
-│   │   │   ├── users/            # User profile & reputation
-│   │   │   ├── accounts/         # Internal ledger accounts
-│   │   │   ├── goals/            # Savings goals tracking
-│   │   │   ├── trips/            # Travel budgets
-│   │   │   └── community/        # P2P lending pool & borrow requests
-│   │   ├── middleware/           # Auth guard, rate limiting, error handling, logging
+│   │   ├── modules/              # One folder per domain (see AGENTS.md)
+│   │   ├── events/               # Event handler registration and hourly jobs
+│   │   ├── middleware/           # Auth, rate limits, idempotency, correlation ids, errors
 │   │   ├── config/               # Environment & database clients
-│   │   ├── shared/               # Standardized API response formatters & error classes
+│   │   ├── shared/               # Event bus, errors, money and date helpers
+│   │   ├── tests/                # API and engine tests
 │   │   └── server.ts             # Server entrypoint & graceful shutdown
 │   ├── prisma/                   # Prisma schema & database migrations
 │   ├── .env.example
 │   └── package.json
 │
-├── docker-compose.yml            # Multi-container orchestration (PostgreSQL 16, Redis 7, App)
+├── docker-compose.yml            # Multi-container orchestration (PostgreSQL 16, App)
+├── docs/                         # Status, API, algorithms and events
+├── task.md                       # What is done and what is next
 ├── AGENTS.md                     # Permanent architectural rules & development manual
 └── README.md
 ```
@@ -74,30 +66,23 @@ ONE/
 ## 🔐 Authentication & Security Architecture
 
 1. **Mobile Number OTP Verification**:
-   - Default `+91` country code with 10-digit validation.
-   - Built-in rate limiting (5 requests per 5 minutes per IP/phone).
-   - In-memory/Redis OTP verification with attempt limits and expiration countdown.
+   - 10-digit Indian numbers, with rate limits, limited attempts and expiry.
+   - No SMS provider is connected. In sandbox mode the code is shown on screen.
 2. **FIDO2 / WebAuthn Passkeys**:
    - Biometric sign-in (Face ID, Touch ID, Windows Hello) via `@simplewebauthn`.
    - Returning users authenticate in 1-click without repeated OTPs.
 3. **Session & Cookie Security**:
    - Rotating refresh tokens in `HttpOnly`, `SameSite=Lax`, `Secure` cookies.
-   - Edge server validation via Next.js `middleware.ts` preventing unauthenticated access to protected routes.
+   - Next.js `proxy.ts` sends signed-out visitors to login. The API checks every request itself.
    - Zero exposure of internal stack traces or secrets in production error responses.
 
 ---
 
 ## 🏛️ Account Aggregator (AA) & Multi-Bank Integration
 
-- **Regulatory Compliance**: Built strictly against the RBI Master Direction on Account Aggregators and ReBIT FIU Specifications.
-- **Provider Abstraction**: Pluggable provider adapter interface (`IAAProvider`):
-  - `SAHAMATI_MOCK`: Sahamati sandbox with 28 simulated FIPs.
-  - `SETU`: Setu AA Bridge adapter with HMAC/JWS signature validation.
-  - `ONEMONEY`: OneMoney (CAMS) adapter.
-- **Multi-Bank Discovery & Linking**:
-  - Discovers all accounts linked to the user's mobile number across multiple institutions (HDFC, ICICI, SBI, Axis).
-  - Single users can connect multiple banks and multiple accounts per bank.
-  - Masked account numbers only (`XXXXXXXX4091`); ONE never sees or stores netbanking passwords, PINs, or debit credentials.
+- **Sandbox only today**: four invented banks let you try linking and consent. No real bank is contacted.
+- **Provider adapter interface** (`AAProvider`): a licensed Account Aggregator can be added without changing the rest. Setu and OneMoney are listed as unavailable until they are connected.
+- Only masked account numbers are stored. ONE never asks for netbanking passwords or PINs.
 - **ReBIT Consent Management**:
   - Independent lifecycle states: `PENDING`, `APPROVED`, `REJECTED`, `EXPIRED`, `REVOKED`.
   - Immutable audit trail of every consent event (`ConsentEvent`).
@@ -107,95 +92,57 @@ ONE/
 
 ## 🚀 Quick Start Guide
 
-### Prerequisites
-- Node.js 20+
-- PostgreSQL 16 (or Docker Compose)
+You need Node.js 20+ and PostgreSQL 16 installed.
 
-### 1. Environment Setup
+### 1. Backend
 
-#### Backend (`backend/.env`):
 ```bash
 cd backend
 cp .env.example .env
-```
-Key backend variables:
-```env
-PORT=5000
-NODE_ENV=development
-CLIENT_URL=http://localhost:3000
-DATABASE_URL="postgresql://postgres:postgrespassword@localhost:5432/one_db?schema=public"
-JWT_SECRET="one_access_secret_key_change_in_production"
-JWT_REFRESH_SECRET="one_refresh_secret_key_change_in_production"
-RP_NAME="ONE Financial Assistant"
-RP_ID="localhost"
-ORIGIN="http://localhost:3000"
-AA_MOCK_SANDBOX_ENABLED=true
+npm install
+npm run db:start          # private database on port 5433
+npm run prisma:deploy     # create the tables
+npm run dev               # http://localhost:5000
 ```
 
-#### Frontend (`frontend/.env.local`):
+`db:start` keeps its data in `backend/.pgdata` and does not touch any PostgreSQL you already run. Stop it with `npm run db:stop`.
+
+### 2. Frontend
+
+In a second terminal:
+
 ```bash
 cd frontend
 cp .env.example .env.local
-```
-Key frontend variables:
-```env
-NEXT_PUBLIC_API_URL=http://localhost:5000/api
-NEXT_PUBLIC_AA_GATEWAY_URL=http://localhost:3000/aa-gateway
-NEXT_PUBLIC_WEBAUTHN_ORIGIN=http://localhost:3000
-```
-
----
-
-### 2. Running with Docker Compose (Recommended)
-
-```bash
-docker-compose up --build
-```
-- Frontend: [http://localhost:3000](http://localhost:3000)
-- Backend API: [http://localhost:5000/api](http://localhost:5000/api)
-- API Health Check: [http://localhost:5000/health](http://localhost:5000/health)
-
----
-
-### 3. Running Locally (Manual Commands)
-
-#### Step A: Start Backend
-```bash
-cd backend
 npm install
-npx prisma generate
-npm run dev
+npm run dev               # http://localhost:3000
 ```
 
-#### Step B: Start Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
+Open [http://localhost:3000](http://localhost:3000) and choose **Demo Sign In**, or enter a mobile number and use the code shown on screen.
 
-Visit [http://localhost:3000](http://localhost:3000) to experience ONE.
+### Docker Compose
+
+Create a `.env` next to `docker-compose.yml` with `JWT_SECRET` and `JWT_REFRESH_SECRET` (two different long random values), then run `docker compose up --build`.
 
 ---
 
-## 🧪 Testing Commands
+## 🧪 Checks
 
-- **Backend Type Check**:
-  ```bash
-  cd backend && npx tsc --noEmit
-  ```
-- **Backend Production Build**:
-  ```bash
-  cd backend && npm run build
-  ```
-- **Frontend Type Check**:
-  ```bash
-  cd frontend && npx tsc --noEmit
-  ```
-- **Frontend Production Build**:
-  ```bash
-  cd frontend && npm run build
-  ```
+```bash
+cd backend && npm run typecheck && npm test && npm run build
+cd frontend && npx tsc --noEmit && npm run build
+```
+
+The tests use their own database (`one_db_test`) in the same private cluster.
+
+---
+
+## 📚 Documentation
+
+- [Status: what works, what is simulated, what is missing](docs/STATUS.md)
+- [API reference](docs/API.md)
+- [Algorithms and policies](docs/ALGORITHMS.md)
+- [Events](docs/EVENTS.md)
 
 ---
 

@@ -18,10 +18,8 @@ ONE/
 │   │   ├── components/   # Cross-cutting reusable UI & layout components
 │   │   ├── contexts/     # Global React context providers
 │   │   ├── hooks/        # Application-wide reusable hooks
-│   │   ├── lib/          # Utilities, configuration, data mocks
-│   │   ├── services/     # Shared API clients & adapters
-│   │   ├── store/        # Global state stores
-│   │   └── types/        # Centralized TypeScript declarations
+│   │   ├── lib/          # Utilities and configuration
+│   │   └── services/     # The shared API client (api.ts)
 │   ├── Dockerfile
 │   └── package.json
 │
@@ -38,7 +36,8 @@ ONE/
 │   ├── Dockerfile
 │   └── package.json
 │
-├── docker-compose.yml    # Multi-container orchestration (Postgres, Redis, Backend, Frontend)
+├── docs/                 # Status, API, algorithms and events
+├── docker-compose.yml    # Multi-container orchestration (Postgres, Backend, Frontend)
 ├── AGENTS.md             # This architecture manual
 └── README.md             # High-level developer documentation
 ```
@@ -66,7 +65,7 @@ Existing features:
 - `bank-accounts/` – Account management, mandates, autopay.
 - `consent/` – Data sharing consent lifecycle, permissions.
 - `dashboard/` – Briefing scene, daily financial summary, journey, reports.
-- `wallet/` – Balance views, quick transfers, card management.
+- `wallet/` – Linked accounts, balances and bank linking.
 - `community/` – Peer lending pool, borrow requests, reputation.
 - `goals/` – Savings targets, timeline tracking, milestone progress.
 - `trips/` – Trip budget planner, shared travel expenses.
@@ -80,8 +79,9 @@ Existing features:
 - `src/components/ui/`: Atomic design system components (buttons, badges, inputs).
 - `src/components/common/`: Common visual items (orbs, progress rings, headers).
 - `src/components/layout/`: Global navigation, assistant bars, modal wrappers.
-- `src/types/index.ts`: Central type hub re-exporting shared domain entities.
-- `src/services/`: Shared network clients and infrastructure adapters.
+- `src/services/api.ts`: The only place that calls the network. Features wrap it in their own `services/`.
+- `src/hooks/useResource.ts`: Loads data and reloads it after any change.
+- Types live with the feature that owns them, in `src/features/<feature>/types`.
 
 ---
 
@@ -95,19 +95,25 @@ Every business entity is an isolated module inside `src/modules/<domain>/` consi
 4. `<domain>.routes.ts`: Express router connecting endpoints, validation, and auth guards.
 
 Active backend modules:
-- `auth` – User registration, login, JWT token issuance.
-- `users` – User profile management and reputation tracking.
-- `accounts` – Bank account connection and balance management.
-- `transactions` – Financial transaction recording and querying.
-- `goals` – Financial goal tracking and progress updates.
-- `trips` – Travel budget planning and expense tracking.
-- `community` – Peer-to-peer lending requests and community funding.
-- `consent` – Open Banking / Account Aggregator consent records.
+- Identity: `authentication`, `passkeys`, `users`, `settings`, `financial-identity`
+- Banks: `account-aggregator`, `bank-accounts`, `consent`, `accounts`
+- Money: `transactions`, `spending-categorization`, `spending-analytics`, `demo-data`
+- Engines: `financial-intelligence`, `planning`, `recommendations`, `reputation`
+- Products: `dashboard`, `goals`, `trips`, `community`, `lending`, `assistant`, `search`, `notifications`
+- Operations: `feature-flags`, `policies`, `audit`, `events-admin`, `health`
+
+Further rules:
+- Calculations are pure functions in `<domain>.engine.ts`. Their numbers come from `policies`, and their formulas are described in `docs/ALGORITHMS.md`.
+- The assistant explains figures. It never calculates them and never approves a loan.
+- Modules react to each other through `EventBus`. Publish inside the same transaction as the change.
+- Simulated data is stored with `isDemo: true`, labelled on screen, and only exists when `SANDBOX_MODE` is on.
 
 ### Rule 3.2: Middleware Pipeline
 - `requestLogger`: Logs HTTP method, URL, status code, and latency.
 - `requireAuth`: Validates Bearer JWT tokens and attaches authenticated user data to `req.user`.
 - `validateRequest`: Zod-based request validator.
+- `correlationId`: Gives every request an id that follows it into logs, events and audit.
+- `idempotent`: Makes retries with the same `Idempotency-Key` safe.
 - `errorHandler`: Global error catcher converting `AppError`, `ZodError`, and Prisma errors into consistent JSON responses.
 
 ### Rule 3.3: Database & ORM
@@ -121,6 +127,6 @@ Active backend modules:
 
 1. **Zero Dead Code**: Always remove unreferenced imports, duplicate mock files, and unused directory artifacts.
 2. **Type Safety**: Maintain 100% clean TypeScript builds (`tsc --noEmit` must pass with 0 errors).
-3. **Graceful Fallbacks**: If external third-party services (Firebase, Open Banking sandbox) are unreachable in offline or development environments, provide deterministic local mock fallbacks to prevent UI crashes.
+3. **Graceful Fallbacks**: If external third-party services (SMS, KYC, Account Aggregator) are missing, use the sandbox provider in development and fail clearly everywhere else. Never replace failed requests with invented financial data.
 4. **Never Break Next.js App Router**: Never introduce pages outside of `src/app/` or create conflicting duplicate routes.
 
