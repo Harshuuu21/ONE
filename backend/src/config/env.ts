@@ -2,25 +2,60 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+const DEFAULT_JWT_SECRET = 'one_access_secret_key_change_in_production';
+const DEFAULT_REFRESH_SECRET = 'one_refresh_secret_key_change_in_production';
+
+const list = (value: string | undefined) =>
+  (value || '').split(',').map((v) => v.trim()).filter(Boolean);
+
+const NODE_ENV = process.env.NODE_ENV || 'development';
+const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:3000';
+
 export const ENV = {
   PORT: process.env.PORT || '5000',
-  NODE_ENV: process.env.NODE_ENV || 'development',
-  CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:3000',
+  NODE_ENV,
+  IS_PRODUCTION: NODE_ENV === 'production',
+  /**
+   * Sandbox mode enables simulated SMS, KYC, bank linking, demo data and demo peers.
+   * On by default outside production; in production it has to be switched on explicitly.
+   */
+  SANDBOX_MODE: process.env.SANDBOX_MODE
+    ? process.env.SANDBOX_MODE === 'true'
+    : NODE_ENV !== 'production',
+  CLIENT_URL,
+  /** Extra browser origins allowed to call the API, comma separated. */
+  EXTRA_CLIENT_URLS: list(process.env.EXTRA_CLIENT_URLS),
   DATABASE_URL: process.env.DATABASE_URL || '',
-  REDIS_URL: process.env.REDIS_URL || 'redis://localhost:6379',
-  JWT_SECRET: process.env.JWT_SECRET || 'one_access_secret_key_change_in_production',
-  JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET || 'one_refresh_secret_key_change_in_production',
+  LOG_LEVEL: process.env.LOG_LEVEL || 'info',
+  JWT_SECRET: process.env.JWT_SECRET || DEFAULT_JWT_SECRET,
+  JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET || DEFAULT_REFRESH_SECRET,
   JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
   JWT_REFRESH_EXPIRES_DAYS: parseInt(process.env.JWT_REFRESH_EXPIRES_DAYS || '30', 10),
-  
+
   // WebAuthn / FIDO2 Passkey config
   RP_NAME: process.env.RP_NAME || 'ONE Financial Assistant',
   RP_ID: process.env.RP_ID || 'localhost',
-  ORIGIN: process.env.ORIGIN || 'http://localhost:3000',
+  ORIGIN: process.env.ORIGIN || CLIENT_URL,
 
-  // SMS / OTP Config
-  SMS_PROVIDER: process.env.SMS_PROVIDER || 'mock',
+  // One-time passwords
+  /** Fixed OTP accepted in sandbox mode only. Empty disables it. */
+  OTP_SANDBOX_CODE: process.env.OTP_SANDBOX_CODE || '',
   OTP_EXPIRES_MINUTES: parseInt(process.env.OTP_EXPIRES_MINUTES || '5', 10),
   OTP_MAX_ATTEMPTS: parseInt(process.env.OTP_MAX_ATTEMPTS || '3', 10),
   OTP_COOLDOWN_SECONDS: parseInt(process.env.OTP_COOLDOWN_SECONDS || '45', 10),
 };
+
+/** Stops a production process from starting with missing or publicly known secrets. */
+export function assertProductionConfig() {
+  if (!ENV.DATABASE_URL) throw new Error('DATABASE_URL is required');
+  if (!ENV.IS_PRODUCTION) return;
+  if (ENV.JWT_SECRET === DEFAULT_JWT_SECRET || ENV.JWT_REFRESH_SECRET === DEFAULT_REFRESH_SECRET) {
+    throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must be set to private values in production');
+  }
+}
+
+/** True when a browser origin may call this API. Any localhost port is allowed in development. */
+export function isAllowedOrigin(origin: string): boolean {
+  if (origin === ENV.CLIENT_URL || ENV.EXTRA_CLIENT_URLS.includes(origin)) return true;
+  return !ENV.IS_PRODUCTION && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
