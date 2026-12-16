@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { AuthenticationController } from './auth.controller.js';
 import { validateRequest } from '../../middleware/validateRequest.js';
 import { requireAuth } from '../../middleware/authMiddleware.js';
-import { requestOtpSchema, verifyOtpSchema, refreshTokenSchema } from './auth.schema.js';
-import { otpRequestLimiter, otpVerifyLimiter } from '../../middleware/rateLimiter.js';
+import { mobileSchema, verifyOtpSchema, refreshTokenSchema } from './auth.schema.js';
+import { identifyLimiter, otpRequestLimiter, otpVerifyLimiter } from '../../middleware/rateLimiter.js';
 
 const router = Router();
 
@@ -11,7 +11,7 @@ const router = Router();
 router.post(
   '/otp/request',
   otpRequestLimiter,
-  validateRequest(requestOtpSchema),
+  validateRequest(mobileSchema),
   AuthenticationController.requestOtp
 );
 router.post(
@@ -20,7 +20,7 @@ router.post(
   validateRequest(verifyOtpSchema),
   AuthenticationController.verifyOtp
 );
-router.post('/identify', AuthenticationController.identify);
+router.post('/identify', identifyLimiter, validateRequest(mobileSchema), AuthenticationController.identify);
 
 // Sessions
 router.post('/refresh', validateRequest(refreshTokenSchema), AuthenticationController.refreshToken);
