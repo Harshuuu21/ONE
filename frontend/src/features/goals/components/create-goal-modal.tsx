@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Target, Briefcase, Shield, Compass, Laptop, Home, Car, GraduationCap, Heart } from 'lucide-react';
+import { errorMessage } from '@/services/api';
 import type { CreateGoalPayload } from '../types';
 
 const CATEGORIES = [
@@ -23,10 +24,16 @@ const PRESETS = [
   { title: 'Apartment Deposit Fund', category: 'Living', target: 250000, monthly: 20000, image: 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800&auto=format&fit=crop&q=80' },
 ];
 
+/** What is still to be saved, spread evenly over the months chosen. */
+const suggestedPace = (target: string, saved: string, months: number) => {
+  const remaining = (parseFloat(target) || 0) - (parseFloat(saved) || 0);
+  return remaining > 0 && months > 0 ? Math.ceil(remaining / months).toString() : null;
+};
+
 interface CreateGoalModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (payload: CreateGoalPayload) => Promise<any>;
+  onSubmit: (payload: CreateGoalPayload) => Promise<unknown>;
 }
 
 export function CreateGoalModal({ isOpen, onClose, onSubmit }: CreateGoalModalProps) {
@@ -37,6 +44,7 @@ export function CreateGoalModal({ isOpen, onClose, onSubmit }: CreateGoalModalPr
   const [category, setCategory] = useState('Travel');
   const [targetMonths, setTargetMonths] = useState(12);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const applyPreset = (preset: typeof PRESETS[0]) => {
     setTitle(preset.title);
@@ -48,30 +56,33 @@ export function CreateGoalModal({ isOpen, onClose, onSubmit }: CreateGoalModalPr
 
   const handleTargetChange = (val: string) => {
     setTarget(val);
-    const num = parseFloat(val) || 0;
-    if (num > 0 && targetMonths > 0) {
-      setMonthly(Math.round(num / targetMonths).toString());
-    }
+    const pace = suggestedPace(val, initialSaved, targetMonths);
+    if (pace) setMonthly(pace);
+  };
+
+  const handleSavedChange = (val: string) => {
+    setInitialSaved(val);
+    const pace = suggestedPace(target, val, targetMonths);
+    if (pace) setMonthly(pace);
   };
 
   const handleMonthsChange = (months: number) => {
     setTargetMonths(months);
-    const num = parseFloat(target) || 0;
-    if (num > 0 && months > 0) {
-      setMonthly(Math.round(num / months).toString());
-    }
+    const pace = suggestedPace(target, initialSaved, months);
+    if (pace) setMonthly(pace);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const targetAmt = parseFloat(target) || 50000;
     const savedAmt = parseFloat(initialSaved) || 0;
-    const monthlyAmt = parseFloat(monthly) || Math.max(500, Math.round(targetAmt / targetMonths));
+    const monthlyAmt = parseFloat(monthly) || Math.max(500, Math.ceil((targetAmt - savedAmt) / targetMonths));
 
     const deadline = new Date(Date.now() + targetMonths * 30 * 86400000).toISOString();
     const monthYear = new Date(deadline).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 
     setSubmitting(true);
+    setError(null);
     try {
       await onSubmit({
         title: title || 'New Savings Goal',
@@ -93,8 +104,8 @@ export function CreateGoalModal({ isOpen, onClose, onSubmit }: CreateGoalModalPr
       setMonthly('');
       setCategory('Travel');
       onClose();
-    } catch {
-      // Error handled by parent
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -235,7 +246,7 @@ export function CreateGoalModal({ isOpen, onClose, onSubmit }: CreateGoalModalPr
                       type="number"
                       placeholder="0"
                       value={initialSaved}
-                      onChange={(e) => setInitialSaved(e.target.value)}
+                      onChange={(e) => handleSavedChange(e.target.value)}
                       className="w-full rounded-2xl border border-border bg-background pl-8 pr-4 py-3 text-sm font-mono text-foreground outline-none focus:border-teal-500 dark:border-white/10 dark:bg-slate-800/80 dark:text-white transition"
                       min={0}
                     />
@@ -290,6 +301,8 @@ export function CreateGoalModal({ isOpen, onClose, onSubmit }: CreateGoalModalPr
                   Saving ₹{monthly || '0'} per month reaches this goal in ~{targetMonths} months.
                 </p>
               </div>
+
+              {error && <p className="text-sm text-destructive">{error}</p>}
 
               {/* Actions */}
               <div className="mt-6 flex items-center justify-end gap-3 pt-3 border-t border-border dark:border-white/10">

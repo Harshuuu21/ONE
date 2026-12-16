@@ -1,122 +1,61 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { useResource } from '@/hooks/useResource';
+import { errorMessage } from '@/services/api';
 import { GoalsService } from '../services/goals.service';
 import type { Goal, CreateGoalPayload, UpdateGoalPayload } from '../types';
 
+const NO_GOALS: Goal[] = [];
+
 export function useGoals() {
-  const [goals, setGoals] = useState<Goal[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data, loading, error: loadError, reload } = useResource('goals', GoalsService.getGoals);
+  const goals = data ?? NO_GOALS;
+  const [actionError, setActionError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [forecastModalGoal, setForecastModalGoal] = useState<Goal | null>(null);
   const [celebrateGoal, setCelebrateGoal] = useState<{ goal: Goal; amount: number } | null>(null);
 
-  const fetchGoals = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  /** Saves, then shows the list the server now holds. Returns undefined when the save failed. */
+  const run = async <T,>(label: string, action: () => Promise<T>): Promise<T | undefined> => {
+    setActionLoading(label);
+    setActionError(null);
     try {
-      const data = await GoalsService.getGoals();
-      setGoals(data);
-    } catch {
-      setError('Unable to load life goals. Showing offline view.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchGoals();
-  }, [fetchGoals]);
-
-  const handleCreateGoal = useCallback(async (payload: CreateGoalPayload) => {
-    setActionLoading('creating');
-    try {
-      const newGoal = await GoalsService.createGoal(payload);
-      setGoals((prev) => [newGoal, ...prev]);
-      setIsCreateModalOpen(false);
-      return newGoal;
-    } catch {
-      setError('Failed to create goal');
-      throw new Error('Failed to create goal');
+      const result = await action();
+      await reload(true);
+      return result;
+    } catch (err) {
+      setActionError(errorMessage(err));
+      return undefined;
     } finally {
       setActionLoading(null);
     }
-  }, []);
+  };
 
-  const handleContribute = useCallback(async (goal: Goal, customAmount?: number) => {
-    const amount = customAmount ?? goal.monthly;
-    setActionLoading(goal.id);
-    try {
-      const updated = await GoalsService.contribute(goal.id, amount);
-      if (updated) {
-        setGoals((prev) => prev.map((g) => (g.id === goal.id ? updated : g)));
-        setCelebrateGoal({ goal: updated, amount });
-      } else {
-        // Optimistic local update
-        const newSaved = goal.saved + amount;
-        const newPct = Math.round((newSaved / goal.target) * 100);
-        const optimistic: Goal = {
-          ...goal,
-          saved: newSaved,
-          currentAmount: newSaved,
-          status: newSaved >= goal.target ? 'COMPLETED' : 'IN_PROGRESS',
-          isCompleted: newSaved >= goal.target,
-          tone: `${newPct}% complete`,
-        };
-        setGoals((prev) => prev.map((g) => (g.id === goal.id ? optimistic : g)));
-        setCelebrateGoal({ goal: optimistic, amount });
-      }
-    } catch {
-      setError('Contribution failed');
-    } finally {
-      setActionLoading(null);
-    }
-  }, []);
+  /** Errors are thrown so the form can stay open and show them. */
+  const handleCreateGoal = async (payload: CreateGoalPayload) => {
+    const goal = await GoalsService.createGoal(payload);
+    await reload(true);
+    setIsCreateModalOpen(false);
+    return goal;
+  };
 
-  const handleUpdateGoal = useCallback(async (goalId: string, payload: UpdateGoalPayload) => {
-    setActionLoading(goalId);
-    try {
-      const updated = await GoalsService.updateGoal(goalId, payload);
-      if (updated) {
-        setGoals((prev) => prev.map((g) => (g.id === goalId ? updated : g)));
-      } else {
-        setGoals((prev) =>
-          prev.map((g) => (g.id === goalId ? { ...g, ...payload } : g))
-        );
-      }
-    } catch {
-      setError('Failed to update goal');
-    } finally {
-      setActionLoading(null);
-    }
-  }, []);
+  const handleContribute = async (goal: Goal) => {
+    const amount = Math.min(goal.monthly, goal.target - goal.saved);
+    const updated = await run(goal.id, () => GoalsService.contribute(goal.id, amount));
+    if (updated) setCelebrateGoal({ goal: updated, amount });
+  };
 
-  const handleDeleteGoal = useCallback(async (goalId: string) => {
-    setActionLoading(goalId);
-    try {
-      await GoalsService.deleteGoal(goalId);
-      setGoals((prev) => prev.filter((g) => g.id !== goalId));
-    } catch {
-      setError('Failed to delete goal');
-    } finally {
-      setActionLoading(null);
-    }
-  }, []);
+  /** Errors are thrown so the forecast dialog can show them. */
+  const handleUpdateGoal = async (goalId: string, payload: UpdateGoalPayload) => {
+    await GoalsService.updateGoal(goalId, payload);
+    await reload(true);
+  };
 
-  const handleRegenerate = useCallback(async () => {
-    setActionLoading('regenerating');
-    try {
-      const fresh = await GoalsService.regenerateGoals();
-      setGoals(fresh);
-    } catch {
-      setError('Failed to regenerate goals');
-    } finally {
-      setActionLoading(null);
-    }
-  }, []);
+  const handleDeleteGoal = (goalId: string) => run(goalId, () => GoalsService.deleteGoal(goalId));
+  const handleRegenerate = () => run('regenerating', GoalsService.regenerateGoals);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -146,16 +85,18 @@ export function useGoals() {
   }, [goals]);
 
   return {
-    goals,
     filteredGoals,
     categories,
     categoryFilter,
     setCategoryFilter,
     loading,
-    error,
+    error: actionError ?? loadError,
     actionLoading,
     metrics,
-    fetchGoals,
+    fetchGoals: () => {
+      setActionError(null);
+      return reload();
+    },
     handleCreateGoal,
     handleContribute,
     handleUpdateGoal,

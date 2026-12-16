@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, TrendingUp, Clock, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { errorMessage } from '@/services/api';
 import { formatCurrency } from '@/lib/utils/currency';
 import type { Goal } from '../types';
 
@@ -16,6 +17,7 @@ export function GoalForecastModal({ goal, onClose, onApplyPace }: GoalForecastMo
   const [boostAmount, setBoostAmount] = useState<number>(2000);
   const [saving, setSaving] = useState<boolean>(false);
   const [applied, setApplied] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!goal) return null;
 
@@ -35,6 +37,7 @@ export function GoalForecastModal({ goal, onClose, onApplyPace }: GoalForecastMo
 
   const handleApply = async () => {
     setSaving(true);
+    setError(null);
     try {
       await onApplyPace(goal.id, newMonthly);
       setApplied(true);
@@ -42,8 +45,8 @@ export function GoalForecastModal({ goal, onClose, onApplyPace }: GoalForecastMo
         setApplied(false);
         onClose();
       }, 1200);
-    } catch {
-      // ignore
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -166,6 +169,8 @@ export function GoalForecastModal({ goal, onClose, onApplyPace }: GoalForecastMo
               <strong className="text-teal-600 dark:text-teal-300 underline">{monthsSaved} months earlier</strong> ({newMonthYear} instead of {currentMonthYear}).
             </p>
           </div>
+
+          {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
 
           {/* Action Buttons */}
           <div className="mt-6 flex items-center justify-end gap-3 pt-4 border-t border-border dark:border-white/10">
