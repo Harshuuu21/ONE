@@ -1,75 +1,38 @@
+import { addMonths, dayKey, DAY_MS, startOfDay, startOfMonth, startOfWeek } from '../../../shared/utils/dates.js';
 import { DateRange, PeriodFilter } from '../spending-analytics.types.js';
 
-/**
- * Calculates start and end timestamps for financial period filters
- * Enforces consistent UTC date boundaries and timezone safety.
- */
+const before = (date: Date) => new Date(date.getTime() - 1);
+
+/** First and last instant of a period, in India Standard Time. */
 export function calculatePeriodDateRange(
   period: PeriodFilter = 'THIS_MONTH',
   customStart?: Date | string,
   customEnd?: Date | string,
   referenceDate: Date = new Date()
 ): DateRange {
-  const now = new Date(referenceDate);
+  const thisMonth = startOfMonth(referenceDate);
+  const nextMonth = startOfMonth(referenceDate, 1);
 
   switch (period) {
     case 'THIS_WEEK': {
-      // Start of week (Monday 00:00:00.000)
-      const day = now.getDay();
-      const diffToMonday = (day === 0 ? -6 : 1) - day;
-      const start = new Date(now);
-      start.setDate(now.getDate() + diffToMonday);
-      start.setHours(0, 0, 0, 0);
-
-      const end = new Date(start);
-      end.setDate(start.getDate() + 6);
-      end.setHours(23, 59, 59, 999);
-      return { startDate: start, endDate: end };
+      const startDate = startOfWeek(referenceDate);
+      return { startDate, endDate: new Date(startDate.getTime() + 7 * DAY_MS - 1) };
     }
-
-    case 'THIS_MONTH': {
-      const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
-      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-      return { startDate: start, endDate: end };
-    }
-
-    case 'LAST_MONTH': {
-      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0);
-      const end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
-      return { startDate: start, endDate: end };
-    }
-
-    case 'LAST_3_MONTHS': {
-      const start = new Date(now.getFullYear(), now.getMonth() - 2, 1, 0, 0, 0, 0);
-      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-      return { startDate: start, endDate: end };
-    }
-
+    case 'LAST_MONTH':
+      return { startDate: startOfMonth(referenceDate, -1), endDate: before(thisMonth) };
+    case 'LAST_3_MONTHS':
+      return { startDate: startOfMonth(referenceDate, -2), endDate: before(nextMonth) };
     case 'THIS_YEAR': {
-      const start = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
-      const end = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
-      return { startDate: start, endDate: end };
+      const january = startOfMonth(new Date(`${dayKey(referenceDate).slice(0, 4)}-01-15T00:00:00Z`));
+      return { startDate: january, endDate: before(addMonths(january, 12)) };
     }
-
     case 'CUSTOM': {
-      if (!customStart) {
-        // Fallback to this month if custom range is missing
-        return calculatePeriodDateRange('THIS_MONTH', undefined, undefined, referenceDate);
-      }
-      const start = new Date(customStart);
-      start.setHours(0, 0, 0, 0);
-
-      const end = customEnd ? new Date(customEnd) : new Date(now);
-      end.setHours(23, 59, 59, 999);
-
-      if (start.getTime() > end.getTime()) {
-        return { startDate: end, endDate: start };
-      }
-      return { startDate: start, endDate: end };
-    }
-
-    default: {
-      return calculatePeriodDateRange('THIS_MONTH', undefined, undefined, referenceDate);
+      if (!customStart) break;
+      const a = startOfDay(new Date(customStart));
+      const b = startOfDay(customEnd ? new Date(customEnd) : referenceDate);
+      const [first, last] = a <= b ? [a, b] : [b, a];
+      return { startDate: first, endDate: new Date(last.getTime() + DAY_MS - 1) };
     }
   }
+  return { startDate: thisMonth, endDate: before(nextMonth) };
 }

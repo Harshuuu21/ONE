@@ -53,27 +53,7 @@ export interface SpendingSummaryResponse {
   } | null;
   averageDailySpend: number;
   eligibleTransactionCount: number;
-}
-
-export interface IngestTransactionInput {
-  amount: number;
-  title?: string;
-  merchantName?: string;
-  upiId?: string;
-  upiHolderName?: string;
-  merchantId?: string;
-  mcc?: string | number;
-  bankDescription?: string;
-  transactionRef?: string;
-  sourceTransactionId?: string;
-  source?: 'ACCOUNT_AGGREGATOR' | 'BANK_FEED' | 'MANUAL' | 'PAYMENT_GATEWAY' | 'UPI';
-  type?: 'EXPENSE' | 'INCOME' | 'TRANSFER';
-  status?: 'COMPLETED' | 'PENDING' | 'FAILED' | 'REVERSED' | 'REFUNDED';
-  isConfirmedPayment?: boolean;
-  date?: string | Date;
-  note?: string;
-  linkedBankAccountId?: string;
-  accountId?: string;
+  isDemo?: boolean;
 }
 
 export interface CategoryCorrectionRequest {

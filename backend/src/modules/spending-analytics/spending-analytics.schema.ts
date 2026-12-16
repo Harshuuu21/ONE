@@ -1,84 +1,42 @@
 import { z } from 'zod';
+import { spendingCategorySchema } from '../spending-categorization/validators/categorization.schema.js';
 
-export const PeriodFilterEnum = z.enum([
-  'THIS_WEEK',
-  'THIS_MONTH',
-  'LAST_MONTH',
-  'LAST_3_MONTHS',
-  'THIS_YEAR',
-  'CUSTOM',
-]);
+const period = z.enum(['THIS_WEEK', 'THIS_MONTH', 'LAST_MONTH', 'LAST_3_MONTHS', 'THIS_YEAR', 'CUSTOM']);
+const isoDate = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Enter a valid date');
 
-export const SpendingCategoryEnum = z.enum([
-  'INVESTMENT',
-  'MEDICINE',
-  'FOOD',
-  'GROCERIES',
-  'PETROL',
-  'SHOPPING',
-  'SUBSCRIPTION',
-  'TRANSPORT',
-  'OUTING',
-  'BILLS_UTILITIES',
-  'EDUCATION',
-  'RENT',
-  'INSURANCE',
-  'MISCELLANEOUS',
-]);
+const periodFields = {
+  period: period.default('THIS_MONTH'),
+  startDate: isoDate.optional(),
+  endDate: isoDate.optional(),
+};
 
-export const spendingDistributionSchema = z.object({
-  query: z
-    .object({
-      period: PeriodFilterEnum.optional().default('THIS_MONTH'),
-      startDate: z.string().optional(),
-      endDate: z.string().optional(),
-    })
-    .optional(),
+export const periodQuerySchema = z.object(periodFields);
+
+export const spendingTransactionsQuerySchema = z.object({
+  ...periodFields,
+  category: spendingCategorySchema.optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
 });
 
-export const spendingSummarySchema = z.object({
-  query: z
-    .object({
-      period: PeriodFilterEnum.optional().default('THIS_MONTH'),
-      startDate: z.string().optional(),
-      endDate: z.string().optional(),
-    })
-    .optional(),
-});
-
-export const spendingTransactionsSchema = z.object({
-  query: z
-    .object({
-      period: PeriodFilterEnum.optional().default('THIS_MONTH'),
-      category: SpendingCategoryEnum.optional(),
-      startDate: z.string().optional(),
-      endDate: z.string().optional(),
-      limit: z.coerce.number().min(1).max(200).optional().default(50),
-      offset: z.coerce.number().min(0).optional().default(0),
-    })
-    .optional(),
+export const regenerateDemoSchema = z.object({
+  body: z.object({ period: period.default('THIS_MONTH') }).default({}),
 });
 
 export const categoryCorrectionSchema = z.object({
-  params: z.object({
-    id: z.string().min(1, 'Transaction ID is required'),
-  }),
   body: z.object({
-    newCategory: SpendingCategoryEnum,
-    rememberMerchantMapping: z.boolean().optional().default(false),
+    newCategory: spendingCategorySchema,
+    rememberMerchantMapping: z.boolean().default(false),
   }),
 });
 
 export const createMerchantMappingSchema = z.object({
   body: z.object({
-    merchantKey: z.string().min(2, 'Merchant key must be at least 2 characters'),
-    category: SpendingCategoryEnum,
-    merchantIdentifier: z.string().optional(),
+    merchantKey: z.string().trim().min(2, 'Merchant must be at least 2 characters').max(160),
+    category: spendingCategorySchema,
+    merchantIdentifier: z.string().max(100).optional(),
   }),
 });
 
-export const deleteMerchantMappingSchema = z.object({
-  params: z.object({
-    id: z.string().min(1, 'Mapping ID or merchant key is required'),
-  }),
-});
+export type PeriodQuery = z.infer<typeof periodQuerySchema>;
+export type SpendingTransactionsQuery = z.infer<typeof spendingTransactionsQuerySchema>;
