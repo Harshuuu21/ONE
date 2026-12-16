@@ -19,6 +19,7 @@ export function ConnectBankScreen({ onNext }: { onNext: () => void }) {
 
   const {
     discovered,
+    linkedAccounts,
     selectedAccounts,
     discover,
     toggleAccountSelection,
@@ -30,45 +31,29 @@ export function ConnectBankScreen({ onNext }: { onNext: () => void }) {
 
   const [mode, setMode] = useState<'SELECT_PROVIDER' | 'CONNECTING' | 'SELECT_ACCOUNTS' | 'SUCCESS'>('SELECT_PROVIDER');
   const [chosenProvider, setChosenProvider] = useState<AAProvider | null>(null);
-  const [redirectUrl, setRedirectUrl] = useState<string | null>(null);
+  const [session, setSession] = useState<{ correlationId: string; redirectUrl: string } | null>(null);
 
   const handleProviderContinue = async (providerId: string) => {
-    const prov: AAProvider = providers.find((p) => p.id === providerId) || {
-      id: providerId,
-      name: 'Account Aggregator',
-      shortName: 'AA',
-      logoUrl: '',
-      description: 'RBI-regulated Account Aggregator',
-      supportedFIPsCount: 4,
-      isAvailable: true,
-      isSandbox: true,
-    };
-    setChosenProvider(prov);
+    setChosenProvider(providers.find((p) => p.id === providerId) ?? null);
     setMode('CONNECTING');
-
     try {
-      const res = await initiate(providerId);
-      if (res.redirectUrl) {
-        setRedirectUrl(res.redirectUrl);
-      }
-      // Discover accounts for this provider session
-      await discover(providerId, res.sessionId);
+      const started = await initiate(providerId);
+      setSession(started);
+      await discover(providerId, started.correlationId);
       setMode('SELECT_ACCOUNTS');
     } catch {
-      // In dev or sandbox fallback: discover directly
-      await discover(providerId);
-      setMode('SELECT_ACCOUNTS');
+      // The reason is shown above the provider list
+      setMode('SELECT_PROVIDER');
     }
   };
 
   const handleConfirmLinking = async () => {
     if (!chosenProvider) return;
     try {
-      await linkSelected(chosenProvider.id);
+      await linkSelected(chosenProvider.id, session?.correlationId);
       setMode('SUCCESS');
-    } catch (err) {
-      console.warn('Bank linking completed via offline fallback:', err);
-      setMode('SUCCESS');
+    } catch {
+      // The reason is shown above the account list
     }
   };
 
@@ -77,7 +62,6 @@ export function ConnectBankScreen({ onNext }: { onNext: () => void }) {
       <div className="max-w-md mx-auto w-full">
         <AAConnectingScreen
           provider={chosenProvider}
-          redirectUrl={redirectUrl || undefined}
         />
       </div>
     );
@@ -142,7 +126,7 @@ export function ConnectBankScreen({ onNext }: { onNext: () => void }) {
             Accounts Linked Successfully
           </h2>
           <p className="text-muted-foreground text-sm max-w-md mx-auto">
-            Your bank accounts have been verified through RBI's Account Aggregator network.
+            {linkedAccounts.length} sandbox account{linkedAccounts.length === 1 ? ' is' : 's are'} linked. Next, choose what ONE may read.
           </p>
         </div>
 
@@ -182,8 +166,15 @@ export function ConnectBankScreen({ onNext }: { onNext: () => void }) {
           providers={providers}
           onContinue={handleProviderContinue}
           loading={aaLoading}
-          error={aaError}
+          error={aaError ?? bankError}
         />
+        <button
+          type="button"
+          onClick={onNext}
+          className="mt-4 w-full py-2 text-center text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Skip for now
+        </button>
       </div>
     </div>
   );

@@ -2,14 +2,16 @@
 
 import { useState } from 'react'
 import { ArrowRight, Mail, User, AlertCircle } from 'lucide-react'
-import { useAuth } from '@/hooks/useAuth'
+import { useAuthContext } from '@/contexts/AuthProvider'
+import { AuthApi } from '@/features/authentication/services/authApi'
+import { errorMessage } from '@/services/api'
 
 export function BasicProfileScreen({ onNext }: { onNext: () => void }) {
-  const { user } = useAuth()
+  const { user, setUser } = useAuthContext()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [name, setName] = useState(user?.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : '')
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(user?.email ?? '')
 
   const handleProfileSave = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -22,11 +24,11 @@ export function BasicProfileScreen({ onNext }: { onNext: () => void }) {
 
     setLoading(true)
     try {
-      // In the new flow, mobile number is already verified
+      const [firstName, ...rest] = name.trim().split(/\s+/)
+      setUser(await AuthApi.updateProfile({ firstName, lastName: rest.join(' '), email: email.trim() || undefined }))
       onNext()
-    } catch (err: any) {
-      console.error('Profile setup error:', err)
-      setError(err.message || 'Failed to update profile')
+    } catch (err) {
+      setError(errorMessage(err))
     } finally {
       setLoading(false)
     }

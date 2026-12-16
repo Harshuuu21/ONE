@@ -1,9 +1,18 @@
 'use client'
 
+import { useState } from 'react'
 import { OneOrb } from '@/components/common/one-mark'
 import { ArrowRight, ShieldCheck } from 'lucide-react'
 
+const PROTECTIONS = [
+  'ONE never asks for your bank password, card PIN or Account Aggregator PIN.',
+  'Bank data is read only with your consent, and you can withdraw it in Settings at any time.',
+  'PAN and Aadhaar numbers are masked before anything is stored.',
+  'You can sign out every device or delete your account and its data yourself.',
+]
+
 export function WelcomeScreen({ onNext }: { onNext: () => void }) {
+  const [showsProtections, setShowsProtections] = useState(false)
   return (
     <div className="flex flex-col items-center text-center space-y-8">
       <div className="flex justify-center mb-4">
@@ -29,12 +38,20 @@ export function WelcomeScreen({ onNext }: { onNext: () => void }) {
         </button>
         
         <button
-          onClick={onNext}
+          onClick={() => setShowsProtections((shown) => !shown)}
+          aria-expanded={showsProtections}
           className="flex items-center justify-center gap-2 w-full rounded-full border border-border bg-background px-6 py-4 text-sm font-medium text-muted-foreground transition-all hover:bg-secondary hover:text-foreground"
         >
           <ShieldCheck className="size-4" />
           Learn How We Protect Your Data
         </button>
+        {showsProtections && (
+          <ul className="list-disc space-y-2 pl-5 text-left text-sm text-muted-foreground">
+            {PROTECTIONS.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   )

@@ -1,8 +1,32 @@
 'use client'
 
-import { ArrowRight, Bell, Calendar, Smartphone } from 'lucide-react'
+import { useState } from 'react'
+import { Bell, Calendar, Smartphone } from 'lucide-react'
+import { SettingsService } from '@/features/settings/services/settings.service'
+import { errorMessage } from '@/services/api'
 
 export function DevicePermissionsScreen({ onNext }: { onNext: () => void }) {
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  /** Records what the browser actually allowed, not just that the button was pressed. */
+  const handleEnable = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const isAllowed = 'Notification' in window && (await Notification.requestPermission()) === 'granted'
+      await SettingsService.updatePreferences({
+        notifications: { push: true },
+        permissions: { deviceNotifications: isAllowed, deviceCalendar: true },
+      })
+      onNext()
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
     <div className="flex flex-col space-y-8">
       <div className="space-y-4 text-center">
@@ -49,11 +73,13 @@ export function DevicePermissionsScreen({ onNext }: { onNext: () => void }) {
       </div>
 
       <div className="pt-6 flex flex-col gap-3 items-center max-w-md mx-auto w-full">
+        {error && <p className="text-sm font-medium text-destructive">{error}</p>}
         <button
-          onClick={onNext}
+          onClick={handleEnable}
+          disabled={loading}
           className="flex items-center justify-center gap-2 w-full rounded-full bg-primary px-6 py-4 text-base font-medium text-primary-foreground transition-all hover:scale-[1.02] active:scale-[0.98]"
         >
-          Enable Permissions
+          {loading ? 'Saving...' : 'Enable Permissions'}
           <Smartphone className="size-4" />
         </button>
         <button

@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ArrowRight, Check, ShieldCheck } from 'lucide-react';
 import { useConsent, ConsentReviewModal } from '@/features/consent';
+import { CONSENT_TERMS } from '@/features/consent/constants';
 import { useBankAccounts } from '@/features/bank-accounts';
 
 const PERMISSIONS = [
@@ -13,36 +14,29 @@ const PERMISSIONS = [
 ];
 
 export function FinancialPermissionsScreen({ onNext }: { onNext: () => void }) {
-  const { requestConsent, loading } = useConsent(false);
-  const { linkedAccounts } = useBankAccounts();
+  const { grantConsent, loading, error } = useConsent(false);
+  const { linkedAccounts, loading: loadingAccounts } = useBankAccounts();
   const [modalOpen, setModalOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const handleOpenReview = () => {
     setModalOpen(true);
   };
 
   const handleApproveConsent = async () => {
-    setError(null);
     try {
-      const accountIds = linkedAccounts.map((a) => a.id);
-      await requestConsent({
+      await grantConsent({
+        ...CONSENT_TERMS,
         providerId: 'SAHAMATI_MOCK',
-        purpose: '101 - Personal financial management and financial analytics',
-        dataTypes: ['TRANSACTIONS', 'PROFILE', 'SUMMARY'],
-        fetchFrequency: 'DAILY',
-        durationDays: 365,
-        accountIds: accountIds.length > 0 ? accountIds : ['mock_acc_1'],
+        accountIds: linkedAccounts.map((a) => a.id),
       });
       setModalOpen(false);
       onNext();
-    } catch (err: any) {
-      console.warn('Consent request note:', err);
-      // In dev or offline fallback, allow progression
-      setModalOpen(false);
-      onNext();
+    } catch {
+      // The review window stays open and shows the reason
     }
   };
+
+  const hasAccounts = linkedAccounts.length > 0;
 
   return (
     <div className="flex flex-col space-y-6 max-w-xl mx-auto w-full">
@@ -55,12 +49,6 @@ export function FinancialPermissionsScreen({ onNext }: { onNext: () => void }) {
           over what data ONE can access.
         </p>
       </div>
-
-      {error && (
-        <div className="p-3.5 rounded-2xl bg-destructive/10 border border-destructive/20 text-destructive text-xs">
-          {error}
-        </div>
-      )}
 
       <div className="bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border">
         {PERMISSIONS.map((p) => (
@@ -90,13 +78,21 @@ export function FinancialPermissionsScreen({ onNext }: { onNext: () => void }) {
 
       <div className="pt-2">
         <button
-          onClick={handleOpenReview}
-          disabled={loading}
+          onClick={hasAccounts ? handleOpenReview : onNext}
+          disabled={loading || loadingAccounts}
           className="flex items-center justify-center gap-2 w-full max-w-sm mx-auto rounded-full bg-primary px-6 py-4 text-base font-medium text-primary-foreground transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
         >
-          {loading ? 'Processing...' : 'Review & Authorize Consent'}
+          {loading ? 'Processing...' : hasAccounts ? 'Review & Authorize Consent' : 'Continue without a bank'}
           {!loading && <ArrowRight className="size-4" />}
         </button>
+        {hasAccounts && (
+          <button
+            onClick={onNext}
+            className="mt-2 w-full py-2 text-center text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Skip for now
+          </button>
+        )}
       </div>
 
       <ConsentReviewModal
@@ -104,14 +100,9 @@ export function FinancialPermissionsScreen({ onNext }: { onNext: () => void }) {
         onClose={() => setModalOpen(false)}
         onApprove={handleApproveConsent}
         loading={loading}
+        error={error}
         providerName="Sahamati AA Sandbox"
-        selectedAccounts={linkedAccounts.map((a) => ({
-          fipId: a.fipId,
-          bankName: a.bankName,
-          accountType: a.accountType,
-          accountNumberMasked: a.accountNumberMasked,
-          accountRefNumber: a.accountRefNumber,
-        }))}
+        selectedAccounts={linkedAccounts}
       />
     </div>
   );

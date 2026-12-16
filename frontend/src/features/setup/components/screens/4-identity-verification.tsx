@@ -1,22 +1,26 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowRight, ShieldAlert, BadgeCheck } from 'lucide-react'
-import { IdentityVerificationService } from '../../services/identity.service'
+import { BadgeCheck, ShieldAlert } from 'lucide-react'
+import { SettingsService } from '@/features/settings/services/settings.service'
+import { errorMessage } from '@/services/api'
 
 export function IdentityVerificationScreen({ onNext }: { onNext: () => void }) {
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
   const [pan, setPan] = useState('')
   const [aadhaar, setAadhaar] = useState('')
 
   const handleVerify = async () => {
     if (!pan || !aadhaar) return
     setLoading(true)
+    setError('')
     try {
-      await IdentityVerificationService.verifyIdentity('user_123', pan, aadhaar)
+      await SettingsService.verifyIdentity('PAN', pan)
+      await SettingsService.verifyIdentity('AADHAAR', aadhaar)
       onNext()
-    } catch (e) {
-      console.error(e)
+    } catch (err) {
+      setError(errorMessage(err))
     } finally {
       setLoading(false)
     }
@@ -33,7 +37,7 @@ export function IdentityVerificationScreen({ onNext }: { onNext: () => void }) {
       <div className="bg-primary/5 border border-primary/20 rounded-2xl p-4 flex gap-3 items-start max-w-md mx-auto">
         <ShieldAlert className="size-5 text-primary shrink-0 mt-0.5" />
         <p className="text-sm text-foreground/90 leading-relaxed">
-          Identity verification protects lenders and borrowers by reducing fraud. We do not store your raw documents.
+          Identity verification protects lenders and borrowers by reducing fraud. This is a sandbox check: only the format is checked and only the last four characters are kept. Use test values, not your real PAN or Aadhaar.
         </p>
       </div>
 
@@ -63,14 +67,22 @@ export function IdentityVerificationScreen({ onNext }: { onNext: () => void }) {
         </div>
       </div>
 
+      {error && <p className="mx-auto max-w-md text-center text-sm font-medium text-destructive">{error}</p>}
+
       <div className="pt-6 flex flex-col gap-3 items-center">
         <button
           onClick={handleVerify}
           disabled={loading || pan.length < 10 || aadhaar.length < 12}
           className="flex items-center justify-center gap-2 w-full max-w-sm rounded-full bg-primary px-6 py-4 text-base font-medium text-primary-foreground transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
         >
-          {loading ? 'Verifying with UIDAI...' : 'Verify Identity'}
+          {loading ? 'Checking...' : 'Verify Identity'}
           {!loading && <BadgeCheck className="size-4" />}
+        </button>
+        <button
+          onClick={onNext}
+          className="text-sm text-muted-foreground hover:text-foreground transition-colors font-medium py-2"
+        >
+          Skip for now
         </button>
       </div>
     </div>

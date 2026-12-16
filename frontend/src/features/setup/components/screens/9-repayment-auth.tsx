@@ -2,23 +2,25 @@
 
 import { useState } from 'react'
 import { ArrowRight, RefreshCcw, ShieldCheck } from 'lucide-react'
-import { AutoPayService } from '@/features/bank-accounts/services/autopay.service'
+import { SettingsService } from '@/features/settings/services/settings.service'
+import { errorMessage } from '@/services/api'
 
 export function RepaymentAuthScreen({ onNext }: { onNext: () => void }) {
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [error, setError] = useState('')
 
   const handleSetup = async () => {
     setLoading(true)
+    setError('')
     try {
-      const init = await AutoPayService.setupAutoPay('user_123', 'upi_autopay')
-      await AutoPayService.verifyMandate('user_123', init.orderId)
+      await SettingsService.setupAutopay('upi_autopay')
       setSuccess(true)
       setTimeout(() => {
         onNext()
       }, 1500)
-    } catch (e) {
-      console.error(e)
+    } catch (err) {
+      setError(errorMessage(err))
       setLoading(false)
     }
   }
@@ -30,7 +32,7 @@ export function RepaymentAuthScreen({ onNext }: { onNext: () => void }) {
           <ShieldCheck className="size-10" />
         </div>
         <h2 className="text-3xl font-serif font-semibold tracking-tight">AutoPay Configured</h2>
-        <p className="text-muted-foreground text-lg max-w-sm">Your repayment authorization is active and secure.</p>
+        <p className="text-muted-foreground text-lg max-w-sm">Your sandbox repayment authorization is active. No real bank mandate was created.</p>
       </div>
     )
   }
@@ -63,6 +65,7 @@ export function RepaymentAuthScreen({ onNext }: { onNext: () => void }) {
       </div>
 
       <div className="pt-4 flex flex-col gap-3 items-center w-full max-w-sm mx-auto">
+        {error && <p className="text-sm font-medium text-destructive">{error}</p>}
         <button
           onClick={handleSetup}
           disabled={loading}
@@ -70,6 +73,12 @@ export function RepaymentAuthScreen({ onNext }: { onNext: () => void }) {
         >
           {loading ? 'Setting up AutoPay...' : 'Setup AutoPay'}
           {!loading && <ArrowRight className="size-4" />}
+        </button>
+        <button
+          onClick={onNext}
+          className="text-sm text-muted-foreground hover:text-foreground transition-colors font-medium py-2"
+        >
+          Skip for now
         </button>
       </div>
     </div>

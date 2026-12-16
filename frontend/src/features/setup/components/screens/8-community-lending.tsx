@@ -1,14 +1,17 @@
 'use client'
 
 import { ArrowRight, CheckCircle2, Circle } from 'lucide-react'
+import { SettingsService } from '@/features/settings/services/settings.service'
+import { useResource } from '@/hooks/useResource'
 
 export function CommunityLendingScreen({ onNext }: { onNext: () => void }) {
+  const { data: setup, error } = useResource('setup-status', SettingsService.getSetupStatus)
   const requirements = [
-    { name: 'Verified Identity', status: 'completed' },
-    { name: 'Verified Bank Account', status: 'completed' },
-    { name: 'Digital Loan Agreement', status: 'incomplete' },
-    { name: 'AutoPay / eMandate', status: 'incomplete' },
-  ]
+    { name: 'Verified Identity', isDone: setup?.identityVerified },
+    { name: 'Verified Bank Account', isDone: setup?.bankLinked },
+    { name: 'AutoPay / eMandate', isDone: setup?.mandateActive },
+    { name: 'Digital Loan Agreement (with each loan)', isDone: false },
+  ].map(({ name, isDone }) => ({ name, status: isDone ? 'completed' : 'incomplete' }))
 
   return (
     <div className="flex flex-col space-y-8">
@@ -34,12 +37,14 @@ export function CommunityLendingScreen({ onNext }: { onNext: () => void }) {
         ))}
       </div>
 
+      {error && <p className="text-center text-sm text-destructive">{error}</p>}
+
       <div className="pt-6 w-full max-w-sm mx-auto">
         <button
           onClick={onNext}
           className="flex items-center justify-center gap-2 w-full rounded-full bg-primary px-6 py-4 text-base font-medium text-primary-foreground transition-all hover:scale-[1.02] active:scale-[0.98]"
         >
-          Complete Setup
+          Continue
           <ArrowRight className="size-4" />
         </button>
       </div>

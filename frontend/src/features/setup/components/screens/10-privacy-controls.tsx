@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { ArrowRight, ToggleLeft, ToggleRight } from 'lucide-react'
-import { ConsentService } from '../../services/consent.service'
+import { SettingsService } from '@/features/settings/services/settings.service'
+import { errorMessage } from '@/services/api'
 
 const PRIVACY_SETTINGS = [
   { id: 'financialInsights', name: 'Financial Insights', defaultState: true },
@@ -16,6 +17,7 @@ const PRIVACY_SETTINGS = [
 
 export function PrivacyControlsScreen({ onNext }: { onNext: () => void }) {
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
   const [preferences, setPreferences] = useState<Record<string, boolean>>(
     Object.fromEntries(PRIVACY_SETTINGS.map(s => [s.id, s.defaultState]))
   )
@@ -26,9 +28,17 @@ export function PrivacyControlsScreen({ onNext }: { onNext: () => void }) {
 
   const handleSave = async () => {
     setLoading(true)
+    setError('')
     try {
-      await ConsentService.updatePrivacyPreferences('user_123', preferences)
+      await SettingsService.updatePreferences({
+        permissions: preferences,
+        // The assistant reads a member's figures only while this is on
+        privacy: { personalisedAssistant: preferences.aiSpendingAnalysis },
+        notifications: { email: preferences.marketingEmails },
+      })
       onNext()
+    } catch (err) {
+      setError(errorMessage(err))
     } finally {
       setLoading(false)
     }
@@ -59,6 +69,8 @@ export function PrivacyControlsScreen({ onNext }: { onNext: () => void }) {
           </div>
         ))}
       </div>
+
+      {error && <p className="text-center text-sm font-medium text-destructive">{error}</p>}
 
       <div className="pt-4 w-full max-w-sm mx-auto">
         <button

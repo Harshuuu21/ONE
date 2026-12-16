@@ -15,6 +15,7 @@ import { RepaymentAuthScreen } from './screens/9-repayment-auth'
 import { PrivacyControlsScreen } from './screens/10-privacy-controls'
 import { SetupCompleteScreen } from './screens/12-setup-complete'
 import { PasskeyRegistration } from '@/features/authentication/components/PasskeyRegistration'
+import { errorMessage } from '@/services/api'
 import { PasskeyApi } from '@/features/authentication/services/passkeyApi'
 
 type SetupStep =
@@ -46,6 +47,7 @@ const STEPS: SetupStep[] = [
 
 export function SetupFlow() {
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
+  const [passkeyError, setPasskeyError] = useState<string | null>(null)
   const router = useRouter()
 
   const currentStep = STEPS[currentStepIndex]
@@ -85,13 +87,14 @@ export function SetupFlow() {
           <PasskeyRegistration
             onRegister={async (deviceName) => {
               try {
-                await PasskeyApi.registerPasskey(deviceName);
-              } catch (e) {
-                console.warn('Passkey registration skipped or failed:', e);
+                await PasskeyApi.registerPasskey(deviceName)
+                router.push('/dashboard')
+              } catch (error) {
+                setPasskeyError(errorMessage(error))
               }
-              router.push('/dashboard');
             }}
             onSkip={() => router.push('/dashboard')}
+            error={passkeyError}
           />
         )
       default:
