@@ -38,6 +38,21 @@ export function useAuth() {
     }
   };
 
+  const demoSignIn = async (): Promise<OtpVerifyResponse> => {
+    setActionLoading(true);
+    setError(null);
+    try {
+      const response = await AuthApi.demoSignIn();
+      setUser(response.user);
+      return response;
+    } catch (err: any) {
+      setError(err.message || 'Demo sign-in failed');
+      throw err;
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   return {
     user,
     loading: loading || actionLoading,
@@ -46,6 +61,7 @@ export function useAuth() {
     clearError: () => setError(null),
     requestOtp,
     verifyOtp,
+    demoSignIn,
     logout,
   };
 }

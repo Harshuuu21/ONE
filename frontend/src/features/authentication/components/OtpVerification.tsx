@@ -167,7 +167,9 @@ export function OtpVerification({
               }}
               type="text"
               inputMode="numeric"
-              maxLength={1}
+              maxLength={6}
+              autoComplete="one-time-code"
+              onFocus={(e) => e.target.select()}
               value={digit}
               onChange={(e) => handleDigitChange(idx, e.target.value)}
               onKeyDown={(e) => handleKeyDown(idx, e)}

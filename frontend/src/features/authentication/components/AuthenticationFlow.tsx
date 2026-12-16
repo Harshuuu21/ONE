@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
 import { MobileNumberForm } from './MobileNumberForm';
 import { OtpVerification } from './OtpVerification';
@@ -10,8 +10,10 @@ import { PasskeyRegistration } from './PasskeyRegistration';
 import { RecoveryScreen } from './RecoveryScreen';
 import { useAuth } from '../hooks/useAuth';
 import { usePasskey } from '../hooks/usePasskey';
+import { useAuthContext } from '@/contexts/AuthProvider';
+import { errorMessage } from '@/services/api';
 import { AuthApi } from '../services/authApi';
-import type { AuthFlowStep, OtpVerifyResponse } from '../types';
+import type { AuthFlowStep } from '../types';
 
 interface AuthenticationFlowProps {
   initialStep?: AuthFlowStep;
@@ -19,7 +21,9 @@ interface AuthenticationFlowProps {
 
 export function AuthenticationFlow({ initialStep = 'MOBILE_INPUT' }: AuthenticationFlowProps) {
   const router = useRouter();
-  const { requestOtp, verifyOtp, loading: authLoading, error: authError, clearError } = useAuth();
+  const searchParams = useSearchParams();
+  const { setUser } = useAuthContext();
+  const { requestOtp, verifyOtp, demoSignIn, loading: authLoading, error: authError, clearError } = useAuth();
   const {
     isSupported: passkeySupported,
     loginWithPasskey,
@@ -32,86 +36,71 @@ export function AuthenticationFlow({ initialStep = 'MOBILE_INPUT' }: Authenticat
   const [step, setStep] = useState<AuthFlowStep>(initialStep);
   const [mobileNumber, setMobileNumber] = useState<string>('');
   const [devMockOtp, setDevMockOtp] = useState<string | undefined>();
-  const [verifiedResponse, setVerifiedResponse] = useState<OtpVerifyResponse | null>(null);
+  const [identifyError, setIdentifyError] = useState<string | null>(null);
 
-  // Check if browser has passkey capability
   const loading = authLoading || passkeyLoading;
-  const activeError = authError || passkeyError;
+  const activeError = authError || passkeyError || identifyError;
 
-  const handleMobileSubmit = async (mobile: string) => {
+  /** Only paths inside this app are followed. */
+  const goTo = (fallback: string) => {
+    const next = searchParams.get('next');
+    router.push(next && /^\/(?![\/\\])/.test(next) ? next : fallback);
+  };
+
+  /** Errors are already shown by the hooks; this keeps the failed action on the same screen. */
+  const attempt = async (action: () => Promise<void>) => {
     clearError();
     clearPasskeyError();
-    setMobileNumber(mobile);
-
-    // 1. Identify user to see if returning user with passkey
-    const idInfo = await AuthApi.identify(mobile);
-
-    if (idInfo.exists && idInfo.hasPasskey && passkeySupported) {
-      // Direct passkey flow for returning user!
-      setStep('PASSKEY_PROMPT');
-      return;
+    setIdentifyError(null);
+    try {
+      await action();
+    } catch (error) {
+      setIdentifyError(errorMessage(error));
     }
+  };
 
-    // 2. Otherwise request OTP
+  const sendOtp = async (mobile: string) => {
     const res = await requestOtp(mobile);
     setDevMockOtp(res.devMockOtp);
     setStep('OTP_INPUT');
   };
 
-  const handleOtpVerify = async (otp: string) => {
-    clearError();
-    const result = await verifyOtp(mobileNumber, otp);
-    setVerifiedResponse(result);
+  const handleMobileSubmit = (mobile: string) =>
+    attempt(async () => {
+      setMobileNumber(mobile);
+      const account = await AuthApi.identify(mobile);
+      if (account.hasPasskey && passkeySupported) setStep('PASSKEY_PROMPT');
+      else await sendOtp(mobile);
+    });
 
-    if (result.isNewUser) {
-      // Occupation-based personalization removed completely: proceed directly to Dashboard
-      router.push('/dashboard');
-      return;
-    }
+  const handleOtpVerify = (otp: string) =>
+    attempt(async () => {
+      const result = await verifyOtp(mobileNumber, otp);
+      if (result.nextStep === 'AA_ONBOARDING') router.push('/setup');
+      else if (!result.hasPasskey && passkeySupported) setStep('PASSKEY_REGISTER');
+      else goTo('/dashboard');
+    });
 
-    if (!result.hasPasskey && passkeySupported) {
-      // Returning user without passkey on this device &rarr; offer passkey setup
-      setStep('PASSKEY_REGISTER');
-      return;
-    }
+  const handlePasskeyLogin = () =>
+    attempt(async () => {
+      const { user } = await loginWithPasskey(mobileNumber || undefined);
+      setUser(user);
+      goTo('/dashboard');
+    });
 
-    // Returning user with passkey or unsupported browser &rarr; straight to Dashboard
-    router.push('/dashboard');
-  };
-
-  const handlePasskeyLogin = async () => {
-    clearPasskeyError();
-    try {
-      await loginWithPasskey(mobileNumber || undefined);
-      router.push('/dashboard');
-    } catch {
-      // Error handled by usePasskey
-    }
-  };
-
-  const handlePasskeyRegister = async (deviceName?: string) => {
-    clearPasskeyError();
-    try {
+  const handlePasskeyRegister = (deviceName?: string) =>
+    attempt(async () => {
       await registerPasskey(deviceName);
-      router.push('/dashboard');
-    } catch {
-      // Error handled by usePasskey
-    }
-  };
+      goTo('/dashboard');
+    });
 
-  const handleSkipPasskey = () => {
-    router.push('/dashboard');
-  };
+  const handleSkipPasskey = () => goTo('/dashboard');
 
-  const handleDemoSignIn = async () => {
-    clearError();
-    try {
-      await verifyOtp('+919511868660', '123456');
-      router.push('/dashboard');
-    } catch {
-      router.push('/dashboard');
-    }
-  };
+  const handleDemoSignIn = () =>
+    attempt(async () => {
+      await demoSignIn();
+      goTo('/dashboard');
+    });
 
   return (
     <div className="relative min-h-[90svh] flex flex-col justify-center items-center px-4 py-8">
@@ -149,7 +138,7 @@ export function AuthenticationFlow({ initialStep = 'MOBILE_INPUT' }: Authenticat
               mobileNumber={mobileNumber}
               devMockOtp={devMockOtp}
               onVerify={handleOtpVerify}
-              onResend={() => requestOtp(mobileNumber).then((r) => setDevMockOtp(r.devMockOtp))}
+              onResend={() => sendOtp(mobileNumber)}
               onChangeNumber={() => setStep('MOBILE_INPUT')}
               loading={loading}
               error={activeError}
@@ -169,13 +158,8 @@ export function AuthenticationFlow({ initialStep = 'MOBILE_INPUT' }: Authenticat
             <PasskeyLogin
               onAuthenticate={handlePasskeyLogin}
               onFallbackToOtp={async () => {
-                if (mobileNumber) {
-                  const res = await requestOtp(mobileNumber);
-                  setDevMockOtp(res.devMockOtp);
-                  setStep('OTP_INPUT');
-                } else {
-                  setStep('MOBILE_INPUT');
-                }
+                if (mobileNumber) await attempt(() => sendOtp(mobileNumber));
+                else setStep('MOBILE_INPUT');
               }}
               loading={loading}
               error={activeError}

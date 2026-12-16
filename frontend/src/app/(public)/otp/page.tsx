@@ -1,5 +1,6 @@
-import { AuthenticationFlow } from '@/features/authentication/components/AuthenticationFlow';
+import { redirect } from 'next/navigation';
 
+/** The code is entered on the login page, where the mobile number is known. */
 export default function OtpPage() {
-  return <AuthenticationFlow initialStep="OTP_INPUT" />;
+  redirect('/login');
 }
