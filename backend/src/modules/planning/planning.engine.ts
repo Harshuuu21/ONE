@@ -41,7 +41,7 @@ const decide = (
 const needsMoreData = ({ picture, policy }: Context) =>
   picture.confidence < policy.minimumConfidence || picture.monthlyIncome <= 0;
 
-const NOT_ENOUGH = 'There is not enough income and spending history to judge this yet. Link an account or add transactions.';
+const NOT_ENOUGH = 'ONE needs to see some income and spending first. This figure appears after a few weeks of tracking.';
 
 export function recommendedBudget({ picture, policy, policyVersion }: Context): BudgetPlan {
   const income = picture.monthlyIncome;

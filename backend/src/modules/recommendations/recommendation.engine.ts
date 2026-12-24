@@ -69,7 +69,7 @@ export function recommend(input: Input): RecommendationDraft[] {
       priority: 100,
       impactAmount: gap,
       actionLabel: 'See spending',
-      actionHref: '/savings',
+      actionHref: '/activity',
       reasoning: [
         `Income averages ${inr(picture.monthlyIncome)} a month.`,
         `Spending and loan payments average ${inr(picture.monthlyExpenses + picture.monthlyDebtPayments)}.`,
@@ -100,7 +100,7 @@ export function recommend(input: Input): RecommendationDraft[] {
       priority: 70,
       impactAmount: spike.extra,
       actionLabel: 'See spending',
-      actionHref: '/savings',
+      actionHref: '/activity',
       reasoning: [`The last 30 days were ${inr(spike.extra)} above your average.`],
       dedupeKey: `REDUCE_CATEGORY:${spike.category}`,
     });
@@ -149,7 +149,7 @@ export function recommend(input: Input): RecommendationDraft[] {
       priority: 45,
       impactAmount: budget.wants.difference,
       actionLabel: 'See spending',
-      actionHref: '/savings',
+      actionHref: '/activity',
       reasoning: [`Suggested: ${inr(budget.wants.recommended)}. Actual: ${inr(budget.wants.actual)}.`],
       dedupeKey: 'TRIM_WANTS',
     });

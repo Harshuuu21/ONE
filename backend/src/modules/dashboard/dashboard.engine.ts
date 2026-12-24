@@ -23,7 +23,7 @@ export function spendingPace(transactions: TxInput[], now: Date) {
 }
 
 export function headline(pace: ReturnType<typeof spendingPace>, picture: FinancialPicture): string {
-  if (picture.dataSource === 'NONE') return 'Link an account or add a transaction to get your first briefing.';
+  if (picture.dataSource === 'NONE') return 'Turn on automatic tracking or add a cash payment, and your first figures appear here.';
   const { changePercent } = pace;
   if (changePercent == null) return `You have spent ${inr(pace.current)} so far this month.`;
   if (Math.abs(changePercent) < 3) return 'Your spending matches this point last month.';

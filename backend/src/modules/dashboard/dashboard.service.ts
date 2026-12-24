@@ -2,6 +2,7 @@ import { prisma } from '../../config/database.js';
 import { DAY_MS, formatDay, istParts, startOfDay } from '../../shared/utils/dates.js';
 import { inr, num } from '../../shared/utils/money.js';
 import { categoryLabel } from '../financial-intelligence/financial-intelligence.engine.js';
+import { SafetyService } from '../community/safety.service.js';
 import { FinancialIntelligenceService } from '../financial-intelligence/financial-intelligence.service.js';
 import { PlanningService } from '../planning/planning.service.js';
 import { RecommendationService } from '../recommendations/recommendation.service.js';
@@ -21,16 +22,21 @@ const percent = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math
 export class DashboardService {
   static async briefing(userId: string) {
     const now = new Date();
-    const [{ picture, transactions }, safe, recommendations, signals, goals, trips, circle] = await Promise.all([
+    const [{ picture, transactions }, safe, recommendations, signals, goals, trips, thread] = await Promise.all([
       FinancialIntelligenceService.getPicture(userId),
       PlanningService.safeToSpend(userId),
       RecommendationService.list(userId, 4),
       FinancialIntelligenceService.listSignals(userId),
       prisma.goal.findMany({ where: { userId, isCompleted: false } }),
       prisma.trip.findMany({ where: { userId, isCompleted: false }, orderBy: { startDate: 'asc' } }),
-      prisma.community.findFirst({
-        where: { OR: [{ userId }, { members: { some: { userId } } }] },
-        orderBy: { updatedAt: 'desc' },
+      prisma.communityPost.findFirst({
+        where: {
+          hiddenAt: null,
+          authorId: { notIn: [userId, ...(await SafetyService.blockedIds(userId))] },
+          circle: { hiddenAt: null, members: { some: { userId } } },
+        },
+        include: { circle: { select: { name: true } }, _count: { select: { replies: true } } },
+        orderBy: { createdAt: 'desc' },
       }),
     ]);
 
@@ -59,8 +65,9 @@ export class DashboardService {
       upcomingTrip: trip
         ? { id: trip.id, destination: trip.destination, progress: percent(num(trip.saved), num(trip.budget)) }
         : null,
-      circle: circle
-        ? { id: circle.id, name: circle.name, progress: Math.round(num(circle.progress)), isDemo: circle.isDemo }
+      /** The newest discussion in a circle this member joined. */
+      circle: thread?.circle
+        ? { name: thread.circle.name, title: thread.title, replies: thread._count.replies, isDemo: thread.isDemo }
         : null,
       insights: [
         ...recommendations.map((r) => ({
@@ -144,7 +151,7 @@ export class DashboardService {
           title: `${r.label}, usually ${inr(r.averageAmount)}`,
           type: 'reminder' as const,
           at: r.nextExpectedDate,
-          href: '/savings',
+          href: '/activity',
         })),
       ...consents.map((c) => ({
         id: `consent-${c.id}`,
@@ -218,6 +225,8 @@ export class DashboardService {
       change: now != null && start != null ? now - start : null,
       growthPercent: now != null && start != null && start > 0 ? Math.round(((now - start) / start) * 100) : null,
       totalDebt: picture.totalDebt,
+      /** Loan payments are tracked separately, so the balance line does not include them. */
+      monthlyLoanPayments: picture.monthlyDebtPayments,
       points,
       milestones: moments
         .sort((a, b) => a.at.getTime() - b.at.getTime())

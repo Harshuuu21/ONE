@@ -151,8 +151,8 @@ export interface CommunityCatalogItem {
 export const COMMUNITY_CATALOG: CommunityCatalogItem[] = [
   {
     id: 'comm_student_circle',
-    name: 'Student Savings & Campus Micro-Pool',
-    description: 'Shared savings circles for students building semester reserves and tech funds.',
+    name: 'Students and Campus Money',
+    description: 'Students talking about allowances, part-time pay and saving for the next semester.',
     category: 'STUDENT_SAVINGS',
     memberCount: 240,
     applicableOccupationTags: ['STUDENT', 'OTHER'],
@@ -181,7 +181,7 @@ export const COMMUNITY_CATALOG: CommunityCatalogItem[] = [
   },
   {
     id: 'comm_business_expansion',
-    name: 'SME & Founders Working Capital Pool',
+    name: 'Small Business Owners',
     description: 'Peer support, commercial equipment acquisition, and liquidity buffers for entrepreneurs.',
     category: 'BUSINESS_FINANCE',
     memberCount: 195,
