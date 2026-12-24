@@ -74,7 +74,7 @@ export function LendingPool({
                       </span>
                     )}
                     {r.myContribution && r.myContribution > 0 ? (
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                      <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-medium text-primary">
                         You backed {formatCurrency(r.myContribution)}
                       </span>
                     ) : null}
@@ -115,7 +115,7 @@ export function LendingPool({
               </div>
               <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-secondary">
                 <motion.div
-                  className={`h-full rounded-full ${isFunded ? 'bg-emerald-500' : 'bg-primary'}`}
+                  className={`h-full rounded-full bg-primary`}
                   initial={{ width: 0 }}
                   animate={{ width: `${pct}%` }}
                   transition={{ duration: 0.7, ease: 'easeOut' }}
@@ -155,7 +155,7 @@ export function LendingPool({
                   </button>
                 </div>
               ) : isFunded ? (
-                <div className="flex w-full items-center justify-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 py-2.5 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                <div className="flex w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-primary/10 py-2.5 text-sm font-medium text-primary">
                   <CheckCircle2 className="size-4" />
                   <span>{FUNDED_LABELS[r.stage] ?? 'Fully Funded'}</span>
                 </div>
