@@ -12,77 +12,7 @@ export interface DemoDataStatusResponse {
     transactions: number;
     goals: number;
     loans: number;
-    communities: number;
   };
-}
-
-export interface DemoTransaction {
-  id: string;
-  userId?: string;
-  transactionRef: string;
-  title: string;
-  merchant: string;
-  amount: number;
-  category: string;
-  type: 'INCOME' | 'EXPENSE';
-  paymentMethod: 'UPI' | 'CARD' | 'BANK_TRANSFER' | 'CASH';
-  date: string | Date;
-  status: 'COMPLETED' | 'PENDING' | 'FAILED';
-  note?: string;
-  isDemo: boolean;
-}
-
-export interface DemoGoal {
-  id: string;
-  userId?: string;
-  title: string;
-  description?: string;
-  targetAmount: number;
-  currentAmount: number;
-  category: string;
-  deadline?: string | Date;
-  status: 'IN_PROGRESS' | 'COMPLETED';
-  progressPercentage: number;
-  isDemo: boolean;
-}
-
-export interface DemoLoan {
-  id: string;
-  type: 'PERSONAL' | 'EDUCATION' | 'VEHICLE' | 'BUSINESS' | 'HOME';
-  lenderName: string;
-  principal: number;
-  interestRate: number;
-  tenureMonths: number;
-  monthlyEmi: number;
-  startDate: string | Date;
-  endDate: string | Date;
-  outstandingBalance: number;
-  nextPaymentDate?: string | Date | null;
-  status: 'ACTIVE' | 'REPAID' | 'DEFAULTED';
-  isDemo: boolean;
-  repayments?: any[];
-}
-
-export interface DemoCommunity {
-  id: string;
-  name: string;
-  description: string;
-  category: string;
-  adminName: string;
-  memberCount: number;
-  membersSnapshot: Array<{
-    id: string;
-    name: string;
-    avatar: string;
-    role: string;
-    totalContributed: number;
-  }>;
-  sharedGoal: string;
-  targetAmount: number;
-  totalContributions: number;
-  progress: number;
-  isDemo: boolean;
-  contributions?: any[];
 }
 
 export interface DemoDataSummaryResponse {
@@ -105,17 +35,7 @@ export interface DemoDataSummaryResponse {
     activeLoansCount: number;
     totalLoanDebt: number;
     monthlyEmiTotal: number;
-    communitiesCount: number;
   };
-  topCategories: Array<{
-    category: string;
-    totalSpent: number;
-    percentage: number;
-  }>;
-  goals: DemoGoal[];
-  loans: DemoLoan[];
-  communities: DemoCommunity[];
-  recentTransactions: DemoTransaction[];
 }
 
 export const DemoDataService = {

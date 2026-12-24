@@ -1,6 +1,12 @@
-/** The only place the app talks to the ONE backend. Sign-in lives in httpOnly cookies, never in JavaScript. */
+import { IS_MOBILE_APP, type NativeSession } from '@/lib/native';
+import { authHeaders, loadSession, refreshBody, startSession } from './session';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+/** The only place the app talks to the ONE backend. `session.ts` decides how a request is signed in. */
+
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+
+/** The Android app signs in with a header, so a cookie must never get a say. */
+const CREDENTIALS: RequestCredentials = IS_MOBILE_APP ? 'omit' : 'include';
 
 /** Fired after a successful change, so screens on display reload what they show. */
 export const DATA_CHANGED = 'one-data-changed';
@@ -32,8 +38,17 @@ let refreshing: Promise<boolean> | null = null;
 
 /** One refresh at a time: refresh tokens rotate, so parallel refreshes would end the session. */
 function refreshSession(): Promise<boolean> {
-  refreshing ??= fetch(`${API_BASE}/auth/refresh`, { method: 'POST', credentials: 'include' })
-    .then((r) => r.ok)
+  refreshing ??= fetch(`${API_BASE}/auth/refresh`, {
+    method: 'POST',
+    credentials: CREDENTIALS,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(refreshBody()),
+  })
+    .then(async (r) => {
+      if (!r.ok) return false;
+      await startSession(((await r.json()) as { data: NativeSession }).data);
+      return true;
+    })
     .catch(() => false)
     .finally(() => {
       refreshing = null;
@@ -50,11 +65,13 @@ function buildUrl(path: string, query: Query = {}) {
 }
 
 async function request<T>(method: Method, path: string, body?: unknown, options: Options = {}): Promise<T> {
+  await loadSession();
   const send = () =>
     fetch(buildUrl(path, options.query), {
       method,
-      credentials: 'include',
+      credentials: CREDENTIALS,
       headers: {
+        ...authHeaders(),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}),
       },

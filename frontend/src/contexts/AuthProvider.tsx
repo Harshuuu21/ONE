@@ -2,8 +2,9 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { AuthUser } from '@/features/authentication/types';
-import { AuthApi, hasSignedInHint, markSignedIn } from '@/features/authentication/services/authApi';
+import { AuthApi } from '@/features/authentication/services/authApi';
 import { ApiError, SESSION_ENDED } from '@/services/api';
+import { endSession, hasSession } from '@/services/session';
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -30,7 +31,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [connectionError, setConnectionError] = useState<string | null>(null);
 
   const refreshUser = useCallback(async () => {
-    if (!hasSignedInHint()) {
+    if (!(await hasSession())) {
       setLoading(false);
       return;
     }
@@ -51,13 +52,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const endSession = () => {
-      markSignedIn(false);
+    const onSessionEnded = () => {
+      void endSession();
       setUser(null);
     };
-    window.addEventListener(SESSION_ENDED, endSession);
+    window.addEventListener(SESSION_ENDED, onSessionEnded);
     refreshUser();
-    return () => window.removeEventListener(SESSION_ENDED, endSession);
+    return () => window.removeEventListener(SESSION_ENDED, onSessionEnded);
   }, [refreshUser]);
 
   const logout = async () => {
