@@ -1,6 +1,6 @@
 # API reference
 
-Base URL: `http://localhost:5000/api`. Sign-in sets httpOnly cookies; a `Bearer` access token also works. The member is always taken from the session, never from the request.
+Base URL: `http://localhost:5000/api`. The website signs in with httpOnly cookies. The Android app sends a `Bearer` access token and passes its refresh token in the body. The member is always taken from the session, never from the request.
 
 Success: `{ "success": true, "message": "...", "data": ... }`
 Failure: `{ "success": false, "message": "...", "correlationId": "..." }`, with `errors` or `details` when useful.
@@ -12,10 +12,10 @@ Send `X-Correlation-ID` to follow a request through the logs, events and audit t
 | Route | Purpose |
 | --- | --- |
 | `POST /auth/identify`, `/auth/otp/request`, `/auth/otp/verify` | Mobile sign-in |
-| `POST /auth/refresh`, `/auth/logout`, `/auth/logout-all` | Session lifecycle |
+| `POST /auth/refresh`, `/auth/logout`, `/auth/logout-all` | Session lifecycle. `logout-all` also stops tracking on every phone |
 | `GET /auth/sessions` | Signed-in devices |
 | `/auth/passkey` | Register, sign in with, list and remove passkeys |
-| `GET, PATCH, DELETE /users/profile` | Profile. Delete needs `{ "confirm": "DELETE" }` |
+| `GET, PATCH, DELETE /users/profile` | Profile, nickname and accepting the terms. Delete needs `{ "confirm": "DELETE" }` |
 | `GET /settings/setup-status`, `POST /settings/setup-status/complete` | What setup has really been finished |
 | `GET, PATCH /settings/preferences` | Notifications, privacy and permissions |
 | `GET, POST /settings/identity` | Sandbox identity check. Only a masked value is stored |
@@ -42,6 +42,17 @@ Send `X-Correlation-ID` to follow a request through the logs, events and audit t
 | `GET /categorization/categories`, `POST /categorization/classify`, `/batch-classify`, `/override` | Categorisation |
 | `GET /demo-data/status`, `/demo-data/summary`, `POST /demo-data/initialize`, `/demo-data/reset`, `DELETE /demo-data` | Labelled sample data (sandbox) |
 
+## Automatic tracking and cash
+
+| Route | Purpose |
+| --- | --- |
+| `POST /capture/devices`, `DELETE /capture/devices/:id` | Connect or remove a phone, by its id or install id. Connecting returns a `cap_` token that can only send payments |
+| `POST /capture/payments` | Up to 50 payments a phone found. Needs the `cap_` token. Sending the same `eventId` again changes nothing |
+| `GET /capture/status` | Connected phones, last alert, and foreign payments that still need a rupee amount |
+| `GET /cash`, `POST /cash/count` | Cash in hand, and correcting it after counting |
+
+Only figures are accepted: amount, time, method, shop, reference and the last digits of the account. The text of a message is never sent.
+
 ## Engines
 
 | Route | Purpose |
@@ -61,7 +72,8 @@ Send `X-Correlation-ID` to follow a request through the logs, events and audit t
 | `GET /goals`, `POST /goals` **K**, `GET, PATCH, DELETE /goals/:id`, `POST /goals/:id/contribute` **K**, `POST /goals/regenerate` | Goals |
 | `GET /trips`, `/trips/suggestions`, `POST /trips` **K**, `PATCH, DELETE /trips/:id`, `POST /trips/:id/fund` **K**, `/trips/:id/expenses` **K** | Trips |
 | `GET /community/overview`, `/community/leaderboard` | Community home |
-| `/community/posts`, `/community/groups`, `/community/circles` | Posts and replies, groups and threads, savings circles |
+| `/community/posts`, `/community/circles` | Posts and replies; circles with their threads |
+| `POST /community/rules/accept`, `/community/reports`, `GET /community/blocks`, `POST, DELETE /community/blocks/:userId` | Rules, reporting and blocking |
 | `GET /lending`, `/lending/summary`, `/lending/limit`, `/lending/:id`, `POST /lending` **K**, `POST /lending/:id/contribute` **K** | Sandbox lending |
 | `POST /lending/:id/accept`, `/repay`, `/dispute`, `DELETE /lending/:id` | Loan lifecycle. `repay` takes `idempotencyKey` in the body |
 | `GET, POST, DELETE /assistant/messages` | Assistant |
@@ -77,6 +89,7 @@ These need the `ADMIN` role: `npm run admin:grant -- <mobile number>`.
 | `GET /feature-flags`, `PUT /feature-flags/:key` | Switch features on or off |
 | `GET /policies`, `/policies/:key`, `POST /policies/:key` | Policy history and new versions |
 | `POST /lending/:id/resolve` | Settle a dispute |
+| `GET /community/reports`, `POST /community/reports/:id/resolve` | Reported posts and replies |
 | `GET /admin/events`, `/admin/events/summary`, `POST /admin/events/deliveries/:id/replay` | Events and the dead letter queue |
 | `GET /admin/audit` | Audit trail |
 
