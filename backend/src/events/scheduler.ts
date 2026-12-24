@@ -1,7 +1,8 @@
 import { prisma } from '../config/database.js';
 import { createLogger } from '../shared/utils/logger.js';
-import { dayKey } from '../shared/utils/dates.js';
+import { DAY_MS, dayKey } from '../shared/utils/dates.js';
 import { FinancialIntelligenceService } from '../modules/financial-intelligence/financial-intelligence.service.js';
+import { BankAccountsService } from '../modules/bank-accounts/bank-accounts.service.js';
 import { LendingService } from '../modules/lending/lending.service.js';
 
 const log = createLogger('scheduler');
@@ -24,9 +25,31 @@ async function refreshDailySnapshots(now = new Date()) {
   }
 }
 
+/**
+ * Fetches linked accounts once a day. Alerts cover the minutes in between, and Account
+ * Aggregator rules limit how often a consent may be used.
+ */
+async function syncBanksDaily(now = new Date()) {
+  const due = await prisma.user.findMany({
+    where: {
+      consents: { some: { status: 'APPROVED', validUntil: { gt: now } } },
+      linkedBankAccounts: {
+        some: { status: 'LINKED', OR: [{ lastSyncedAt: null }, { lastSyncedAt: { lt: new Date(now.getTime() - DAY_MS) } }] },
+      },
+    },
+    select: { id: true },
+  });
+  for (const { id } of due) {
+    await BankAccountsService.sync(id).catch((error: Error) =>
+      log.error('Daily bank sync failed', { userId: id, error: error.message })
+    );
+  }
+}
+
 /** Runs the recurring jobs. Each one is safe to run twice, so a restart never does harm. */
 export async function runScheduledJobs() {
   await LendingService.processOverdue();
+  await syncBanksDaily();
   await refreshDailySnapshots();
 }
 

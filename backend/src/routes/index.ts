@@ -23,6 +23,8 @@ import reputationRoutes from '../modules/reputation/reputation.routes.js';
 import searchRoutes from '../modules/search/search.routes.js';
 import settingsRoutes from '../modules/settings/settings.routes.js';
 import spendingRoutes from '../modules/spending-analytics/spending.routes.js';
+import captureRoutes from '../modules/capture/capture.routes.js';
+import cashRoutes from '../modules/cash/cash.routes.js';
 import categorizationRoutes from '../modules/spending-categorization/spending-categorization.routes.js';
 import transactionRoutes from '../modules/transactions/transaction.routes.js';
 import tripRoutes from '../modules/trips/trip.routes.js';
@@ -44,6 +46,8 @@ router.use('/accounts', accountRoutes);
 
 // Money records
 router.use('/transactions', transactionRoutes);
+router.use('/capture', captureRoutes);
+router.use('/cash', cashRoutes);
 router.use('/categorization', categorizationRoutes);
 router.use('/spending', spendingRoutes);
 router.use('/demo-data', demoDataRoutes);
