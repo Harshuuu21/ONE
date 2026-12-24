@@ -1,12 +1,13 @@
 import { prisma } from '../../config/database.js';
 import { formatDay } from '../../shared/utils/dates.js';
 import { inr, num } from '../../shared/utils/money.js';
+import { SafetyService } from '../community/safety.service.js';
 
 const PER_TYPE = 5;
 
 export interface SearchResult {
   id: string;
-  type: 'TRANSACTION' | 'GOAL' | 'TRIP' | 'POST' | 'GROUP';
+  type: 'TRANSACTION' | 'GOAL' | 'TRIP' | 'POST' | 'CIRCLE';
   title: string;
   subtitle: string;
   href: string;
@@ -17,7 +18,8 @@ export class SearchService {
   static async search(userId: string, q: string): Promise<SearchResult[]> {
     const contains = { contains: q, mode: 'insensitive' as const };
     const take = PER_TYPE;
-    const [transactions, goals, trips, posts, groups] = await Promise.all([
+    const blocked = await SafetyService.blockedIds(userId);
+    const [transactions, goals, trips, posts, circles] = await Promise.all([
       prisma.transaction.findMany({
         where: { userId, OR: [{ title: contains }, { merchant: contains }, { category: contains }, { note: contains }] },
         orderBy: { date: 'desc' },
@@ -26,11 +28,11 @@ export class SearchService {
       prisma.goal.findMany({ where: { userId, OR: [{ title: contains }, { category: contains }] }, take }),
       prisma.trip.findMany({ where: { userId, destination: contains }, take }),
       prisma.communityPost.findMany({
-        where: { groupId: null, OR: [{ title: contains }, { content: contains }] },
+        where: { circleId: null, hiddenAt: null, authorId: { notIn: blocked }, OR: [{ title: contains }, { content: contains }] },
         orderBy: { createdAt: 'desc' },
         take,
       }),
-      prisma.interestGroup.findMany({ where: { OR: [{ name: contains }, { topic: contains }] }, take }),
+      prisma.circle.findMany({ where: { hiddenAt: null, OR: [{ name: contains }, { topic: contains }] }, take }),
     ]);
     return [
       ...goals.map((g) => ({
@@ -52,10 +54,10 @@ export class SearchService {
         type: 'TRANSACTION' as const,
         title: t.merchant ?? t.title,
         subtitle: `${t.type === 'INCOME' ? '+' : '−'}${inr(num(t.amount))} on ${formatDay(t.date)}${t.isDemo ? ' (Demo)' : ''}`,
-        href: '/savings',
+        href: '/activity',
       })),
       ...posts.map((p) => ({ id: p.id, type: 'POST' as const, title: p.title, subtitle: p.topic, href: '/community' })),
-      ...groups.map((g) => ({ id: g.id, type: 'GROUP' as const, title: g.name, subtitle: g.topic, href: '/community' })),
+      ...circles.map((c) => ({ id: c.id, type: 'CIRCLE' as const, title: c.name, subtitle: c.topic, href: '/community' })),
     ];
   }
 }

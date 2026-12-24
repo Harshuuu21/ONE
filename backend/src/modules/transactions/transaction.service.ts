@@ -17,6 +17,7 @@ const include = {
 const serialize = (t: Prisma.TransactionGetPayload<{ include: typeof include }>) => ({
   ...t,
   amount: num(t.amount),
+  originalAmount: t.originalAmount == null ? null : num(t.originalAmount),
   confidenceScore: t.confidenceScore == null ? null : num(t.confidenceScore),
 });
 
@@ -26,6 +27,7 @@ export class TransactionService {
       userId,
       type: filter.type,
       category: filter.category,
+      paymentMethod: filter.method,
       date: {
         gte: filter.from ? new Date(filter.from) : undefined,
         lte: filter.to ? new Date(filter.to) : undefined,
@@ -68,7 +70,7 @@ export class TransactionService {
           amount: input.amount,
           category,
           type: input.type,
-          source: 'MANUAL',
+          source: input.source,
           merchant: merchantName,
           merchantName,
           normalizedMerchantName: classification.normalizedMerchantName,
@@ -120,6 +122,8 @@ export class TransactionService {
           ...input,
           category,
           date: input.date ? new Date(input.date) : undefined,
+          // A foreign payment is settled once its rupee amount is known
+          ...(input.amount && current.originalCurrency && current.status === 'PENDING' && { status: 'COMPLETED' }),
           ...(category && category !== current.category && {
             isManuallyCorrected: true,
             correctionTimestamp: new Date(),
