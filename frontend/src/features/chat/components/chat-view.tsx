@@ -13,7 +13,7 @@ import { ChatService, type ChatMessage } from '../services/chat.service'
 const WELCOME: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
-  content: 'Hello. Ask about your linked account balances, safe spending limits, savings goals, or upcoming travel plans.',
+  content: 'Hello. Ask what you spent at a shop, how much cash you have, what is due soon, or whether a plan is on track.',
   createdAt: '',
 }
 
@@ -23,7 +23,7 @@ const formatTime = (value: string) =>
 const QUICK_PROMPTS = [
   'How much can I safely spend this month?',
   'Am I on track for my trips?',
-  'Can I afford to lend ₹2,000 in the community pool?',
+  'What did I spend on food last month?',
   'Where does my money go?',
 ]
 
@@ -74,12 +74,8 @@ export function ChatView() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-14rem)] max-w-4xl mx-auto pb-4">
-      <SceneHeader
-        eyebrow="Advisor"
-        title="Financial Assistant"
-        subtitle="Ask questions across your linked accounts, goals, and cashflow."
-      />
+    <div className="flex flex-col mx-auto h-[calc(100dvh-13rem)] max-w-3xl lg:h-[calc(100dvh-8rem)]">
+      <SceneHeader title="Ask ONE" subtitle="Questions about your own money. The answers come from your records, not guesses." />
 
       {/* Messages area */}
       <div className="flex-1 overflow-y-auto space-y-4 pr-2 pt-4">
@@ -144,7 +140,7 @@ export function ChatView() {
             <button
               key={i}
               onClick={() => handleSend(prompt)}
-              className="text-xs bg-card hover:bg-secondary/80 border border-border rounded-full px-3.5 py-1.5 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5"
+              className="text-sm bg-card hover:bg-secondary/80 border border-border rounded-full min-h-10 px-3.5 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5"
             >
               <span>{prompt}</span>
               <ArrowRight className="size-3 text-muted-foreground" />
@@ -166,13 +162,16 @@ export function ChatView() {
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask ONE anything about your finances, plans, or trajectory..."
-            className="w-full rounded-2xl border border-border bg-card pl-5 pr-14 py-4 text-sm outline-none focus:border-primary shadow-sm transition-colors"
+            placeholder="Ask about your money"
+            aria-label="Ask about your money"
+            maxLength={500}
+            className="w-full rounded-2xl border border-border bg-card pl-5 pr-14 py-4 text-base outline-none focus:border-primary shadow-sm transition-colors"
           />
           <button
             type="submit"
+            aria-label="Send"
             disabled={!input.trim() || isTyping}
-            className="absolute right-2.5 flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-all hover:scale-105 disabled:opacity-40 disabled:pointer-events-none"
+            className="absolute right-1.5 flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-all hover:scale-105 disabled:opacity-40 disabled:pointer-events-none"
           >
             <Send className="size-4" />
           </button>
