@@ -55,7 +55,6 @@ export function useGoals() {
   };
 
   const handleDeleteGoal = (goalId: string) => run(goalId, () => GoalsService.deleteGoal(goalId));
-  const handleRegenerate = () => run('regenerating', GoalsService.regenerateGoals);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -101,7 +100,6 @@ export function useGoals() {
     handleContribute,
     handleUpdateGoal,
     handleDeleteGoal,
-    handleRegenerate,
     isCreateModalOpen,
     setIsCreateModalOpen,
     forecastModalGoal,
