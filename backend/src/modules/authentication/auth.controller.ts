@@ -6,6 +6,7 @@ import { AuthenticatedRequest } from '../../shared/types/index.js';
 import { sendSuccess } from '../../shared/utils/response.js';
 import { route } from '../../shared/utils/route.js';
 import { clearAuthCookies, setAuthCookies } from './auth.cookies.js';
+import { CaptureService } from '../capture/capture.service.js';
 import { AuthenticationService } from './auth.service.js';
 import { SessionService } from './services/session.service.js';
 
@@ -61,6 +62,7 @@ export class AuthenticationController {
   static async logoutAll(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
       await SessionService.revokeAllUserSessions(req.user!.id);
+      await CaptureService.revokeAllDevices(req.user!.id);
       await EventBus.publish(prisma, { type: 'security.sessions-revoked', userId: req.user!.id });
       EventBus.kick();
       clearAuthCookies(res);

@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { prisma } from '../../../config/database.js';
 import { ENV } from '../../../config/env.js';
-import { BadRequestError, ServiceUnavailableError, TooManyRequestsError } from '../../../shared/errors/index.js';
+import { BadRequestError, ForbiddenError, ServiceUnavailableError, TooManyRequestsError } from '../../../shared/errors/index.js';
 import { createLogger } from '../../../shared/utils/logger.js';
 
 const log = createLogger('otp');
@@ -13,6 +13,8 @@ export interface SendOtpResult {
   cooldownSeconds: number;
   /** Returned only in sandbox mode, where no SMS is sent. */
   devMockOtp?: string;
+  /** True in private testing, where the member already has a code of their own. */
+  usesInviteCode?: boolean;
 }
 
 export class OtpService {
@@ -35,7 +37,11 @@ export class OtpService {
 
   static async requestOtp(rawMobile: string): Promise<SendOtpResult> {
     const mobileNumber = this.normalizeMobile(rawMobile);
-    if (!ENV.SANDBOX_MODE) {
+    const inviteCode = ENV.SANDBOX_MODE ? undefined : ENV.INVITED_TESTERS.get(mobileNumber);
+    if (!ENV.SANDBOX_MODE && !inviteCode) {
+      if (ENV.INVITED_TESTERS.size > 0) {
+        throw new ForbiddenError('ONE is in private testing. This number has not been invited yet');
+      }
       // No SMS gateway is integrated yet. Failing is safer than pretending a code was sent.
       log.error('OTP requested but no SMS provider is integrated');
       throw new ServiceUnavailableError('SMS verification is not available yet');
@@ -60,7 +66,7 @@ export class OtpService {
       throw new TooManyRequestsError('Too many OTP requests for this number. Please try again after 1 hour');
     }
 
-    const otp = crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
+    const otp = inviteCode ?? crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
     await prisma.$transaction([
       prisma.otpVerification.updateMany({ where: { mobileNumber, isUsed: false }, data: { isUsed: true } }),
       prisma.otpVerification.create({
@@ -77,7 +83,7 @@ export class OtpService {
       mobileNumber,
       expiresInSeconds: ENV.OTP_EXPIRES_MINUTES * 60,
       cooldownSeconds: ENV.OTP_COOLDOWN_SECONDS,
-      devMockOtp: otp,
+      ...(inviteCode ? { usesInviteCode: true } : { devMockOtp: otp }),
     };
   }
 

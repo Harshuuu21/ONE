@@ -17,6 +17,8 @@ export const toAuthUser = (user: User) => ({
   onboardingStep: user.onboardingStep,
   reputationScore: user.reputationScore,
   reputationTitle: user.reputationTitle,
+  nickname: user.nickname,
+  termsAcceptedAt: user.termsAcceptedAt,
 });
 
 export class AuthenticationService {

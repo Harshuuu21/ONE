@@ -11,18 +11,21 @@ export class UserService {
     return { ...toAuthUser(user), avatarUrl: user.avatarUrl, createdAt: user.createdAt };
   }
 
-  static async updateProfile(userId: string, input: UpdateUserInput) {
+  static async updateProfile(userId: string, { acceptTerms, ...input }: UpdateUserInput) {
     if (input.email) {
       const owner = await prisma.user.findUnique({ where: { email: input.email }, select: { id: true } });
       if (owner && owner.id !== userId) throw new ConflictError('That email address is already in use');
     }
-    await prisma.user.update({ where: { id: userId }, data: input });
+    await prisma.user.update({
+      where: { id: userId },
+      data: { ...input, ...(acceptTerms && { termsAcceptedAt: new Date() }) },
+    });
     await AuditTrail.record({
       userId,
       action: 'PROFILE_UPDATED',
       resource: 'user',
       resourceId: userId,
-      metadata: { fields: Object.keys(input) },
+      metadata: { fields: [...Object.keys(input), ...(acceptTerms ? ['termsAcceptedAt'] : [])] },
     });
     return this.getProfile(userId);
   }
