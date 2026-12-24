@@ -14,18 +14,25 @@ See [docs/STATUS.md](docs/STATUS.md) for what works today.
 - [x] Notifications, search and the assistant
 - [x] Every screen reads from the backend. Mock data removed
 - [x] Backend tests and production builds
+- [x] Android app with automatic tracking, receipt scanning and a cash widget
+- [x] Circles as interest communities, with rules, reporting and blocking
+- [x] Shorter sign-up, new navigation and main screens
 
 ## Next
 
+- [ ] Put the server online for private testing ([steps](docs/HOSTING.md))
+- [ ] Try the Android app on real phones, with real bank messages and payment apps
 - [ ] Try passkeys on a real device
 - [ ] Try Docker Compose
-- [ ] Add a button for loan disputes
 - [ ] Add an admin screen for flags, policies and failed events
 - [ ] Add an ESLint configuration (`npm run lint` has nothing to run with)
 - [ ] Calibrate the provisional weights against real outcomes
 
 ## Needs an outside provider
 
+- [ ] Google Play approval for reading messages
+- [ ] A lawyer's review of the terms and privacy pages
+- [ ] A Mac and an Apple account for an iPhone version
 - [ ] SMS for sign-in codes
 - [ ] A licensed Account Aggregator
 - [ ] KYC for PAN and Aadhaar
