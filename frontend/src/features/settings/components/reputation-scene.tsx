@@ -7,7 +7,6 @@ import { useAuthContext } from '@/contexts/AuthProvider'
 import { useResource } from '@/hooks/useResource'
 import { SettingsService } from '../services/settings.service'
 import { ProgressRing } from '@/components/common/progress-ring'
-import { SceneHeader } from '@/components/common/scene-header'
 
 type Tab = 'reputation' | 'achievements' | 'history'
 
@@ -22,7 +21,7 @@ export function ReputationScene() {
   }
 
   return (
-    <div className="pb-20">
+    <div className="space-y-1">
       <div className="mb-6 flex items-center gap-4">
         <div className="flex size-16 items-center justify-center rounded-full bg-secondary text-xl font-medium text-secondary-foreground">
           {name.charAt(0)}
@@ -62,11 +61,9 @@ export function ReputationScene() {
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2 }}
           >
-            <SceneHeader
-              eyebrow="Financial reputation"
-              title="An identity you're proud of."
-              subtitle="Not a credit score. A living reflection of how consistently, reliably, and generously you handle money."
-            />
+            <p className="mb-5 text-sm leading-relaxed text-muted-foreground">
+              This is not a credit score and no bank sees it. It grows when you finish goals and help others.
+            </p>
 
             {/* hero score */}
             <div className="relative overflow-hidden rounded-3xl border border-border bg-card p-8 text-center mb-6">
@@ -167,7 +164,7 @@ export function ReputationScene() {
             <h3 className="font-serif text-xl font-medium">What changed your score</h3>
             {reputation.history.length === 0 ? (
               <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
-                Nothing yet. Finishing goals, helping members and repaying on time will show up here.
+                Nothing yet. Finishing goals and helping others will show up here.
               </p>
             ) : (
               <div className="divide-y divide-border/50 rounded-2xl border border-border bg-card px-5">

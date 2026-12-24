@@ -10,8 +10,7 @@ const CATEGORIES: { id: NotificationCategory; name: string; note: string }[] = [
   { id: 'FINANCE', name: 'Money and banks', note: 'Unusual spending, bills, balances and data sharing' },
   { id: 'GOALS', name: 'Goals', note: 'Milestones and goals falling behind' },
   { id: 'TRIPS', name: 'Trips', note: 'Budgets and funding' },
-  { id: 'COMMUNITY', name: 'Community', note: 'Replies, groups and savings circles' },
-  { id: 'LENDING', name: 'Lending', note: 'Funding, repayments and due dates' },
+  { id: 'COMMUNITY', name: 'Circles', note: 'Replies to your questions and posts' },
 ];
 
 function Toggle({ name, note, isOn, onChange }: { name: string; note: string; isOn: boolean; onChange: () => void }) {
@@ -64,7 +63,7 @@ export function NotificationSettings() {
         ))}
       </div>
       <p className="text-xs text-muted-foreground">
-        Notifications appear inside ONE. Overdue repayments and security alerts are always shown.
+        Notifications appear inside ONE. Security alerts are always shown.
       </p>
       <div className="divide-y divide-border rounded-2xl border border-border bg-background">
         <Toggle
@@ -75,7 +74,7 @@ export function NotificationSettings() {
         />
         <Toggle
           name="Show me on the leaderboard"
-          note="Other members can see your name and reputation"
+          note="Others see your community name and score, never your money"
           isOn={privacy.showOnLeaderboard}
           onChange={() => save({ privacy: { showOnLeaderboard: !privacy.showOnLeaderboard } })}
         />

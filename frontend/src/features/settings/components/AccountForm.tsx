@@ -2,15 +2,14 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { FIELD, LABEL, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ui/controls';
 import { useAuthContext } from '@/contexts/AuthProvider';
 import { AuthApi } from '@/features/authentication/services/authApi';
 import { errorMessage } from '@/services/api';
 
-const INPUT = 'mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary';
-
-/** Name, email, sign out and account deletion. */
+/** Name, email and account deletion. */
 export function AccountForm() {
-  const { user, setUser, logout } = useAuthContext();
+  const { user, setUser } = useAuthContext();
   const router = useRouter();
   const [name, setName] = useState([user?.firstName, user?.lastName].filter(Boolean).join(' '));
   const [email, setEmail] = useState(user?.email ?? '');
@@ -37,15 +36,9 @@ export function AccountForm() {
     const [firstName, ...rest] = name.trim().split(/\s+/);
     return run(async () => {
       setUser(await AuthApi.updateProfile({ firstName, lastName: rest.join(' '), email: email.trim() || undefined }));
-      return 'Profile saved.';
+      return 'Saved.';
     });
   };
-
-  const signOut = () =>
-    run(async () => {
-      await logout();
-      router.push('/login');
-    });
 
   const remove = () =>
     run(async () => {
@@ -55,84 +48,60 @@ export function AccountForm() {
     });
 
   return (
-    <div className="space-y-6">
-      <form onSubmit={save} className="space-y-4">
-        <label className="block text-xs font-medium text-muted-foreground">
-          Name
-          <input value={name} onChange={(e) => setName(e.target.value)} required className={`${INPUT} text-foreground`} />
+    <div className="space-y-8">
+      <form onSubmit={save} className="space-y-4 rounded-3xl border border-border bg-card p-5">
+        <label className="block">
+          <span className={LABEL}>Name</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} className={FIELD} />
         </label>
-        <label className="block text-xs font-medium text-muted-foreground">
-          Email
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Optional"
-            className={`${INPUT} text-foreground`}
-          />
+        <label className="block">
+          <span className={LABEL}>Email (optional)</span>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={FIELD} />
         </label>
-        <button
-          disabled={busy || !name.trim()}
-          className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-        >
-          {busy ? 'Saving...' : 'Save Changes'}
+        <button disabled={busy || !name.trim()} className={PRIMARY_BUTTON}>
+          {busy ? 'Saving...' : 'Save'}
         </button>
+        {message && (
+          <p role="status" className={`text-sm ${message.isError ? 'text-destructive' : 'text-primary'}`}>
+            {message.text}
+          </p>
+        )}
       </form>
 
-      {message && (
-        <p className={`text-sm ${message.isError ? 'text-destructive' : 'text-primary'}`}>{message.text}</p>
-      )}
-
-      <div>
-        <p className="text-sm font-medium">Session &amp; Access</p>
-        <button
-          type="button"
-          onClick={signOut}
-          disabled={busy}
-          className="mt-2 mr-2 rounded-xl border border-primary bg-primary/5 px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
-        >
-          Log Out
-        </button>
-        <button
-          type="button"
-          onClick={() => setIsDeleting(true)}
-          disabled={busy}
-          className="mt-2 rounded-xl border border-destructive bg-destructive/5 px-4 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
-        >
-          Delete Account
-        </button>
-        {isDeleting && (
-          <div className="mt-4 space-y-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
-            <p className="text-sm">
-              This permanently erases your account, goals, trips, transactions and posts. It cannot be undone. Type DELETE to
-              confirm.
-            </p>
+      <section className="rounded-3xl border border-destructive/30 p-5">
+        <h2 className="font-medium">Delete your account</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+          Your payments, goals, trips and posts are erased for good. This cannot be undone.
+        </p>
+        {isDeleting ? (
+          <div className="mt-4 space-y-3">
             <input
               value={confirmation}
               onChange={(e) => setConfirmation(e.target.value)}
+              placeholder="Type DELETE"
               aria-label="Type DELETE to confirm"
-              className={INPUT}
+              className={FIELD}
             />
             <div className="flex gap-2">
+              <button type="button" onClick={() => setIsDeleting(false)} className={`${SECONDARY_BUTTON} flex-1`}>
+                Keep it
+              </button>
               <button
                 type="button"
                 onClick={remove}
                 disabled={busy || confirmation !== 'DELETE'}
-                className="rounded-xl bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground disabled:opacity-40"
+                className={`${PRIMARY_BUTTON} flex-1 bg-destructive`}
               >
-                Delete permanently
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsDeleting(false)}
-                className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-              >
-                Cancel
+                Delete for good
               </button>
             </div>
           </div>
+        ) : (
+          <button type="button" onClick={() => setIsDeleting(true)} className={`${SECONDARY_BUTTON} mt-4 text-destructive`}>
+            Delete account
+          </button>
         )}
-      </div>
+      </section>
     </div>
   );
 }
