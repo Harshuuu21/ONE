@@ -13,7 +13,7 @@ export function LeaderboardSection({ data }: { data: LeaderboardData }) {
             Rank #{data.myRank} · Top {data.myPercentile}% of your community
           </p>
           <p className="text-sm text-muted-foreground">
-            Your reputation score ({data.myScore}) grows as you back peers, contribute to circles, and share helpful insights.
+            Your reputation score ({data.myScore}) grows as you help others and finish your goals.
           </p>
         </div>
       </div>

@@ -1,12 +1,15 @@
 import { api } from '@/services/api';
 import type {
+  BlockedMember,
+  Circle,
   CommunityOverview,
   CreateBorrowRequestPayload,
   CreateCirclePayload,
-  CreateGroupPayload,
-  CreateGroupThreadPayload,
   CreatePostPayload,
-  InterestGroup,
+  CreateThreadPayload,
+  ModerationItem,
+  ReportReason,
+  SafetyTarget,
 } from '../types';
 
 export const CommunityService = {
@@ -17,20 +20,32 @@ export const CommunityService = {
   addReply: (postId: string, content: string) => api.post(`/community/posts/${postId}/replies`, { content }),
   deletePost: (postId: string) => api.delete(`/community/posts/${postId}`),
 
-  createCircle: (input: CreateCirclePayload) => api.post('/community/circles', input),
+  createCircle: (input: CreateCirclePayload) => api.post<Circle>('/community/circles', input),
   toggleJoinCircle: (circleId: string) => api.post(`/community/circles/${circleId}/join`),
-  contributeToCircle: (circleId: string, amount: number, note?: string) =>
-    api.post(`/community/circles/${circleId}/contribute`, { amount, note }),
+  createThread: (circleId: string, input: CreateThreadPayload) =>
+    api.post(`/community/circles/${circleId}/threads`, input),
+  toggleThreadHelpful: (circleId: string, threadId: string) =>
+    api.post(`/community/circles/${circleId}/threads/${threadId}/helpful`),
+  addThreadReply: (circleId: string, threadId: string, content: string) =>
+    api.post(`/community/circles/${circleId}/threads/${threadId}/replies`, { content }),
+  deleteThread: (circleId: string, threadId: string) => api.delete(`/community/circles/${circleId}/threads/${threadId}`),
+};
 
-  createGroup: (input: CreateGroupPayload) => api.post<InterestGroup>('/community/groups', input),
-  toggleJoinGroup: (groupId: string) => api.post(`/community/groups/${groupId}/join`),
-  createGroupThread: (groupId: string, input: CreateGroupThreadPayload) =>
-    api.post(`/community/groups/${groupId}/threads`, input),
-  toggleThreadHelpful: (groupId: string, threadId: string) =>
-    api.post(`/community/groups/${groupId}/threads/${threadId}/helpful`),
-  addThreadReply: (groupId: string, threadId: string, content: string) =>
-    api.post(`/community/groups/${groupId}/threads/${threadId}/replies`, { content }),
-  deleteThread: (groupId: string, threadId: string) => api.delete(`/community/groups/${groupId}/threads/${threadId}`),
+export const SafetyService = {
+  acceptRules: () => api.post('/community/rules/accept'),
+  listBlocks: () => api.get<BlockedMember[]>('/community/blocks'),
+  block: (userId: string) => api.post<BlockedMember[]>(`/community/blocks/${userId}`),
+  unblock: (userId: string) => api.delete<BlockedMember[]>(`/community/blocks/${userId}`),
+  report: ({ type, id }: SafetyTarget, reason: ReportReason, details?: string) =>
+    api.post<{ received: boolean; isHidden: boolean }>('/community/reports', {
+      targetType: type,
+      targetId: id,
+      reason,
+      details: details?.trim() || undefined,
+    }),
+  getQueue: () => api.get<ModerationItem[]>('/community/reports'),
+  resolve: (reportId: string, action: 'REMOVE' | 'DISMISS') =>
+    api.post<ModerationItem[]>(`/community/reports/${reportId}/resolve`, { action }),
 };
 
 /** Sandbox lending: every amount is simulated and no money moves. */

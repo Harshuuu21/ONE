@@ -1,142 +1,126 @@
 'use client';
 
-import { motion } from 'motion/react';
-import { Users, Plus, ArrowRight, CheckCircle2 } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils/currency';
-import type { SavingsCircle } from '../types';
+import { useState } from 'react';
+import {
+  Baby,
+  Briefcase,
+  Check,
+  GraduationCap,
+  HandCoins,
+  House,
+  PiggyBank,
+  Plane,
+  Plus,
+  Search,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+import { chip, CHIP_ROW, FIELD, PRIMARY_BUTTON } from '@/components/ui/controls';
+import { timeAgo } from '@/lib/utils/date';
+import type { CommunityState } from '../hooks/useCommunity';
+import { CIRCLE_TOPICS, type Circle, type CircleFilter, type CircleTopic } from '../types';
 
-interface CirclesSectionProps {
-  circles: SavingsCircle[];
-  onSelectCircle: (circle: SavingsCircle) => void;
-  onToggleJoin: (circleId: string) => void;
-  onOpenCreate: () => void;
-  actionLoading: string | null;
-}
+const ICONS: Record<CircleTopic, LucideIcon> = {
+  'Everyday saving': PiggyBank,
+  'First salary': Wallet,
+  'Clearing debt': HandCoins,
+  Home: House,
+  'Budget travel': Plane,
+  Students: GraduationCap,
+  Freelancers: Briefcase,
+  Family: Baby,
+};
+const FILTERS: CircleFilter[] = ['All', 'Joined', ...CIRCLE_TOPICS];
 
-export function CirclesSection({
-  circles,
-  onSelectCircle,
-  onToggleJoin,
-  onOpenCreate,
-  actionLoading,
-}: CirclesSectionProps) {
+export function CirclesSection({ circles, community }: { circles: Circle[]; community: CommunityState }) {
+  const [filter, setFilter] = useState<CircleFilter>('All');
+  const [search, setSearch] = useState('');
+
+  const query = search.trim().toLowerCase();
+  const shown = circles.filter(
+    (c) =>
+      (filter === 'All' || (filter === 'Joined' ? c.isJoined : c.topic === filter)) &&
+      (!query || `${c.name} ${c.topic} ${c.description}`.toLowerCase().includes(query))
+  );
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium text-foreground">Collaborative Savings Circles</p>
-          <p className="text-xs text-muted-foreground">
-            Join peer groups with shared financial milestones or start your own circle.
-          </p>
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Find a circle"
+            aria-label="Find a circle"
+            className={`${FIELD} rounded-full bg-card pl-11`}
+          />
         </div>
-        <button
-          type="button"
-          onClick={onOpenCreate}
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-95 shrink-0"
-        >
-          <Plus className="size-4" />
-          <span>New Circle</span>
+        <button type="button" onClick={community.openCreateCircle} className={PRIMARY_BUTTON}>
+          <Plus className="size-4" /> <span>New</span>
         </button>
       </div>
 
-      {circles.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-border bg-card/50 p-10 text-center">
-          <Users className="mx-auto size-8 text-muted-foreground mb-2" />
-          <p className="font-serif text-lg font-medium">No savings circles yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Create a circle to pool savings toward a shared milestone.
-          </p>
-          <button
-            type="button"
-            onClick={onOpenCreate}
-            className="mt-4 rounded-full bg-primary px-5 py-2 text-xs font-semibold text-primary-foreground"
-          >
-            Create Circle
+      <div className={CHIP_ROW}>
+        {FILTERS.map((f) => (
+          <button key={f} type="button" onClick={() => setFilter(f)} className={chip(filter === f)}>
+            {f}
           </button>
-        </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {circles.map((c, i) => {
-            const pct = Math.min(100, Math.round(c.progress || 0));
-            const isToggling = actionLoading === `join_${c.id}`;
+        ))}
+      </div>
 
-            return (
-              <motion.div
-                key={c.id}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: Math.min(i * 0.06, 0.25), duration: 0.35 }}
-                onClick={() => onSelectCircle(c)}
-                className="group flex cursor-pointer flex-col justify-between rounded-3xl border border-border bg-card p-6 transition-colors hover:border-primary/40"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-medium text-accent-foreground">
-                      {c.category}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                      <Users className="size-3.5" />
-                      <span>{c.memberCount} members</span>
-                    </span>
-                  </div>
-
-                  <h3 className="mt-3 font-serif text-xl font-medium text-foreground">{c.name}</h3>
-                  <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed line-clamp-2">
-                    {c.description}
-                  </p>
-
-                  <div className="mt-4 rounded-2xl border border-border/60 bg-background/50 p-3.5">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Shared Milestone
-                    </p>
-                    <p className="mt-0.5 text-sm font-medium text-foreground truncate">
-                      {c.sharedGoal}
-                    </p>
-                    <div className="mt-2.5 flex items-baseline justify-between text-xs">
-                      <span className="font-mono font-semibold tabular-nums text-foreground">
-                        {formatCurrency(c.totalContributions)}
-                      </span>
-                      <span className="font-mono text-muted-foreground tabular-nums">
-                        of {formatCurrency(c.targetAmount)} ({pct}%)
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-secondary">
-                      <div
-                        className="h-full rounded-full bg-primary transition-all duration-500"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-5 flex items-center justify-between gap-2 pt-3 border-t border-border/70">
-                  <button
-                    type="button"
-                    disabled={isToggling}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleJoin(c.id);
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                      c.isJoined
-                        ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                        : 'border border-border bg-background text-foreground hover:bg-secondary'
-                    }`}
-                  >
-                    {c.isJoined && <CheckCircle2 className="size-3.5" />}
-                    <span>{c.isJoined ? 'Joined' : 'Join Circle'}</span>
-                  </button>
-
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
-                    <span>Contribute</span>
-                    <ArrowRight className="size-3.5" />
-                  </span>
-                </div>
-              </motion.div>
-            );
-          })}
+      {shown.length === 0 && (
+        <div className="rounded-3xl border border-dashed border-border p-8 text-center">
+          <p className="font-medium">{filter === 'Joined' ? 'You have not joined a circle yet' : 'No circle here yet'}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Try another topic, or start the first one.</p>
         </div>
       )}
+
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {shown.map((circle) => {
+          const Icon = ICONS[circle.topic] ?? PiggyBank;
+          const latest = circle.threads[0];
+          return (
+            <li key={circle.id} className="relative flex flex-col rounded-3xl border border-border bg-card p-5">
+              <div className="flex items-start gap-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+                  <Icon className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => community.selectCircle(circle.id)}
+                    className="text-left font-medium leading-snug after:absolute after:inset-0 after:rounded-3xl"
+                  >
+                    {circle.name}
+                  </button>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {circle.topic} · {circle.memberCount} {circle.memberCount === 1 ? 'member' : 'members'}
+                    {circle.isDemo &&' · Demo'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={community.actionLoading === `join_${circle.id}`}
+                  onClick={() => community.toggleJoin(circle.id)}
+                  aria-label={`${circle.isJoined ? 'Leave' : 'Join'} ${circle.name}`}
+                  className={`relative z-10 ${chip(!circle.isJoined)}`}
+                >
+                  {circle.isJoined && <Check className="size-3.5" />}
+                  {circle.isJoined ? 'Joined' : 'Join'}
+                </button>
+              </div>
+              <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{circle.description}</p>
+              {latest && (
+                <p className="mt-auto truncate pt-3 text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">{latest.title}</span> · {timeAgo(latest.createdAt)}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
