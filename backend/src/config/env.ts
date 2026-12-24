@@ -8,6 +8,17 @@ const DEFAULT_REFRESH_SECRET = 'one_refresh_secret_key_change_in_production';
 const list = (value: string | undefined) =>
   (value || '').split(',').map((v) => v.trim()).filter(Boolean);
 
+/** Reads "9876543210:482913,..." into number and code. Refuses to guess when an entry is wrong. */
+export function parseTesters(value: string | undefined): Map<string, string> {
+  return new Map(
+    list(value).map((entry, i) => {
+      const match = /^(?:\+?91)?(\d{10})\s*:\s*(\d{6})$/.exec(entry);
+      if (!match) throw new Error(`INVITED_TESTERS entry ${i + 1} must look like 9876543210:482913`);
+      return [`+91${match[1]}`, match[2]];
+    })
+  );
+}
+
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:3000';
 
@@ -25,6 +36,10 @@ export const ENV = {
   CLIENT_URL,
   /** Extra browser origins allowed to call the API, comma separated. */
   EXTRA_CLIENT_URLS: list(process.env.EXTRA_CLIENT_URLS),
+  /** Proxies in front of the server. Without it every visitor behind a host's proxy shares one rate limit. */
+  TRUST_PROXY_HOPS: parseInt(process.env.TRUST_PROXY_HOPS || '0', 10),
+  /** Private testing: with no SMS provider, only these numbers can sign in, each with its own code. */
+  INVITED_TESTERS: parseTesters(process.env.INVITED_TESTERS),
   DATABASE_URL: process.env.DATABASE_URL || '',
   LOG_LEVEL: process.env.LOG_LEVEL || 'info',
   JWT_SECRET: process.env.JWT_SECRET || DEFAULT_JWT_SECRET,
@@ -51,6 +66,10 @@ export function assertProductionConfig() {
   if (!ENV.IS_PRODUCTION) return;
   if (ENV.JWT_SECRET === DEFAULT_JWT_SECRET || ENV.JWT_REFRESH_SECRET === DEFAULT_REFRESH_SECRET) {
     throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must be set to private values in production');
+  }
+  // Sandbox mode returns the sign-in code to whoever asks, so anyone could open any account
+  if (ENV.SANDBOX_MODE && !/^http:\/\/localhost(:\d+)?$/.test(ENV.CLIENT_URL)) {
+    throw new Error('SANDBOX_MODE must be off on a public server');
   }
 }
 

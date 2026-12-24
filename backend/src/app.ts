@@ -2,7 +2,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { Express } from 'express';
 import helmet from 'helmet';
-import { isAllowedOrigin } from './config/env.js';
+import { ENV, isAllowedOrigin } from './config/env.js';
 import { correlationId } from './middleware/correlationId.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
@@ -14,6 +14,7 @@ import { NotFoundError } from './shared/errors/index.js';
 export const createApp = (): Express => {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', ENV.TRUST_PROXY_HOPS);
 
   app.use(correlationId);
   app.use(helmet());
