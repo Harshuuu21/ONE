@@ -1,12 +1,14 @@
 # ONE – Your Financial AI Assistant
 
-An intelligent, privacy-first financial copilot, multi-bank aggregator, and community lending platform designed for modern personal finances.
+Shows what you can safely spend today. Tracks almost all your spending by itself on Android, and takes seconds for cash. For India.
 
 ---
 
 ## 🌟 Overview
 
-**ONE** combines automated financial tracking, AI conversational intelligence, multi-bank synchronization, and peer-to-peer community lending into a cohesive operating system. Built with a decoupled full-stack architecture featuring a **Next.js 16** frontend and an **Express + TypeScript + Prisma + PostgreSQL** backend.
+**ONE** is an Android app and a website that share the same screens and server. On Android it reads payment alerts from banks and payment apps on the phone itself and sends only the figures. It also plans goals and trips, answers questions about your money, and has circles: communities for people with the same money interests.
+
+Built with **Next.js 16**, **Capacitor 7** for Android, and an **Express + TypeScript + Prisma + PostgreSQL** backend.
 
 ---
 
@@ -18,26 +20,31 @@ ONE/
 │   ├── src/
 │   │   ├── app/                  # Pure routing & layout layer
 │   │   │   ├── (authenticated)/  # Protected routes (/dashboard, /wallet, /community, etc.)
-│   │   │   ├── (public)/         # Public routes (/, /login, /otp, /aa-gateway)
-│   │   │   └── (setup)/          # Step-by-step onboarding wizard (/setup)
+│   │   │   ├── (public)/         # Public routes (/, /login, /terms, /privacy)
+│   │   │   └── (setup)/          # Short sign-up (/setup)
 │   │   ├── features/             # Feature-driven modular encapsulation
 │   │   │   ├── authentication/   # Phone OTP, WebAuthn Passkeys, session handling
 │   │   │   ├── account-aggregator/ # AA provider selection, gateway simulation
 │   │   │   ├── bank-accounts/    # Multi-bank discovery, linking, portfolio balance
 │   │   │   ├── consent/          # ReBIT consent modal, details, audit trail
-│   │   │   ├── dashboard/        # Ambient briefing, financial metrics
-│   │   │   ├── wallet/           # Combined net worth, bank portfolio
-│   │   │   ├── community/        # Peer lending, reputation tracking
+│   │   │   ├── dashboard/        # Home, reports and calendar
+│   │   │   ├── activity/         # Every payment, with search and filters
+│   │   │   ├── tracking/         # Automatic tracking and phone permissions
+│   │   │   ├── cash/             # Cash wallet and receipt scanning
+│   │   │   ├── wallet/           # Accounts and balances
+│   │   │   ├── community/        # Circles, feed and safety
 │   │   │   ├── goals/            # Savings milestones & deadlines
 │   │   │   ├── trips/            # Travel expense planning
-│   │   │   ├── savings/          # Categorized transactions, AI insights
+│   │   │   ├── spending/         # Categories
 │   │   │   ├── settings/         # Profile, connected banks, consent controls
 │   │   │   └── chat/             # Context-aware AI financial assistant
 │   │   ├── components/           # Cross-cutting UI primitives & layouts
 │   │   ├── contexts/             # Global React providers (AuthProvider)
 │   │   ├── hooks/                # Application-wide reusable hooks
-│   │   ├── proxy.ts              # Sends signed-out visitors to the login page
+│   │   ├── lib/native/           # What the screens can ask the Android app to do
+│   │   ├── proxy.web.ts          # Website only: sends signed-out visitors to the login page
 │   │   └── services/             # The API client every feature uses
+│   ├── android/                  # Android app: alert reader, widget, receipt reader
 │   ├── .env.example
 │   └── package.json
 │
@@ -118,7 +125,26 @@ npm install
 npm run dev               # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and choose **Demo Sign In**, or enter a mobile number and use the code shown on screen.
+Open [http://localhost:3000](http://localhost:3000) and choose **Try it with sample data**, or enter a mobile number and use the code shown on screen.
+
+### 3. Android app
+
+You need Android Studio. Keep the backend running, then:
+
+```bash
+cd frontend
+npm run build:mobile      # builds the screens and copies them into the Android project
+npx cap open android      # opens Android Studio; press Run
+adb reverse tcp:5000 tcp:5000   # lets the phone or emulator reach the backend on this computer
+```
+
+To try tracking on an emulator, send it a bank message:
+
+```bash
+adb emu sms send VM-HDFCBK "Rs.250.00 debited from a/c XX4091 on 24-12-26 to VPA shop@upi (UPI Ref No 634512345678)."
+```
+
+To use a server on the internet instead, follow [docs/HOSTING.md](docs/HOSTING.md).
 
 ### Docker Compose
 
@@ -130,7 +156,8 @@ Create a `.env` next to `docker-compose.yml` with `JWT_SECRET` and `JWT_REFRESH_
 
 ```bash
 cd backend && npm run typecheck && npm test && npm run build
-cd frontend && npx tsc --noEmit && npm run build
+cd frontend && npm run typecheck && npm run build
+cd frontend/android && ./gradlew testDebugUnitTest
 ```
 
 The tests use their own database (`one_db_test`) in the same private cluster.
@@ -140,6 +167,7 @@ The tests use their own database (`one_db_test`) in the same private cluster.
 ## 📚 Documentation
 
 - [Status: what works, what is simulated, what is missing](docs/STATUS.md)
+- [Putting the server online](docs/HOSTING.md)
 - [API reference](docs/API.md)
 - [Algorithms and policies](docs/ALGORITHMS.md)
 - [Events](docs/EVENTS.md)

@@ -10,7 +10,8 @@ The repository is organized as a decoupled, production-grade full-stack project:
 
 ```
 ONE/
-├── frontend/             # Next.js App Router (TypeScript, Tailwind CSS, Turbopack)
+├── frontend/             # Next.js App Router (TypeScript, Tailwind CSS, Turbopack) and the Android app
+│   ├── android/          # Capacitor Android project with ONE's own Java code
 │   ├── public/           # Static public assets
 │   ├── src/
 │   │   ├── app/          # Pure routing layer (pages, layouts, route handlers, globals.css)
@@ -64,18 +65,29 @@ Existing features:
 - `account-aggregator/` – AA protocol integration, bank linking flows.
 - `bank-accounts/` – Account management, mandates, autopay.
 - `consent/` – Data sharing consent lifecycle, permissions.
-- `dashboard/` – Briefing scene, daily financial summary, journey, reports.
+- `dashboard/` – Home, reports and calendar.
+- `activity/` – Every payment, with search, filters and corrections.
+- `tracking/` – Automatic tracking: phone permissions and connected phones.
+- `cash/` – Cash wallet, adding cash, receipt scanning.
+- `spending/` – Category totals and category corrections.
 - `wallet/` – Linked accounts, balances and bank linking.
-- `community/` – Peer lending pool, borrow requests, reputation.
+- `community/` – Circles (interest communities), feed, rules, reporting and blocking. `lending/` inside it is on hold behind a feature flag.
 - `goals/` – Savings targets, timeline tracking, milestone progress.
 - `trips/` – Trip budget planner, shared travel expenses.
-- `savings/` – Transaction history, category breakdown, smart savings.
 - `settings/` – Profile settings, security preferences, reputation score.
 - `chat/` – Financial AI copilot chat interface.
-- `landing/` – Public marketing landing page sections and CTAs.
+- `landing/` – Public landing page.
+- `legal/` – Terms and privacy pages.
 - `setup/` & `onboarding/` – User initialization and setup flows.
 
-### Rule 2.3: Cross-Cutting Shared Code
+### Rule 2.3: One Codebase for Web and Android
+- `npm run build:mobile` exports the same screens as plain files for the Android app. `IS_MOBILE_APP` is true there.
+- Files named `*.web.ts` or `*.web.tsx` need a server and are left out of the app.
+- Screens reach the phone only through `src/lib/native/`, which matches `OneNativePlugin.java`.
+- Alerts and receipts are read on the phone. Never send their text or photos to the server.
+- `AlertParser.java` and `ReceiptParser.java` stay plain Java. Every rule change needs a test.
+
+### Rule 2.4: Cross-Cutting Shared Code
 - `src/components/ui/`: Atomic design system components (buttons, badges, inputs).
 - `src/components/common/`: Common visual items (orbs, progress rings, headers).
 - `src/components/layout/`: Global navigation, assistant bars, modal wrappers.
@@ -97,7 +109,7 @@ Every business entity is an isolated module inside `src/modules/<domain>/` consi
 Active backend modules:
 - Identity: `authentication`, `passkeys`, `users`, `settings`, `financial-identity`
 - Banks: `account-aggregator`, `bank-accounts`, `consent`, `accounts`
-- Money: `transactions`, `spending-categorization`, `spending-analytics`, `demo-data`
+- Money: `transactions`, `capture`, `cash`, `spending-categorization`, `spending-analytics`, `demo-data`
 - Engines: `financial-intelligence`, `planning`, `recommendations`, `reputation`
 - Products: `dashboard`, `goals`, `trips`, `community`, `lending`, `assistant`, `search`, `notifications`
 - Operations: `feature-flags`, `policies`, `audit`, `events-admin`, `health`
