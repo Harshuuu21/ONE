@@ -1,5 +1,5 @@
-import { BriefingScene } from '@/features/dashboard/components/briefing-scene'
+import { HomeScene } from '@/features/dashboard/components/home-scene'
 
 export default function DashboardPage() {
-  return <BriefingScene />
+  return <HomeScene />
 }

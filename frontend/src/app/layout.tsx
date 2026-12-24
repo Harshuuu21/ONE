@@ -1,8 +1,10 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono, Fraunces } from 'next/font/google'
+import { MobileBridge } from '@/components/layout/mobile-bridge'
 import { AuthProvider } from '@/contexts/AuthProvider'
 import { ThemeProvider } from '@/contexts/ThemeContext'
+import { IS_MOBILE_APP } from '@/lib/native'
 import './globals.css'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
@@ -17,14 +19,14 @@ const fraunces = Fraunces({
 })
 
 export const metadata: Metadata = {
-  title: 'ONE — The AI Financial Operating System',
-  description:
-    'ONE helps people make better financial decisions every day. Not through dashboards or spreadsheets, but through intelligence, guidance, trust, community, and progress.',
+  title: 'ONE: know what you can safely spend',
+  description: 'Almost all your spending, tracked automatically. See what is really left to spend, plan goals and trips, and add cash in seconds.',
   icons: { icon: '/icon.svg', apple: '/apple-icon.png' },
 }
 
 export const viewport: Viewport = {
   colorScheme: 'light dark',
+  viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#f6f4ec' },
     { media: '(prefers-color-scheme: dark)', color: '#0c1917' },
@@ -71,8 +73,8 @@ export default function RootLayout({
           <AuthProvider>
             {children}
           </AuthProvider>
+          {IS_MOBILE_APP ? <MobileBridge /> : process.env.NODE_ENV === 'production' && <Analytics />}
         </ThemeProvider>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
   )

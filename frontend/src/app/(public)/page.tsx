@@ -1,17 +1,7 @@
-import { LandingNav } from '@/features/landing/components/landing-nav'
-import { LandingHero } from '@/features/landing/components/landing-hero'
-import { BeliefSection } from '@/features/landing/components/belief-section'
-import { PillarsSection } from '@/features/landing/components/pillars-section'
-import { LandingCta } from '@/features/landing/components/landing-cta'
+import { AppEntry } from '@/components/layout/app-entry'
+import { LandingPage } from '@/features/landing/components/landing-page'
+import { IS_MOBILE_APP } from '@/lib/native'
 
 export default function Page() {
-  return (
-    <main className="grain relative overflow-hidden">
-      <LandingNav />
-      <LandingHero />
-      <BeliefSection />
-      <PillarsSection />
-      <LandingCta />
-    </main>
-  )
+  return IS_MOBILE_APP ? <AppEntry /> : <LandingPage />
 }
