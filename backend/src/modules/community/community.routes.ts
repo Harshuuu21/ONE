@@ -1,15 +1,14 @@
 import { Router } from 'express';
-import { requireAuth } from '../../middleware/authMiddleware.js';
-import { idempotent } from '../../middleware/idempotency.js';
+import { requireAuth, requireRole } from '../../middleware/authMiddleware.js';
 import { validateRequest } from '../../middleware/validateRequest.js';
 import { CommunityController } from './community.controller.js';
 import {
-  contributeCircleSchema,
   createCircleSchema,
-  createGroupSchema,
-  createGroupThreadSchema,
+  createCircleThreadSchema,
   createPostSchema,
   createReplySchema,
+  reportSchema,
+  resolveReportSchema,
 } from './community.schema.js';
 
 const router = Router();
@@ -27,23 +26,21 @@ router.delete('/posts/:id', CommunityController.deletePost);
 router.get('/circles', CommunityController.listCircles);
 router.post('/circles', validateRequest(createCircleSchema), CommunityController.createCircle);
 router.post('/circles/:id/join', CommunityController.toggleJoinCircle);
+router.post('/circles/:id/threads', validateRequest(createCircleThreadSchema), CommunityController.createThread);
+router.post('/circles/:id/threads/:threadId/helpful', CommunityController.toggleThreadHelpful);
 router.post(
-  '/circles/:id/contribute',
-  idempotent,
-  validateRequest(contributeCircleSchema),
-  CommunityController.contributeToCircle
-);
-
-router.get('/groups', CommunityController.listGroups);
-router.post('/groups', validateRequest(createGroupSchema), CommunityController.createGroup);
-router.post('/groups/:id/join', CommunityController.toggleJoinGroup);
-router.post('/groups/:id/threads', validateRequest(createGroupThreadSchema), CommunityController.createThread);
-router.post('/groups/:id/threads/:threadId/helpful', CommunityController.toggleThreadHelpful);
-router.post(
-  '/groups/:id/threads/:threadId/replies',
+  '/circles/:id/threads/:threadId/replies',
   validateRequest(createReplySchema),
   CommunityController.addThreadReply
 );
-router.delete('/groups/:id/threads/:threadId', CommunityController.deleteThread);
+router.delete('/circles/:id/threads/:threadId', CommunityController.deleteThread);
+
+router.post('/rules/accept', CommunityController.acceptRules);
+router.get('/blocks', CommunityController.listBlocks);
+router.post('/blocks/:userId', CommunityController.block);
+router.delete('/blocks/:userId', CommunityController.unblock);
+router.post('/reports', validateRequest(reportSchema), CommunityController.report);
+router.get('/reports', requireRole('ADMIN'), CommunityController.listReports);
+router.post('/reports/:id/resolve', requireRole('ADMIN'), validateRequest(resolveReportSchema), CommunityController.resolveReport);
 
 export default router;

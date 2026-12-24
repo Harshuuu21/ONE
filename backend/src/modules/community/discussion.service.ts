@@ -4,26 +4,39 @@ import { EventBus } from '../../shared/events/event-bus.js';
 import { ForbiddenError, NotFoundError } from '../../shared/errors/index.js';
 import { displayName } from '../../shared/utils/display-name.js';
 import { FeatureFlagService } from '../feature-flags/feature-flag.service.js';
-import { CreateGroupInput, CreateGroupThreadInput, CreatePostInput } from './community.schema.js';
+import { SafetyService } from './safety.service.js';
+import { CreateCircleInput, CreateCircleThreadInput, CreatePostInput } from './community.schema.js';
 
 const author = {
-  select: { id: true, firstName: true, lastName: true, isDemo: true, avatarUrl: true, reputationTitle: true },
+  select: {
+    id: true, firstName: true, lastName: true, nickname: true, isDemo: true, avatarUrl: true, reputationTitle: true,
+  },
 } as const;
 
-const postInclude = {
-  author,
-  votes: { select: { userId: true } },
-  replies: { include: { author }, orderBy: { createdAt: 'asc' as const } },
-} satisfies Prisma.CommunityPostInclude;
+/** Leaves out hidden content and everyone on the other side of a block. */
+const visible = (blocked: string[]) => ({ hiddenAt: null, authorId: { notIn: blocked } });
 
-const groupInclude = {
-  creator: author,
-  members: { select: { userId: true } },
-  posts: { include: postInclude, orderBy: { createdAt: 'desc' as const }, take: 50 },
-} satisfies Prisma.InterestGroupInclude;
+const postInclude = (blocked: string[]) =>
+  ({
+    author,
+    votes: { select: { userId: true } },
+    replies: { where: visible(blocked), include: { author }, orderBy: { createdAt: 'asc' as const } },
+  }) satisfies Prisma.CommunityPostInclude;
 
-type Post = Prisma.CommunityPostGetPayload<{ include: typeof postInclude }>;
-type Group = Prisma.InterestGroupGetPayload<{ include: typeof groupInclude }>;
+const circleInclude = (blocked: string[]) =>
+  ({
+    creator: author,
+    members: { select: { userId: true } },
+    posts: {
+      where: visible(blocked),
+      include: postInclude(blocked),
+      orderBy: { createdAt: 'desc' as const },
+      take: 50,
+    },
+  }) satisfies Prisma.CircleInclude;
+
+type Post = Prisma.CommunityPostGetPayload<{ include: ReturnType<typeof postInclude> }>;
+type Circle = Prisma.CircleGetPayload<{ include: ReturnType<typeof circleInclude> }>;
 
 const serializeReply = (r: Post['replies'][number]) => ({
   id: r.id,
@@ -43,7 +56,7 @@ const serializePost = (p: Post, viewerId: string) => ({
   topic: p.topic,
   title: p.title,
   excerpt: p.content, // Name used by feed posts
-  content: p.content, // Name used by group threads
+  content: p.content, // Name used by circle threads
   replies: p.replies.length,
   helped: p.votes.length,
   isHelpfulByMe: p.votes.some((v) => v.userId === viewerId),
@@ -53,34 +66,37 @@ const serializePost = (p: Post, viewerId: string) => ({
   createdAt: p.createdAt,
 });
 
-const serializeGroup = (g: Group, viewerId: string) => ({
-  id: g.id,
-  name: g.name,
-  topic: g.topic,
-  description: g.description,
-  createdBy: g.creator ? displayName(g.creator) : 'ONE',
-  memberCount: g.members.length,
-  isJoined: g.members.some((m) => m.userId === viewerId),
-  isDemo: g.isDemo,
-  threadsCount: g.posts.length,
-  threads: g.posts.map((p) => serializePost(p, viewerId)),
-  createdAt: g.createdAt,
+const serializeCircle = (c: Circle, viewerId: string) => ({
+  id: c.id,
+  name: c.name,
+  topic: c.topic,
+  description: c.description,
+  createdBy: c.creator ? displayName(c.creator) : 'ONE',
+  isCreator: c.creatorId === viewerId,
+  memberCount: c.members.length,
+  isJoined: c.members.some((m) => m.userId === viewerId),
+  isDemo: c.isDemo,
+  threadsCount: c.posts.length,
+  threads: c.posts.map((p) => serializePost(p, viewerId)),
+  createdAt: c.createdAt,
 });
 
 const containing = (search?: string) =>
   search?.trim() ? { contains: search.trim(), mode: 'insensitive' as const } : undefined;
 
-/** Feed posts and group threads. Both are posts; a thread simply belongs to a group. */
+/** Feed posts and circle threads. Both are posts; a thread simply belongs to a circle. */
 export class DiscussionService {
   static async listPosts(viewerId: string, topic?: string, search?: string) {
     const text = containing(search);
+    const blocked = await SafetyService.blockedIds(viewerId);
     const rows = await prisma.communityPost.findMany({
       where: {
-        groupId: null,
+        ...visible(blocked),
+        circleId: null,
         topic: topic && topic !== 'All' ? topic : undefined,
         OR: text && [{ title: text }, { content: text }],
       },
-      include: postInclude,
+      include: postInclude(blocked),
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
@@ -94,11 +110,11 @@ export class DiscussionService {
 
   private static async savePost(
     userId: string,
-    data: { topic: string; title: string; content: string; groupId?: string }
+    data: { topic: string; title: string; content: string; circleId?: string }
   ): Promise<Post> {
-    await FeatureFlagService.assertEnabled('community.posting');
+    await this.assertCanPost(userId);
     return EventBus.transaction(async (tx) => {
-      const post = await tx.communityPost.create({ data: { ...data, authorId: userId }, include: postInclude });
+      const post = await tx.communityPost.create({ data: { ...data, authorId: userId }, include: postInclude([]) });
       await EventBus.publish(tx, {
         type: 'post.created',
         userId,
@@ -109,15 +125,24 @@ export class DiscussionService {
     });
   }
 
-  /** `groupId` must match, so a thread cannot be reached through the feed or another group. */
-  private static async findPost(postId: string, groupId: string | null): Promise<Post> {
-    const post = await prisma.communityPost.findFirst({ where: { id: postId, groupId }, include: postInclude });
-    if (!post) throw new NotFoundError(groupId ? 'Thread not found' : 'Post not found');
+  private static async assertCanPost(userId: string) {
+    await FeatureFlagService.assertEnabled('community.posting');
+    await SafetyService.assertCanPost(userId);
+  }
+
+  /** `circleId` must match, so a thread cannot be reached through the feed or another circle. */
+  private static async findPost(viewerId: string, postId: string, circleId: string | null): Promise<Post> {
+    const blocked = await SafetyService.blockedIds(viewerId);
+    const post = await prisma.communityPost.findFirst({
+      where: { id: postId, circleId, ...visible(blocked) },
+      include: postInclude(blocked),
+    });
+    if (!post) throw new NotFoundError(circleId ? 'Thread not found' : 'Post not found');
     return post;
   }
 
-  static async toggleHelpful(userId: string, postId: string, groupId: string | null = null) {
-    const post = await this.findPost(postId, groupId);
+  static async toggleHelpful(userId: string, postId: string, circleId: string | null = null) {
+    const post = await this.findPost(userId, postId, circleId);
     await EventBus.transaction(async (tx) => {
       const removed = await tx.postVote.deleteMany({ where: { postId, userId } });
       if (removed.count > 0) return;
@@ -130,12 +155,12 @@ export class DiscussionService {
         payload: { title: post.title, voterId: userId },
       });
     });
-    return serializePost(await this.findPost(postId, groupId), userId);
+    return serializePost(await this.findPost(userId, postId, circleId), userId);
   }
 
-  static async addReply(userId: string, postId: string, content: string, groupId: string | null = null) {
-    await FeatureFlagService.assertEnabled('community.posting');
-    const post = await this.findPost(postId, groupId);
+  static async addReply(userId: string, postId: string, content: string, circleId: string | null = null) {
+    await this.assertCanPost(userId);
+    const post = await this.findPost(userId, postId, circleId);
     const reply = await EventBus.transaction(async (tx) => {
       const row = await tx.communityReply.create({
         data: { postId, authorId: userId, content },
@@ -154,95 +179,100 @@ export class DiscussionService {
       });
       return row;
     });
-    return { post: serializePost(await this.findPost(postId, groupId), userId), reply: serializeReply(reply) };
+    return { post: serializePost(await this.findPost(userId, postId, circleId), userId), reply: serializeReply(reply) };
   }
 
-  static async deletePost(userId: string, postId: string, groupId: string | null = null) {
-    const post = await this.findPost(postId, groupId);
+  static async deletePost(userId: string, postId: string, circleId: string | null = null) {
+    const post = await this.findPost(userId, postId, circleId);
     if (post.authorId !== userId) throw new ForbiddenError('You can only delete your own posts');
     await prisma.communityPost.delete({ where: { id: postId } });
     return { id: postId };
   }
 
-  // --- Groups --------------------------------------------------------------
+  // --- Circles -------------------------------------------------------------
 
-  static async listGroups(viewerId: string, topic?: string, search?: string) {
+  static async listCircles(viewerId: string, topic?: string, search?: string) {
     const text = containing(search);
-    const rows = await prisma.interestGroup.findMany({
+    const blocked = await SafetyService.blockedIds(viewerId);
+    const rows = await prisma.circle.findMany({
       where: {
+        hiddenAt: null,
+        OR: [{ creatorId: null }, { creatorId: { notIn: blocked } }],
         topic: topic && topic !== 'All' && topic !== 'Joined' ? topic : undefined,
         members: topic === 'Joined' ? { some: { userId: viewerId } } : undefined,
-        OR: text && [{ name: text }, { description: text }],
+        AND: text && { OR: [{ name: text }, { description: text }] },
       },
-      include: groupInclude,
+      include: circleInclude(blocked),
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
-    return rows.map((g) => serializeGroup(g, viewerId));
+    return rows.map((c) => serializeCircle(c, viewerId));
   }
 
-  private static async findGroup(id: string): Promise<Group> {
-    const group = await prisma.interestGroup.findUnique({ where: { id }, include: groupInclude });
-    if (!group) throw new NotFoundError('Group not found');
-    return group;
+  private static async findCircle(id: string, viewerId: string): Promise<Circle> {
+    const blocked = await SafetyService.blockedIds(viewerId);
+    const circle = await prisma.circle.findFirst({ where: { id, hiddenAt: null }, include: circleInclude(blocked) });
+    if (!circle) throw new NotFoundError('Circle not found');
+    return circle;
   }
 
-  private static async viewGroup(id: string, viewerId: string) {
-    return serializeGroup(await this.findGroup(id), viewerId);
+  private static async viewCircle(id: string, viewerId: string) {
+    return serializeCircle(await this.findCircle(id, viewerId), viewerId);
   }
 
-  static async createGroup(userId: string, input: CreateGroupInput) {
+  static async createCircle(userId: string, input: CreateCircleInput) {
+    await this.assertCanPost(userId);
     const { id } = await EventBus.transaction(async (tx) => {
-      const row = await tx.interestGroup.create({
+      const row = await tx.circle.create({
         data: { ...input, creatorId: userId, members: { create: { userId } } },
       });
       await EventBus.publish(tx, {
-        type: 'group.created',
+        type: 'circle.created',
         userId,
         aggregateId: row.id,
         payload: { name: row.name },
       });
       return row;
     });
-    return this.viewGroup(id, userId);
+    return this.viewCircle(id, userId);
   }
 
-  static async toggleJoinGroup(userId: string, groupId: string) {
-    const group = await this.findGroup(groupId);
+  static async toggleJoinCircle(userId: string, circleId: string) {
+    const circle = await this.findCircle(circleId, userId);
     await EventBus.transaction(async (tx) => {
-      const left = await tx.groupMember.deleteMany({ where: { groupId, userId } });
+      const left = await tx.circleMember.deleteMany({ where: { circleId, userId } });
       if (left.count > 0) return;
-      await tx.groupMember.createMany({ data: [{ groupId, userId }], skipDuplicates: true });
+      await tx.circleMember.createMany({ data: [{ circleId, userId }], skipDuplicates: true });
       await EventBus.publish(tx, {
-        type: 'group.joined',
+        type: 'circle.joined',
         userId,
-        aggregateId: groupId,
-        payload: { name: group.name },
+        aggregateId: circleId,
+        payload: { name: circle.name },
       });
     });
-    return this.viewGroup(groupId, userId);
+    return this.viewCircle(circleId, userId);
   }
 
-  /** Posting in a group also joins it. */
-  static async createThread(userId: string, groupId: string, input: CreateGroupThreadInput) {
-    const group = await this.findGroup(groupId);
-    const post = await this.savePost(userId, { ...input, topic: group.topic, groupId });
-    await prisma.groupMember.createMany({ data: [{ groupId, userId }], skipDuplicates: true });
-    return { group: await this.viewGroup(groupId, userId), thread: serializePost(post, userId) };
+  /** Posting in a circle also joins it. */
+  static async createThread(userId: string, circleId: string, input: CreateCircleThreadInput) {
+    const circle = await this.findCircle(circleId, userId);
+    const post = await this.savePost(userId, { ...input, topic: circle.topic, circleId });
+    await prisma.circleMember.createMany({ data: [{ circleId, userId }], skipDuplicates: true });
+    return { circle: await this.viewCircle(circleId, userId), thread: serializePost(post, userId) };
   }
 
-  static async toggleThreadHelpful(userId: string, groupId: string, threadId: string) {
-    const thread = await this.toggleHelpful(userId, threadId, groupId);
-    return { group: await this.viewGroup(groupId, userId), thread };
+  static async toggleThreadHelpful(userId: string, circleId: string, threadId: string) {
+    const thread = await this.toggleHelpful(userId, threadId, circleId);
+    return { circle: await this.viewCircle(circleId, userId), thread };
   }
 
-  static async addThreadReply(userId: string, groupId: string, threadId: string, content: string) {
-    const { post, reply } = await this.addReply(userId, threadId, content, groupId);
-    return { group: await this.viewGroup(groupId, userId), thread: post, reply };
+  static async addThreadReply(userId: string, circleId: string, threadId: string, content: string) {
+    const { post, reply } = await this.addReply(userId, threadId, content, circleId);
+    return { circle: await this.viewCircle(circleId, userId), thread: post, reply };
   }
 
-  static async deleteThread(userId: string, groupId: string, threadId: string) {
-    await this.deletePost(userId, threadId, groupId);
-    return this.viewGroup(groupId, userId);
+  static async deleteThread(userId: string, circleId: string, threadId: string) {
+    await this.deletePost(userId, threadId, circleId);
+    return this.viewCircle(circleId, userId);
   }
 }

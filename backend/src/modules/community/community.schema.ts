@@ -8,45 +8,54 @@ export const createPostSchema = z.object({
   }),
 });
 
-/** Used for replies to posts and to group threads. */
+/** Used for replies to posts and to circle threads. */
 export const createReplySchema = z.object({
   body: z.object({ content: z.string().trim().min(1, 'Reply cannot be empty').max(600) }),
 });
 
+/** Topics people discuss in circles. ONE is about money, and share tips are left out on purpose. */
+export const CIRCLE_TOPICS = [
+  'Everyday saving',
+  'First salary',
+  'Clearing debt',
+  'Home',
+  'Budget travel',
+  'Students',
+  'Freelancers',
+  'Family',
+] as const;
+
 export const createCircleSchema = z.object({
   body: z.object({
     name: z.string().trim().min(3, 'Circle name must be at least 3 characters').max(80),
-    category: z.string().trim().min(2).max(40).default('Savings'),
-    description: z.string().trim().min(8, 'Description must be at least 8 characters').max(400),
-    sharedGoal: z.string().trim().min(3, 'Shared goal is required').max(120),
-    targetAmount: z.number().positive('Target amount must be positive').max(10000000),
-  }),
-});
-
-export const contributeCircleSchema = z.object({
-  body: z.object({
-    amount: z.number().positive('Contribution amount must be positive').max(1000000),
-    note: z.string().trim().max(160).optional(),
-  }),
-});
-
-export const createGroupSchema = z.object({
-  body: z.object({
-    name: z.string().trim().min(3, 'Group name must be at least 3 characters').max(80),
-    topic: z.enum(['Shopping', 'Hoteling', 'Stocks', 'Travel', 'Tech', 'Housing', 'Lifestyle']),
+    topic: z.enum(CIRCLE_TOPICS),
     description: z.string().trim().min(8, 'Description must be at least 8 characters').max(400),
   }),
 });
 
-export const createGroupThreadSchema = z.object({
+export const createCircleThreadSchema = z.object({
   body: z.object({
     title: z.string().trim().min(3, 'Subject must be at least 3 characters').max(140),
     content: z.string().trim().min(4, 'Message must be at least 4 characters').max(1500),
   }),
 });
 
+export const REPORT_REASONS = ['SCAM', 'HARASSMENT', 'HATE', 'SEXUAL', 'PRIVATE_INFO', 'INVESTMENT_TIP', 'SPAM', 'OTHER'] as const;
+
+export const reportSchema = z.object({
+  body: z.object({
+    targetType: z.enum(['POST', 'REPLY', 'CIRCLE', 'MEMBER']),
+    targetId: z.string().min(1).max(100),
+    reason: z.enum(REPORT_REASONS),
+    details: z.string().trim().max(500).optional(),
+  }),
+});
+
+export const resolveReportSchema = z.object({
+  body: z.object({ action: z.enum(['REMOVE', 'DISMISS']) }),
+});
+
 export type CreatePostInput = z.infer<typeof createPostSchema>['body'];
 export type CreateCircleInput = z.infer<typeof createCircleSchema>['body'];
-export type ContributeCircleInput = z.infer<typeof contributeCircleSchema>['body'];
-export type CreateGroupInput = z.infer<typeof createGroupSchema>['body'];
-export type CreateGroupThreadInput = z.infer<typeof createGroupThreadSchema>['body'];
+export type CreateCircleThreadInput = z.infer<typeof createCircleThreadSchema>['body'];
+export type ReportInput = z.infer<typeof reportSchema>['body'];

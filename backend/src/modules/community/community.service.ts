@@ -1,23 +1,32 @@
 import { prisma } from '../../config/database.js';
 import { displayName } from '../../shared/utils/display-name.js';
+import { FeatureFlagService } from '../feature-flags/feature-flag.service.js';
 import { LendingService } from '../lending/lending.service.js';
 import { PreferenceService } from '../settings/preference.service.js';
-import { CircleService } from './circle.service.js';
 import { DiscussionService } from './discussion.service.js';
 
 const LEADERBOARD_SIZE = 10;
 
 export class CommunityService {
   static async overview(userId: string) {
-    const [posts, groups, lendingRequests, lendingSummary, circles, leaderboard] = await Promise.all([
+    const [posts, circles, leaderboard, me, isLendingOpen] = await Promise.all([
       DiscussionService.listPosts(userId),
-      DiscussionService.listGroups(userId),
-      LendingService.listPool(userId),
-      LendingService.summary(userId),
-      CircleService.list(userId),
+      DiscussionService.listCircles(userId),
       this.leaderboard(userId),
+      prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { rulesAcceptedAt: true, nickname: true } }),
+      FeatureFlagService.isEnabled('lending.sandbox'),
     ]);
-    return { posts, groups, lendingRequests, lendingSummary, circles, leaderboard };
+    return {
+      posts,
+      circles,
+      leaderboard,
+      rulesAccepted: me.rulesAcceptedAt !== null,
+      nickname: me.nickname,
+      /** Null while peer lending is on hold. */
+      lending: isLendingOpen
+        ? { requests: await LendingService.listPool(userId), summary: await LendingService.summary(userId) }
+        : null,
+    };
   }
 
   /** Ranked by reputation. Members who opted out are hidden from everyone but themselves. */
