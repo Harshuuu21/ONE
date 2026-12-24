@@ -12,7 +12,7 @@ import { errorMessage } from '@/services/api';
 type Step = 'ACCOUNTS' | 'CONSENT' | 'COMPLETED';
 
 const PRIMARY =
-  'rounded-2xl bg-teal-500 text-slate-950 font-semibold py-3 text-sm hover:bg-teal-400 transition-all disabled:opacity-50';
+  'rounded-2xl bg-primary text-primary-foreground font-semibold py-3 text-sm hover:opacity-90 transition-all disabled:opacity-50';
 
 /**
  * Stand-in for a licensed aggregator's own website while ONE runs in sandbox mode.
@@ -85,31 +85,31 @@ export function AAGatewaySimulator() {
     });
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between p-4 sm:p-6 font-sans">
-      <div className="max-w-md mx-auto w-full flex items-center justify-between py-2 border-b border-slate-800">
+    <div className="min-h-screen bg-background text-foreground flex flex-col justify-between p-4 sm:p-6 font-sans">
+      <div className="max-w-md mx-auto w-full flex items-center justify-between py-2 border-b border-border">
         <div className="flex items-center gap-2">
-          <div className="size-8 rounded-lg bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-teal-400">
+          <div className="size-8 rounded-lg bg-primary/20 border border-primary/40 flex items-center justify-center text-primary">
             <Lock className="size-4" />
           </div>
           <div>
-            <h1 className="text-sm font-bold tracking-tight text-white">Account Aggregator Sandbox</h1>
-            <p className="text-[10px] text-slate-400">Test accounts only. No real bank is contacted.</p>
+            <h1 className="text-sm font-bold tracking-tight text-foreground">Account Aggregator Sandbox</h1>
+            <p className="text-[10px] text-muted-foreground">Test accounts only. No real bank is contacted.</p>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
+        <div className="flex items-center gap-1.5 text-[11px] text-primary bg-primary/10 px-2.5 py-1 rounded-full border border-primary/20">
           <ShieldCheck className="size-3.5" />
           <span>Sandbox</span>
         </div>
       </div>
 
       <div className="max-w-md mx-auto w-full my-6">
-        <div className="rounded-3xl border border-slate-800 bg-slate-900/90 p-6 shadow-2xl space-y-6">
-          <div className="flex items-center justify-between text-[11px] text-slate-400 pb-3 border-b border-slate-800/80">
-            <span className={step === 'ACCOUNTS' ? 'text-teal-400 font-bold' : ''}>1. Accounts</span>
+        <div className="rounded-3xl border border-border bg-card/90 p-6 shadow-2xl space-y-6">
+          <div className="flex items-center justify-between text-[11px] text-muted-foreground pb-3 border-b border-border">
+            <span className={step === 'ACCOUNTS' ? 'text-primary font-bold' : ''}>1. Accounts</span>
             <span>&rarr;</span>
-            <span className={step === 'CONSENT' ? 'text-teal-400 font-bold' : ''}>2. Consent</span>
+            <span className={step === 'CONSENT' ? 'text-primary font-bold' : ''}>2. Consent</span>
             <span>&rarr;</span>
-            <span className={step === 'COMPLETED' ? 'text-teal-400 font-bold' : ''}>3. Done</span>
+            <span className={step === 'COMPLETED' ? 'text-primary font-bold' : ''}>3. Done</span>
           </div>
 
           {error && (
@@ -122,8 +122,8 @@ export function AAGatewaySimulator() {
           {step === 'ACCOUNTS' && (
             <div className="space-y-5">
               <div className="space-y-1">
-                <h2 className="text-lg font-bold text-white">Select Accounts to Link</h2>
-                <p className="text-xs text-slate-400">
+                <h2 className="text-lg font-bold text-foreground">Select Accounts to Link</h2>
+                <p className="text-xs text-muted-foreground">
                   {busy ? 'Looking for accounts...' : `${accounts.length} test accounts found for your mobile number.`}
                 </p>
               </div>
@@ -139,24 +139,24 @@ export function AAGatewaySimulator() {
                       aria-pressed={isSelected}
                       className={`w-full text-left p-3.5 rounded-2xl border transition-all flex items-center justify-between ${
                         isSelected
-                          ? 'border-teal-500 bg-teal-500/10'
-                          : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
+                          ? 'border-primary bg-primary/10'
+                          : 'border-border bg-background/60 hover:border-border'
                       }`}
                     >
                       <span className="flex items-center gap-3">
-                        <span className="size-9 rounded-xl bg-slate-800 flex items-center justify-center text-teal-400">
+                        <span className="size-9 rounded-xl bg-secondary flex items-center justify-center text-primary">
                           <Building2 className="size-4" />
                         </span>
                         <span>
-                          <span className="block text-sm font-semibold text-white">{account.bankName}</span>
-                          <span className="block text-xs text-slate-400">
+                          <span className="block text-sm font-semibold text-foreground">{account.bankName}</span>
+                          <span className="block text-xs text-muted-foreground">
                             {account.accountType} &bull; {account.accountNumberMasked}
                           </span>
                         </span>
                       </span>
                       <span
                         className={`size-5 rounded-md flex items-center justify-center border transition-all ${
-                          isSelected ? 'bg-teal-500 border-teal-500 text-slate-950' : 'border-slate-700 bg-slate-900'
+                          isSelected ? 'bg-primary border-primary text-primary-foreground' : 'border-border bg-card'
                         }`}
                       >
                         {isSelected && <Check className="size-3.5 stroke-[3]" />}
@@ -180,11 +180,11 @@ export function AAGatewaySimulator() {
           {step === 'CONSENT' && (
             <div className="space-y-5">
               <div className="space-y-1">
-                <h2 className="text-lg font-bold text-white">Grant Financial Information Consent</h2>
-                <p className="text-xs text-slate-400">ONE may read the details below until you revoke it in Settings.</p>
+                <h2 className="text-lg font-bold text-foreground">Grant Financial Information Consent</h2>
+                <p className="text-xs text-muted-foreground">ONE may read the details below until you revoke it in Settings.</p>
               </div>
 
-              <div className="space-y-2 rounded-2xl bg-slate-950 border border-slate-800 p-4 text-xs">
+              <div className="space-y-2 rounded-2xl bg-background border border-border p-4 text-xs">
                 {[
                   ['Consumer', 'ONE Financial Assistant'],
                   ['Purpose', 'Personal financial management'],
@@ -192,9 +192,9 @@ export function AAGatewaySimulator() {
                   ['Frequency', 'Daily'],
                   ['Valid for', `${CONSENT_TERMS.durationDays} days`],
                 ].map(([label, value]) => (
-                  <div key={label} className="flex justify-between py-1 border-b border-slate-800 last:border-0">
-                    <span className="text-slate-400">{label}:</span>
-                    <span className="font-semibold text-white">{value}</span>
+                  <div key={label} className="flex justify-between py-1 border-b border-border last:border-0">
+                    <span className="text-muted-foreground">{label}:</span>
+                    <span className="font-semibold text-foreground">{value}</span>
                   </div>
                 ))}
               </div>
@@ -204,7 +204,7 @@ export function AAGatewaySimulator() {
                   type="button"
                   onClick={decline}
                   disabled={busy}
-                  className="flex-1 rounded-2xl border border-slate-800 bg-slate-950 py-3 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                  className="flex-1 rounded-2xl border border-border bg-background py-3 text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
                 >
                   Decline
                 </button>
@@ -223,17 +223,17 @@ export function AAGatewaySimulator() {
 
           {step === 'COMPLETED' && (
             <div className="py-8 text-center space-y-4">
-              <div className="size-16 rounded-full bg-teal-500/20 border border-teal-500/40 text-teal-400 flex items-center justify-center mx-auto">
+              <div className="size-16 rounded-full bg-primary/20 border border-primary/40 text-primary flex items-center justify-center mx-auto">
                 <CheckCircle2 className="size-9" />
               </div>
-              <h2 className="text-lg font-bold text-white">Linking &amp; Consent Approved!</h2>
-              <p className="text-xs text-slate-400">Returning you to ONE...</p>
+              <h2 className="text-lg font-bold text-foreground">Linking &amp; Consent Approved!</h2>
+              <p className="text-xs text-muted-foreground">Returning you to ONE...</p>
             </div>
           )}
         </div>
       </div>
 
-      <div className="max-w-md mx-auto w-full text-center text-[10px] text-slate-500">
+      <div className="max-w-md mx-auto w-full text-center text-[10px] text-muted-foreground">
         Simulated gateway. A licensed Account Aggregator will host this step on its own website.
       </div>
     </div>
