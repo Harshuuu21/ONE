@@ -1,0 +1,29 @@
+# Hosts ONE's server on Render. The database is a separate Neon project. Steps: docs/HOSTING.md
+services:
+  - type: web
+    name: one-server
+    runtime: docker
+    rootDir: backend
+    region: singapore
+    plan: free
+    autoDeployTrigger: commit
+    healthCheckPath: /health/live
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SANDBOX_MODE
+        value: 'false'
+      - key: TRUST_PROXY_HOPS
+        value: '1'
+      # The address the Android app's own screens use
+      - key: CLIENT_URL
+        value: https://localhost
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      # Asked for on the Render page, never written here
+      - key: DATABASE_URL
+        sync: false
+      - key: INVITED_TESTERS
+        sync: false
