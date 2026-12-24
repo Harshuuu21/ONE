@@ -10,6 +10,7 @@ const setDemoPeers = (enabled: boolean) => admin.ok('PUT', '/feature-flags/lendi
 useApi(async () => {
   admin = await signUp('Admin');
   await makeAdmin(admin);
+  await admin.ok('PUT', '/feature-flags/lending.sandbox', { enabled: true }); // On hold by default
 });
 
 const ask = (client: Client, amount = 3000, termMonths = 3) =>

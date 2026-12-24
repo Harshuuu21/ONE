@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { Server } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { after, before } from 'node:test';
@@ -10,15 +11,27 @@ import { EventBus } from '../shared/events/event-bus.js';
 let baseUrl = '';
 let sequence = 0;
 
+/** Windows can hand out a port that `fetch` refuses to call, such as 6000, so a few are tried. */
+async function listen(triesLeft = 5): Promise<Server> {
+  const server = createApp().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/health/live`);
+    return server;
+  } catch (error) {
+    server.close();
+    if (triesLeft <= 1) throw error;
+    return listen(triesLeft - 1);
+  }
+}
+
 /** Starts the real app on a free port for one test file, then runs `setup`. */
 export function useApi(setup?: () => Promise<void>) {
   let server: Server;
   before(async () => {
     if (!process.env.DATABASE_URL?.includes('_test')) throw new Error('Run the tests with "npm test"');
     await bootstrap();
-    await new Promise<void>((resolve) => {
-      server = createApp().listen(0, () => resolve());
-    });
+    server = await listen();
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     await setup?.();
   });
@@ -93,7 +106,8 @@ export async function signUp(firstName = 'Asha'): Promise<Client> {
   });
   client.token = session.tokens.accessToken;
   client.userId = session.user.id;
-  await client.ok('PATCH', '/users/profile', { firstName, lastName: 'Rao' });
+  await client.ok('PATCH', '/users/profile', { firstName, lastName: 'Rao', acceptTerms: true });
+  await client.ok('POST', '/community/rules/accept');
   return client;
 }
 

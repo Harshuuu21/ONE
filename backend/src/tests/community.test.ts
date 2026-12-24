@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { settle, signUp, useApi } from './harness.js';
+import { prisma } from '../config/database.js';
+import { makeAdmin, settle, signUp, useApi } from './harness.js';
 
 useApi();
 
@@ -29,38 +30,77 @@ test('posts, replies and helpful votes reach the author once', async () => {
   await author.ok('DELETE', `/community/posts/${post.id}`);
 });
 
-test('groups can be started, joined and discussed in', async () => {
-  const [owner, member] = [await signUp('Owner'), await signUp('Member')];
-  const group = await owner.ok('POST', '/community/groups', {
-    name: 'Hill stations on a budget',
-    topic: 'Travel',
-    description: 'Sharing low cost stays and routes.',
-  });
-  const joined = await member.ok('POST', `/community/groups/${group.id}/join`);
-  assert.equal(joined.isJoined, true);
-  await member.ok('POST', `/community/groups/${group.id}/threads`, { title: 'Best month?', content: 'When is Munnar cheapest?' });
-  const [seen] = (await owner.ok('GET', '/community/groups')).filter((g: any) => g.id === group.id);
-  assert.ok(seen);
-});
-
-test('circles count pledges and demo circles stay private', async () => {
+test('circles can be started, joined and discussed in', async () => {
   const [owner, member] = [await signUp('Owner'), await signUp('Member')];
   const circle = await owner.ok('POST', '/community/circles', {
-    name: 'Festival fund',
-    description: 'Saving together for Diwali gifts.',
-    sharedGoal: 'Gifts',
-    targetAmount: 10000,
+    name: 'Hill stations on a budget',
+    topic: 'Budget travel',
+    description: 'Sharing low cost stays and routes.',
   });
-  await member.ok('POST', `/community/circles/${circle.id}/join`);
-  await Promise.all([1, 2, 3].map(() => member.ok('POST', `/community/circles/${circle.id}/contribute`, { amount: 500 })));
+  const joined = await member.ok('POST', `/community/circles/${circle.id}/join`);
+  assert.equal(joined.isJoined, true);
+  await member.ok('POST', `/community/circles/${circle.id}/threads`, { title: 'Best month?', content: 'When is Munnar cheapest?' });
   const [seen] = (await owner.ok('GET', '/community/circles')).filter((c: any) => c.id === circle.id);
-  assert.equal(seen.totalContributions, 1500);
+  assert.equal(seen.threadsCount, 1);
+  assert.equal(seen.memberCount, 2);
+});
 
-  await owner.ok('POST', '/demo-data/initialize', {});
-  const own = (await owner.ok('GET', '/community/circles')).filter((c: any) => c.isDemo).map((c: any) => c.id);
-  const others = (await member.ok('GET', '/community/circles')).map((c: any) => c.id);
-  assert.ok(own.length > 0);
-  assert.ok(own.every((id: string) => !others.includes(id)));
+test('posting needs the community rules', async () => {
+  const member = await signUp();
+  await prisma.user.update({ where: { id: member.userId }, data: { rulesAcceptedAt: null } });
+  const post = { topic: 'Goals', title: 'A first post', excerpt: 'Hello to everyone here.' };
+  const refused = await member.fails(403, 'POST', '/community/posts', post);
+  assert.equal(refused.body.details.rulesRequired, true);
+  await member.ok('POST', '/community/rules/accept');
+  await member.ok('POST', '/community/posts', post);
+});
+
+test('blocking hides both people from each other', async () => {
+  const [one, two] = [await signUp('One'), await signUp('Two')];
+  const post = await two.ok('POST', '/community/posts', { topic: 'Goals', title: 'Seen by most', excerpt: 'Something ordinary.' });
+  const sees = async (client: typeof one) => (await client.ok('GET', '/community/posts')).some((p: any) => p.id === post.id);
+  assert.equal(await sees(one), true);
+  await one.ok('POST', `/community/blocks/${two.userId}`);
+  assert.equal(await sees(one), false);
+  await one.fails(404, 'POST', `/community/posts/${post.id}/replies`, { content: 'Hello' });
+  await one.fails(400, 'POST', `/community/blocks/${one.userId}`);
+  await one.ok('DELETE', `/community/blocks/${two.userId}`);
+  assert.equal(await sees(one), true);
+});
+
+test('three separate reports hide a post until a moderator decides', async () => {
+  const [author, admin] = [await signUp('Author'), await signUp('Admin')];
+  await makeAdmin(admin);
+  const post = await author.ok('POST', '/community/posts', { topic: 'Debt', title: 'Double your money', excerpt: 'Send me money today.' });
+  const target = { targetType: 'POST', targetId: post.id, reason: 'SCAM' };
+  const reporters = [await signUp(), await signUp(), await signUp()];
+  await reporters[0].ok('POST', '/community/reports', target);
+  // The same person reporting again does not count twice
+  assert.equal((await reporters[0].ok('POST', '/community/reports', target)).isHidden, false);
+  await reporters[1].ok('POST', '/community/reports', target);
+  assert.equal((await reporters[2].ok('POST', '/community/reports', target)).isHidden, true);
+  const isListed = async () => (await author.ok('GET', '/community/posts')).some((p: any) => p.id === post.id);
+  assert.equal(await isListed(), false);
+
+  await author.fails(403, 'GET', '/community/reports');
+  const row = (await admin.ok('GET', '/community/reports')).find((r: any) => r.targetId === post.id);
+  assert.equal(row.count, 3);
+  await admin.ok('POST', `/community/reports/${row.reportId}/resolve`, { action: 'DISMISS' });
+  assert.equal(await isListed(), true);
+
+  // Removing the member stops new posts as well
+  await reporters[0].ok('POST', '/community/reports', { targetType: 'MEMBER', targetId: author.userId, reason: 'SCAM' });
+  const member = (await admin.ok('GET', '/community/reports')).find((r: any) => r.targetId === author.userId);
+  await admin.ok('POST', `/community/reports/${member.reportId}/resolve`, { action: 'REMOVE' });
+  assert.equal(await isListed(), false);
+  await author.fails(403, 'POST', '/community/posts', { topic: 'Debt', title: 'Trying again', excerpt: 'Still here with you.' });
+});
+
+test('a nickname replaces the real name', async () => {
+  const member = await signUp('Kavya');
+  await member.ok('PATCH', '/users/profile', { nickname: 'MonsoonSaver' });
+  const post = await member.ok('POST', '/community/posts', { topic: 'Goals', title: 'Saving quietly', excerpt: 'A little every week.' });
+  assert.equal(post.author, 'MonsoonSaver');
 });
 
 test('members can leave the leaderboard', async () => {
