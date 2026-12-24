@@ -24,7 +24,7 @@ export function PasskeyRegistration({
   };
 
   return (
-    <div className="w-full max-w-md mx-auto p-6 md:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border border-border/80 shadow-2xl space-y-6">
+    <div className="w-full max-w-md mx-auto p-6 md:p-8 rounded-3xl border border-border bg-card space-y-6">
       {/* Icon & Heading */}
       <div className="flex flex-col items-center text-center space-y-3">
         <div className="p-3.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
@@ -32,10 +32,10 @@ export function PasskeyRegistration({
         </div>
         <div>
           <h1 className="text-2xl font-serif font-semibold text-foreground">
-            Activate Passkey Sign In
+            Log in faster next time?
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Sign in instantly next time with your device PIN, Touch ID, Face ID, or Windows Hello
+            Add a passkey and use your fingerprint, face or screen lock instead of a code.
           </p>
         </div>
       </div>
@@ -45,19 +45,19 @@ export function PasskeyRegistration({
         <div className="flex items-start gap-3 p-3 rounded-2xl bg-background/50 border border-border/60">
           <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" />
           <div className="text-xs">
-            <p className="font-semibold text-foreground">Phishing-Resistant Security</p>
+            <p className="font-semibold text-foreground">Safer than a code</p>
             <p className="text-muted-foreground mt-0.5">
-              Cryptographically bound to ONE domain. Immune to SMS intercept and SIM swap attacks.
+              It only works on this website, so nobody can trick you into giving it away.
             </p>
           </div>
         </div>
 
         <div className="flex items-start gap-3 p-3 rounded-2xl bg-background/50 border border-border/60">
-          <Shield className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+          <Shield className="w-5 h-5 text-primary shrink-0 mt-0.5" />
           <div className="text-xs">
-            <p className="font-semibold text-foreground">Private & On-Device</p>
+            <p className="font-semibold text-foreground">Stays on your device</p>
             <p className="text-muted-foreground mt-0.5">
-              Biometrics and PINs never leave your local device hardware chip.
+              ONE never receives your fingerprint, face or PIN.
             </p>
           </div>
         </div>
@@ -80,11 +80,11 @@ export function PasskeyRegistration({
           {loading ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Registering Device...</span>
+              <span>Waiting...</span>
             </>
           ) : (
             <>
-              <span>Register Device Passkey</span>
+              <span>Add a passkey</span>
               <ArrowRight className="w-4 h-4" />
             </>
           )}
@@ -96,7 +96,7 @@ export function PasskeyRegistration({
           disabled={loading}
           className="w-full py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
         >
-          Skip for now, go to Dashboard
+          Not now
         </button>
       </div>
     </div>

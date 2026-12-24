@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { KeyRound, Smartphone, ShieldCheck, Loader2 } from 'lucide-react';
+import { KeyRound, Smartphone, Loader2 } from 'lucide-react';
 import { OneOrb } from '@/components/common/one-mark';
 
 interface PasskeyLoginProps {
@@ -20,7 +20,7 @@ export function PasskeyLogin({
   userName,
 }: PasskeyLoginProps) {
   return (
-    <div className="w-full max-w-md mx-auto p-6 md:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border border-border/80 shadow-2xl space-y-6 text-center">
+    <div className="w-full max-w-md mx-auto p-6 md:p-8 rounded-3xl border border-border bg-card space-y-6 text-center">
       {/* Brand Icon */}
       <div className="flex flex-col items-center space-y-3">
         <div className="p-3.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
@@ -28,10 +28,10 @@ export function PasskeyLogin({
         </div>
         <div>
           <h1 className="text-2xl md:text-3xl font-serif font-semibold text-foreground">
-            {userName ? `Welcome back, ${userName}` : 'Authenticate with Device'}
+            {userName ? `Welcome back, ${userName}` : 'Use your passkey'}
           </h1>
           <p className="text-sm text-muted-foreground mt-1.5 max-w-xs mx-auto">
-            Use your registered device PIN, Touch ID, Face ID, or Windows Hello security key
+            Confirm with your fingerprint, face or screen lock.
           </p>
         </div>
       </div>
@@ -53,12 +53,12 @@ export function PasskeyLogin({
           {loading ? (
             <>
               <Loader2 className="w-5 h-5 animate-spin" />
-              <span>Verifying Device...</span>
+              <span>Waiting...</span>
             </>
           ) : (
             <>
               <KeyRound className="w-5 h-5" />
-              <span>Verify Passkey / Device PIN</span>
+              <span>Continue</span>
             </>
           )}
         </button>
@@ -71,15 +71,10 @@ export function PasskeyLogin({
           className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-background/60 hover:bg-background border border-border text-xs font-medium text-muted-foreground hover:text-foreground transition-all"
         >
           <Smartphone className="w-4 h-4" />
-          <span>Verify with Mobile Number instead</span>
+          <span>Send me a code instead</span>
         </button>
       </div>
 
-      {/* Security notice */}
-      <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground pt-2">
-        <ShieldCheck className="w-4 h-4 text-emerald-400" />
-        <span>FIDO2 / WebAuthn standard &bull; Zero biometric storage</span>
-      </div>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import type {
 } from '@simplewebauthn/browser';
 import { api } from '@/services/api';
 import type { AuthTokens, AuthUser } from '../types';
-import { markSignedIn } from './authApi';
+import { startSession } from '@/services/session';
 
 /** Runs the browser's passkey prompt and explains a cancelled one in plain words. */
 async function prompt<T>(run: () => Promise<T>): Promise<T> {
@@ -34,7 +34,7 @@ export class PasskeyApi {
     const optionsJSON = await api.post<PublicKeyCredentialRequestOptionsJSON>('/auth/passkey/login/options', { mobileNumber });
     const response = await prompt(() => startAuthentication({ optionsJSON }));
     const result = await api.post<{ user: AuthUser; tokens: AuthTokens }>('/auth/passkey/login/verify', { response });
-    markSignedIn(true);
+    await startSession(result.tokens);
     return result;
   }
 }

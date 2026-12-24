@@ -19,6 +19,10 @@ export interface AuthUser {
   permissions?: Permission[];
   firstName?: string | null;
   lastName?: string | null;
+  /** The name other members see instead of the real one. */
+  nickname?: string | null;
+  /** Null until the member confirmed their age and accepted the terms. */
+  termsAcceptedAt?: string | null;
   isMobileVerified: boolean;
   onboardingStep: string;
   reputationScore: number;
@@ -36,6 +40,8 @@ export interface OtpRequestResponse {
   expiresInSeconds: number;
   cooldownSeconds: number;
   devMockOtp?: string;
+  /** Private testing: the member signs in with the code from their invite. */
+  usesInviteCode?: boolean;
 }
 
 export interface OtpVerifyResponse {

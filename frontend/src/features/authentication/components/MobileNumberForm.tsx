@@ -1,9 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { ArrowRight, ShieldCheck, KeyRound, Loader2, LogIn } from 'lucide-react';
 import { OneOrb } from '@/components/common/one-mark';
 import { validateIndianMobile, formatMobileDisplay } from '../utils/phone';
+
+/** Off for the public release: `NEXT_PUBLIC_DEMO_LOGIN=false`. */
+const SHOWS_SAMPLE_SIGN_IN = process.env.NEXT_PUBLIC_DEMO_LOGIN !== 'false';
 
 interface MobileNumberFormProps {
   onSubmit: (mobileNumber: string) => Promise<void>;
@@ -51,7 +55,7 @@ export function MobileNumberForm({
   const isComplete = rawInput.length === 10;
 
   return (
-    <div className="w-full max-w-md mx-auto p-6 md:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border border-border/80 shadow-2xl space-y-6">
+    <div className="w-full max-w-md mx-auto p-6 md:p-8 rounded-3xl border border-border bg-card space-y-6">
       {/* Brand & Heading */}
       <div className="flex flex-col items-center text-center space-y-3">
         <div className="p-3 rounded-2xl bg-primary/10 border border-primary/20">
@@ -59,10 +63,10 @@ export function MobileNumberForm({
         </div>
         <div>
           <h1 className="text-2xl md:text-3xl font-serif font-semibold tracking-tight text-foreground">
-            Sign In to ONE
+            Log in to ONE
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Enter your mobile number to access your financial OS
+            Enter your mobile number. New here? Same button.
           </p>
         </div>
       </div>
@@ -79,8 +83,8 @@ export function MobileNumberForm({
               <KeyRound className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-sm font-medium text-foreground">Fast Passkey Sign In</p>
-              <p className="text-xs text-muted-foreground">Use Face ID, fingerprint, or device PIN</p>
+              <p className="text-sm font-medium text-foreground">Use a passkey</p>
+              <p className="text-xs text-muted-foreground">Fingerprint, face or screen lock</p>
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-primary group-hover:translate-x-0.5 transition-transform" />
@@ -90,8 +94,8 @@ export function MobileNumberForm({
       {/* Mobile Form */}
       <form noValidate onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-2">
-          <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-            Mobile Number
+          <label className="text-sm font-medium">
+            Mobile number
           </label>
           <div className="flex items-center rounded-2xl bg-background/80 border border-border focus-within:border-primary/80 focus-within:ring-2 focus-within:ring-primary/20 transition-all px-3 py-1.5">
             {/* Country Code Badge */}
@@ -114,7 +118,7 @@ export function MobileNumberForm({
             />
 
             {isComplete && (
-              <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mr-1 animate-in fade-in" />
+              <ShieldCheck className="w-5 h-5 text-primary shrink-0 mr-1 animate-in fade-in" />
             )}
           </div>
 
@@ -129,39 +133,42 @@ export function MobileNumberForm({
         <button
           type="submit"
           disabled={!isComplete || loading}
-          className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-primary text-primary-foreground font-medium text-sm transition-all hover:opacity-95 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-primary/20"
+          className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-primary text-primary-foreground font-medium text-sm transition-all hover:opacity-95 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed "
         >
           {loading ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Sending Code...</span>
+              <span>Sending...</span>
             </>
           ) : (
             <>
-              <span>Get Verification Code</span>
+              <span>Send me a code</span>
               <ArrowRight className="w-4 h-4" />
             </>
           )}
         </button>
 
         {/* Quick Demo Access Button */}
-        {onDemoSignIn && (
+        {SHOWS_SAMPLE_SIGN_IN && onDemoSignIn && (
           <button
             type="button"
             onClick={onDemoSignIn}
             disabled={loading}
-            className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl border border-border bg-card hover:bg-secondary/70 text-foreground font-medium text-xs transition-all active:scale-[0.99]"
+            className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl border border-border bg-card hover:bg-secondary/70 text-foreground font-medium text-sm transition-all active:scale-[0.99]"
           >
-            <LogIn className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Demo Sign In (Enter Dashboard)</span>
+            <LogIn className="w-3.5 h-3.5 text-primary" />
+            <span>Try it with sample data</span>
           </button>
         )}
 
-        {/* Security Assurance */}
-        <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground pt-1">
-          <ShieldCheck className="w-3.5 h-3.5 text-primary" />
-          <span>Encrypted bank-grade privacy & data sovereignty</span>
-        </div>
+        <p className="text-center text-xs text-muted-foreground">
+          <Link href="/terms" className="inline-flex min-h-11 items-center px-2 underline-offset-4 hover:underline">
+            Terms
+          </Link>
+          <Link href="/privacy" className="inline-flex min-h-11 items-center px-2 underline-offset-4 hover:underline">
+            Privacy
+          </Link>
+        </p>
       </form>
     </div>
   );
