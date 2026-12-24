@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database.js';
-import { formatDay } from '../../shared/utils/dates.js';
+import { formatDay, startOfMonth } from '../../shared/utils/dates.js';
 import { inr, num, sum } from '../../shared/utils/money.js';
 import { BankAccountsService } from '../bank-accounts/bank-accounts.service.js';
 import { DashboardService } from '../dashboard/dashboard.service.js';
@@ -14,7 +14,8 @@ import { RecommendationService } from '../recommendations/recommendation.service
 import { ReputationService } from '../reputation/reputation.service.js';
 import { PreferenceService } from '../settings/preference.service.js';
 import { TripService } from '../trips/trip.service.js';
-import { Intent, detectIntent, extractAmount } from './assistant.engine.js';
+import { CashService } from '../cash/cash.service.js';
+import { Intent, detectIntent, extractAmount, extractPeriod, findCategory, findMerchant } from './assistant.engine.js';
 
 interface Answer {
   text: string;
@@ -25,7 +26,7 @@ interface Answer {
 
 const HISTORY = 50;
 const HELP =
-  'I can explain your balance, spending, safe-to-spend amount, goals, trips, loans, upcoming payments, reputation and emergency fund. Try "How much can I safely spend?" or "Can I afford to lend ₹2,000?"';
+  'I can explain your balance, spending, safe-to-spend amount, goals, trips, loans, subscriptions, cash, upcoming payments and emergency fund. Try "How much can I safely spend?" or "What did I spend on food last month?"';
 
 const VERDICT: Record<Decision, string> = {
   YES: 'Yes, that looks comfortable.',
@@ -98,17 +99,22 @@ export class AssistantService {
       case 'SUGGESTIONS':
         return this.suggestions(userId);
       case 'SPENDING':
-        return this.spending(userId);
+        return this.spending(userId, question);
+      case 'SUBSCRIPTIONS':
+        return this.subscriptions(userId);
+      case 'CASH':
+        return this.cash(userId);
       case 'BALANCE':
         return this.balance(userId);
       case 'OVERVIEW':
         return this.overview(userId);
       case 'HELP':
-        return Promise.resolve({ text: HELP });
+        return this.spendingAt(userId, question).then((answer) => answer ?? { text: HELP });
     }
   }
 
   private static async lend(userId: string, amount: number | null): Promise<Answer> {
+    if (!(await FeatureFlagService.isEnabled('lending.sandbox'))) return { text: 'Lending between members is on hold for now.' };
     if (!amount) return { text: 'How much are you thinking of lending? For example: "Can I afford to lend ₹2,000?"' };
     const decision = await PlanningService.canLendMoney(userId, amount);
     return {
@@ -246,7 +252,9 @@ export class AssistantService {
     };
   }
 
-  private static async spending(userId: string): Promise<Answer> {
+  private static async spending(userId: string, question: string): Promise<Answer> {
+    const specific = await this.spendingAt(userId, question);
+    if (specific) return specific;
     const { picture } = await FinancialIntelligenceService.getPicture(userId);
     if (picture.categories.length === 0) return { text: 'There is no spending to look at yet.' };
     const top = picture.categories.slice(0, 5);
@@ -256,6 +264,58 @@ export class AssistantService {
         .join('\n')}`,
       context: { monthlyExpenses: picture.monthlyExpenses, categories: top },
       dataSource: picture.dataSource,
+    };
+  }
+
+  /** Answers questions about one shop, one category or one period. Null when the question names none of them. */
+  private static async spendingAt(userId: string, question: string): Promise<Answer | null> {
+    const now = new Date();
+    const all = await FinancialIntelligenceService.loadTransactions(userId);
+    const spent = all.filter((t) => t.type === 'EXPENSE' && t.status === 'COMPLETED');
+    const merchant = findMerchant(question, [...new Set(spent.flatMap((t) => (t.merchant ? [t.merchant] : [])))]);
+    const category = merchant ? null : findCategory(question);
+    const named = extractPeriod(question, now);
+    if (!merchant && !category && !named) return null;
+
+    const period = named ?? { from: startOfMonth(now), to: now, label: 'this month' };
+    const rows = spent.filter(
+      (t) =>
+        t.date >= period.from &&
+        t.date <= period.to &&
+        (!merchant || t.merchant === merchant) &&
+        (!category || t.category === category)
+    );
+    const on = merchant ? ` at ${merchant}` : category ? ` on ${categoryLabel(category).toLowerCase()}` : '';
+    const dataSource = rows.some((t) => t.isDemo) ? 'DEMO' : 'LIVE';
+    if (rows.length === 0) return { text: `I found no spending${on} ${period.label}.`, dataSource };
+    const biggest = [...rows].sort((a, b) => b.amount - a.amount).slice(0, 3);
+    return {
+      text: `You spent ${inr(sum(rows.map((t) => t.amount)))}${on} ${period.label}, in ${rows.length} payment${rows.length === 1 ? '' : 's'}.\nLargest:\n${biggest
+        .map((t) => `${formatDay(t.date)}: ${t.merchant ?? t.title}, ${inr(t.amount)}`)
+        .join('\n')}`,
+      context: { from: period.from.toISOString(), to: period.to.toISOString(), merchant, category, transactions: rows.length },
+      dataSource,
+    };
+  }
+
+  private static async subscriptions(userId: string): Promise<Answer> {
+    const { picture } = await FinancialIntelligenceService.getPicture(userId);
+    if (picture.recurring.length === 0) return { text: 'I have not seen any payment repeat yet. It takes a few months of history.' };
+    const byCost = [...picture.recurring].sort((a, b) => b.averageAmount - a.averageAmount).slice(0, 8);
+    return {
+      text: `These payments repeat:\n${byCost
+        .map((r) => `${r.label}: about ${inr(r.averageAmount)} each time, next around ${formatDay(r.nextExpectedDate)}.`)
+        .join('\n')}\n\nI can see what you pay, but not what you use. Start with the ones you have not opened this month.`,
+      context: { recurring: byCost.map((r) => r.key) },
+      dataSource: picture.dataSource,
+    };
+  }
+
+  private static async cash(userId: string): Promise<Answer> {
+    const { inHand, spentThisMonth, withdrawnThisMonth } = await CashService.overview(userId);
+    return {
+      text: `You should have about ${inr(Math.max(0, inHand))} in cash. This month you withdrew ${inr(withdrawnThisMonth)} and recorded ${inr(spentThisMonth)} of cash spending.`,
+      context: { inHand, spentThisMonth, withdrawnThisMonth },
     };
   }
 
@@ -273,7 +333,7 @@ export class AssistantService {
 
   private static async overview(userId: string): Promise<Answer> {
     const { picture, transactions } = await FinancialIntelligenceService.getPicture(userId);
-    if (picture.dataSource === 'NONE') return { text: 'There is no financial data yet. Link an account or add a transaction first.' };
+    if (picture.dataSource === 'NONE') return { text: 'There are no payments yet. Turn on automatic tracking or add a cash payment first.' };
     const history = FinancialIntelligenceService.monthlyHistory(transactions, 6).filter((m) => m.income || m.expenses);
     const net = sum(history.map((m) => num(m.net)));
     const health =
