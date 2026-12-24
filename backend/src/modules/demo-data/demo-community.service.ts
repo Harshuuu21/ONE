@@ -5,7 +5,7 @@ import { num } from '../../shared/utils/money.js';
 import { LendingService } from '../lending/lending.service.js';
 import { PolicyService } from '../policies/policy.service.js';
 import { reputationScore, reputationTitle } from '../reputation/reputation.engine.js';
-import { DEMO_GROUPS, DEMO_LOANS, DEMO_PEERS, DEMO_POSTS, DemoPost } from './demo-community.content.js';
+import { DEMO_CIRCLES, DEMO_LOANS, DEMO_PEERS, DEMO_POSTS, DemoPost } from './demo-community.content.js';
 
 const log = createLogger('demo-community');
 
@@ -16,12 +16,19 @@ const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
 export class DemoCommunityService {
   /** Adds the demo members and their content once. Existing rows are left alone. */
   static async ensure() {
-    if (await prisma.user.findUnique({ where: { id: peerId(DEMO_PEERS[0].key) } })) return;
+    const [peer, circle] = await Promise.all([
+      prisma.user.findUnique({ where: { id: peerId(DEMO_PEERS[0].key) } }),
+      prisma.circle.findFirst({ where: { isDemo: true } }),
+    ]);
+    if (peer && circle) return;
     await prisma.$transaction(
       async (tx) => {
-        await this.addPeers(tx);
-        await this.addDiscussions(tx);
-        await this.addLoans(tx);
+        if (!peer) {
+          await this.addPeers(tx);
+          await this.addPosts(tx);
+          await this.addLoans(tx);
+        }
+        await this.addCircles(tx);
       },
       { timeout: 30_000 }
     );
@@ -45,49 +52,55 @@ export class DemoCommunityService {
     }
   }
 
-  private static async addDiscussions(tx: Prisma.TransactionClient) {
-    const savePost = (post: DemoPost, index: number, topic: string, groupId?: string) =>
-      tx.communityPost.create({
-        data: {
-          id: post.id,
-          authorId: peerId(post.author),
-          groupId,
-          topic,
-          title: post.title,
-          content: post.content,
-          isDemo: true,
-          createdAt: hoursAgo(post.hoursAgo),
-          replies: {
-            create: post.replies.map((r) => ({
-              id: r.id,
-              authorId: peerId(r.author),
-              content: r.content,
-              createdAt: hoursAgo(r.hoursAgo),
-            })),
-          },
-          votes: {
-            create: DEMO_PEERS.filter((p) => p.key !== post.author)
-              .slice(0, 5 - (index % 4))
-              .map((p) => ({ userId: peerId(p.key) })),
-          },
+  private static savePost(tx: Prisma.TransactionClient, post: DemoPost, index: number, topic: string, circleId?: string) {
+    return tx.communityPost.create({
+      data: {
+        id: post.id,
+        authorId: peerId(post.author),
+        circleId,
+        topic,
+        title: post.title,
+        content: post.content,
+        isDemo: true,
+        createdAt: hoursAgo(post.hoursAgo),
+        replies: {
+          create: post.replies.map((r) => ({
+            id: r.id,
+            authorId: peerId(r.author),
+            content: r.content,
+            createdAt: hoursAgo(r.hoursAgo),
+          })),
         },
-      });
+        votes: {
+          create: DEMO_PEERS.filter((p) => p.key !== post.author)
+            .slice(0, 5 - (index % 4))
+            .map((p) => ({ userId: peerId(p.key) })),
+        },
+      },
+    });
+  }
 
-    for (const [i, post] of DEMO_POSTS.entries()) await savePost(post, i, post.topic ?? 'Community');
-    for (const group of DEMO_GROUPS) {
-      await tx.interestGroup.create({
+  private static async addPosts(tx: Prisma.TransactionClient) {
+    for (const [i, post] of DEMO_POSTS.entries()) await this.savePost(tx, post, i, post.topic ?? 'Community');
+  }
+
+  private static async addCircles(tx: Prisma.TransactionClient) {
+    for (const circle of DEMO_CIRCLES) {
+      await tx.circle.create({
         data: {
-          id: group.id,
-          name: group.name,
-          topic: group.topic,
-          description: group.description,
-          creatorId: peerId(group.creator),
+          id: circle.id,
+          name: circle.name,
+          topic: circle.topic,
+          description: circle.description,
+          creatorId: peerId(circle.creator),
           isDemo: true,
-          createdAt: hoursAgo(group.hoursAgo),
+          createdAt: hoursAgo(circle.hoursAgo),
           members: { create: DEMO_PEERS.map((p) => ({ userId: peerId(p.key) })) },
         },
       });
-      for (const [i, thread] of group.threads.entries()) await savePost(thread, i, group.topic, group.id);
+      for (const [i, thread] of circle.threads.entries()) {
+        await this.savePost(tx, thread, i, circle.topic, circle.id);
+      }
     }
   }
 

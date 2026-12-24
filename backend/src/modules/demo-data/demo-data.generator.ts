@@ -2,7 +2,6 @@ import { GeneratedDataSet, PersonaConfig, UserPersona } from './demo-data.types.
 import { generateTransactions } from './generators/transaction.generator.js';
 import { generateGoals } from './generators/goal.generator.js';
 import { generateLoans } from './generators/loan.generator.js';
-import { generateCommunities } from './generators/community.generator.js';
 import { round2, randomInRange, randomInt } from './utils/random.utils.js';
 
 const HISTORY_DAYS = 120;
@@ -98,7 +97,6 @@ export const PERSONA_CONFIGS: Record<UserPersona, PersonaConfig> = {
     preferredGoals: ['M3 MacBook Air for Coding', 'Semester Emergency Reserve', 'Goa Graduation Road Trip'],
     loanProbability: 0.45,
     preferredLoans: [],
-    preferredCommunities: [],
   },
 
   WORKING_PROFESSIONAL: {
@@ -182,7 +180,6 @@ export const PERSONA_CONFIGS: Record<UserPersona, PersonaConfig> = {
     preferredGoals: ['6-Month Runway Emergency Fund', 'Tokyo & Kyoto Autumn Holiday', 'Electric Vehicle Downpayment'],
     loanProbability: 0.75,
     preferredLoans: [],
-    preferredCommunities: [],
   },
 
   FREELANCER: {
@@ -266,7 +263,6 @@ export const PERSONA_CONFIGS: Record<UserPersona, PersonaConfig> = {
     preferredGoals: ['4K Studio Camera & Lighting Rig', 'Freelance Tax & GST Reserve 2026', 'Quiet Season Cash Buffer'],
     loanProbability: 0.5,
     preferredLoans: [],
-    preferredCommunities: [],
   },
 
   BUSINESS_OWNER: {
@@ -350,7 +346,6 @@ export const PERSONA_CONFIGS: Record<UserPersona, PersonaConfig> = {
     preferredGoals: ['Festive Season Inventory Expansion', 'Commercial Office Space Renovation', '3-Month Payroll Safety Reserve'],
     loanProbability: 0.8,
     preferredLoans: [],
-    preferredCommunities: [],
   },
 };
 
@@ -385,10 +380,6 @@ export class DemoDataGenerator {
     // 3. Loans (0 - 2 loans)
     const loans = generateLoans(userId, persona);
 
-    // 4. Communities (2 - 3 communities)
-    const communityCount = randomInt(2, 3);
-    const communities = generateCommunities(userId, persona, communityCount);
-
     return {
       persona,
       generatorVersion: this.VERSION,
@@ -400,7 +391,6 @@ export class DemoDataGenerator {
       transactions,
       goals,
       loans,
-      communities,
     };
   }
 }

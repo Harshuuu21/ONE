@@ -74,14 +74,6 @@ for (const persona of personas) {
   }
   console.log(`  ✓ Generated ${dataset.goals.length} valid goals`);
 
-  // Assert communities
-  assert(dataset.communities.length >= 2 && dataset.communities.length <= 3, 'Communities should be 2-3');
-  for (const c of dataset.communities) {
-    assert(c.membersSnapshot.length >= 2, 'Community must have fictional member snapshots');
-    assert.strictEqual(c.isDemo, true, 'Community must be tagged as demo');
-  }
-  console.log(`  ✓ Generated ${dataset.communities.length} communities with member snapshots`);
-
   // Assert loans if any
   for (const l of dataset.loans) {
     assert(l.repayments.length > 0, 'Loan must have repayment schedule');

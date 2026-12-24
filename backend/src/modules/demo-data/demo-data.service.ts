@@ -10,7 +10,6 @@ import { DemoDataGenerator } from './demo-data.generator.js';
 import {
   DemoDataStatusResponse,
   DemoDataSummaryResponse,
-  GeneratedCommunity,
   GeneratedGoal,
   GeneratedLoan,
   GeneratedTransaction,
@@ -50,7 +49,6 @@ export class DemoDataService {
         await this.saveTransactions(tx, userId, data.transactions);
         await this.saveGoals(tx, data.goals);
         await this.saveLoans(tx, data.loans);
-        await this.saveCommunities(tx, data.communities);
 
         const profile = {
           persona,
@@ -157,11 +155,10 @@ export class DemoDataService {
     const profile = await prisma.demoDataProfile.findUnique({ where: { userId } });
     if (profile?.status !== 'COMPLETED') return { isInitialized: false, status: 'NOT_INITIALIZED' };
     const where = { userId, isDemo: true };
-    const [transactions, goals, loans, communities] = await Promise.all([
+    const [transactions, goals, loans] = await Promise.all([
       prisma.transaction.count({ where }),
       prisma.goal.count({ where }),
       prisma.loan.count({ where }),
-      prisma.community.count({ where }),
     ]);
     return {
       isInitialized: true,
@@ -169,7 +166,7 @@ export class DemoDataService {
       persona: profile.persona,
       generatedAt: profile.generatedAt.toISOString(),
       generatorVersion: profile.generatorVersion,
-      recordCounts: { transactions, goals, loans, communities },
+      recordCounts: { transactions, goals, loans },
     };
   }
 
@@ -179,11 +176,10 @@ export class DemoDataService {
     if (profile?.status !== 'COMPLETED') return null;
 
     const where = { userId, isDemo: true };
-    const [transactionRows, goalRows, loanRows, communityRows] = await Promise.all([
+    const [transactionRows, goalRows, loanRows] = await Promise.all([
       prisma.transaction.findMany({ where, orderBy: { date: 'desc' } }),
       prisma.goal.findMany({ where, orderBy: { createdAt: 'desc' } }),
       prisma.loan.findMany({ where, include: { repayments: { orderBy: { installmentNumber: 'asc' } } } }),
-      prisma.community.findMany({ where, include: { contributions: { orderBy: { date: 'desc' } } } }),
     ]);
 
     const transactions = transactionRows.map((t) => ({
@@ -214,13 +210,6 @@ export class DemoDataService {
         remainingBalance: num(r.remainingBalance),
       })),
     })) as unknown as GeneratedLoan[];
-    const communities = communityRows.map((c) => ({
-      ...c,
-      targetAmount: num(c.targetAmount),
-      totalContributions: num(c.totalContributions),
-      progress: num(c.progress),
-      contributions: c.contributions.map((x) => ({ ...x, amount: num(x.amount) })),
-    })) as unknown as GeneratedCommunity[];
 
     const completed = transactions.filter((t) => t.status === 'COMPLETED');
     const activeLoans = loans.filter((l) => l.status === 'ACTIVE');
@@ -247,12 +236,10 @@ export class DemoDataService {
         activeLoansCount: activeLoans.length,
         totalLoanDebt: sum(activeLoans.map((l) => l.outstandingBalance)),
         monthlyEmiTotal: sum(activeLoans.map((l) => l.monthlyEmi)),
-        communitiesCount: communities.length,
       },
       topCategories: this.topCategories(completed),
       goals,
       loans,
-      communities,
       recentTransactions: transactions.slice(0, 15),
     };
   }
@@ -309,7 +296,6 @@ export class DemoDataService {
     await tx.transaction.deleteMany({ where });
     await tx.goal.deleteMany({ where });
     await tx.loan.deleteMany({ where });
-    await tx.community.deleteMany({ where });
   }
 
   private static async saveTransactions(tx: Tx, userId: string, transactions: GeneratedTransaction[]) {
@@ -332,16 +318,5 @@ export class DemoDataService {
   private static async saveLoans(tx: Tx, loans: GeneratedLoan[]) {
     await tx.loan.createMany({ data: loans.map(({ repayments: _repayments, ...loan }) => loan) });
     await tx.loanRepayment.createMany({ data: loans.flatMap((l) => l.repayments) });
-  }
-
-  private static async saveCommunities(tx: Tx, communities: GeneratedCommunity[]) {
-    await tx.community.createMany({
-      data: communities.map(({ contributions: _contributions, ...c }) => ({
-        ...c,
-        membersSnapshot: c.membersSnapshot as unknown as Prisma.InputJsonValue,
-        isPublic: false, // Simulated circles are only shown to the member they were made for
-      })),
-    });
-    await tx.communityContribution.createMany({ data: communities.flatMap((c) => c.contributions) });
   }
 }

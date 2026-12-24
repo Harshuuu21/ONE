@@ -16,7 +16,7 @@ export interface DemoPost {
   replies: DemoReply[];
 }
 
-interface DemoGroup {
+interface DemoCircle {
   id: string;
   name: string;
   topic: string;
@@ -111,22 +111,6 @@ export const DEMO_POSTS: DemoPost[] = [
     ]
   },
   {
-    id: 'post_3',
-    author: 'amara',
-    topic: 'Community',
-    title: 'Why peer-backed micro-loans work better when built on trust',
-    content: 'Backing someone’s equipment upgrade and watching every installment arrive early showed how transparent peer reputation outperforms impersonal credit models.',
-    hoursAgo: 168,
-    replies: [
-      {
-        id: 'rep_301',
-        author: 'lena',
-        content: 'Shared accountability changes repayment behavior completely.',
-        hoursAgo: 48
-      }
-    ]
-  },
-  {
     id: 'post_4',
     author: 'priya',
     topic: 'Debt',
@@ -137,172 +121,150 @@ export const DEMO_POSTS: DemoPost[] = [
   }
 ];
 
-export const DEMO_GROUPS: DemoGroup[] = [
+export const DEMO_CIRCLES: DemoCircle[] = [
   {
-    id: 'grp_shopping',
-    name: 'Smart Shopping & Deals',
-    topic: 'Shopping',
-    description: 'Compare credit card reward multipliers, track festive sale price history, and share honest reviews before big purchases.',
+    id: 'circle_saving',
+    name: 'Small savings, every day',
+    topic: 'Everyday saving',
+    description: 'Simple ways to spend a little less on groceries, bills and subscriptions without feeling it.',
     creator: 'lena',
     hoursAgo: 336,
     threads: [
       {
-        id: 'gth_shop_1',
+        id: 'thr_save_1',
         author: 'lena',
-        title: 'Best voucher stacking tricks for electronics & groceries',
-        content: 'Buying gift vouchers via reward portals before checkout consistently saves 4-6% on monthly Blinkit, Amazon, and BigBasket orders without waiting for seasonal sales.',
-        hoursAgo: 48,
+        title: 'What did you cancel this month?',
+        content: 'I went through my auto-debits and found two apps I had not opened since summer. That is ₹448 a month back. What did you find?',
+        hoursAgo: 20,
         replies: [
           {
-            id: 'grep_101',
+            id: 'trp_101',
             author: 'daniel',
-            content: 'Combining instant bank discounts with reward vouchers saved me ₹4,200 on an appliance last month.',
-            hoursAgo: 24
+            content: 'A cloud storage plan I was paying for twice.',
+            hoursAgo: 12,
           },
           {
-            id: 'grep_102',
+            id: 'trp_102',
             author: 'priya',
-            content: 'Always check price trackers too so discounted MRP isn’t inflated first.',
-            hoursAgo: 10
-          }
-        ]
+            content: 'I set a reminder on the first Sunday of every month to check.',
+            hoursAgo: 6,
+          },
+        ],
       },
       {
-        id: 'gth_shop_2',
+        id: 'thr_save_2',
         author: 'theo',
-        title: '24-hour cooling-off rule for impulse cart items',
-        content: 'Leaving non-essential shopping items in the cart for 24 hours cut my monthly impulse orders by nearly half.',
+        title: 'The 24-hour rule for online carts',
+        content: 'I leave anything that is not urgent in the cart for a day. About half of it never gets bought.',
         hoursAgo: 96,
-        replies: []
-      }
-    ]
+        replies: [],
+      },
+    ],
   },
   {
-    id: 'grp_hoteling',
-    name: 'Hoteling, Stays & Dining',
-    topic: 'Hoteling',
-    description: 'Discuss boutique hotels, loyalty point redemptions, weekend staycations, dining offers, and getting luxury experiences at fair prices.',
+    id: 'circle_salary',
+    name: 'My first salary',
+    topic: 'First salary',
+    description: 'New to earning? Ask anything about payslips, PF, tax and what to do with the first few months of pay.',
     creator: 'rohan',
     hoursAgo: 432,
     threads: [
       {
-        id: 'gth_hotel_1',
+        id: 'thr_sal_1',
         author: 'rohan',
-        title: 'Goa & Coorg boutique stays under ₹6,500/night worth every rupee',
-        content: 'Booking shoulder-season weekdays directly with heritage homestays instead of aggregators got us complimentary breakfast and room upgrades in Coorg.',
+        title: 'What I wish I knew about my first payslip',
+        content: 'CTC and in-hand pay are very different numbers. Ask HR for the monthly in-hand figure before you plan your rent.',
         hoursAgo: 36,
         replies: [
           {
-            id: 'grep_201',
+            id: 'trp_201',
             author: 'amara',
-            content: 'Direct booking also waives platform convenience fees and gives flexible check-out.',
-            hoursAgo: 18
-          }
-        ]
+            content: 'Also check whether your bonus is counted inside the CTC.',
+            hoursAgo: 18,
+          },
+        ],
       },
-      {
-        id: 'gth_hotel_2',
-        author: 'amara',
-        title: 'Hotel loyalty programs vs cashback cards — what actually pays better?',
-        content: 'For 4-6 trips a year, transferring points to hotel partners gave 1.8x value compared to flat cashback on Bengaluru & Mumbai stays.',
-        hoursAgo: 120,
-        replies: []
-      }
-    ]
+    ],
   },
   {
-    id: 'grp_stocks',
-    name: 'Stocks & Long-Term Investing',
-    topic: 'Stocks',
-    description: 'Exchange views on Indian equities, Nifty 50 index SIPs, quarterly earnings, ETFs, asset allocation, and dividend compounding.',
+    id: 'circle_debt',
+    name: 'Getting out of debt',
+    topic: 'Clearing debt',
+    description: 'Support and practical steps for clearing credit cards and personal loans. No judgement here.',
     creator: 'priya',
     hoursAgo: 504,
     threads: [
       {
-        id: 'gth_stock_1',
+        id: 'thr_debt_1',
         author: 'priya',
-        title: 'Core-satellite portfolio split: 70% Index ETFs + 30% direct equities',
-        content: 'Keeping 70% in low-cost Nifty 50 / Nifty Next 50 index funds removed daily chart stress while letting me research 6-8 high-conviction businesses in the remaining 30%.',
+        title: 'Smallest balance first, or highest interest first?',
+        content: 'Highest interest saves more money. Smallest balance keeps me going. I did one small loan first, then moved to the expensive card.',
         hoursAgo: 24,
         replies: [
           {
-            id: 'grep_301',
+            id: 'trp_301',
             author: 'rohan',
-            content: 'Rebalancing once every 6 months keeps sector concentration in check too.',
-            hoursAgo: 12
+            content: 'Same here. The first closed loan was the push I needed.',
+            hoursAgo: 12,
           },
-          {
-            id: 'grep_302',
-            author: 'lena',
-            content: 'Low expense ratios compound silently over 10+ years.',
-            hoursAgo: 6
-          }
-        ]
+        ],
       },
-      {
-        id: 'gth_stock_2',
-        author: 'daniel',
-        title: 'How do you handle market dips without pausing SIPs?',
-        content: 'Automating SIP execution two days after salary credit helps treat red weeks as cheaper unit accumulation rather than panic.',
-        hoursAgo: 72,
-        replies: []
-      }
-    ]
+    ],
   },
   {
-    id: 'grp_travel',
-    name: 'Travel & Forex Optimization',
-    topic: 'Travel',
-    description: 'Share zero-forex card setups, flight alert tools, rail passes, and real trip budgets across India, Japan, Southeast Asia, and Europe.',
+    id: 'circle_travel',
+    name: 'Travel on a budget',
+    topic: 'Budget travel',
+    description: 'Real trip costs, cheaper routes and stays that were worth it.',
     creator: 'theo',
     hoursAgo: 240,
     threads: [
       {
-        id: 'gth_travel_1',
+        id: 'thr_trav_1',
         author: 'theo',
-        title: 'Zero-forex markup cards that actually work reliably in Tokyo & Kyoto',
-        content: 'Loaded a Suica card directly in Apple Wallet and paired it with a zero-forex debit card for rural cash ATMs — saved roughly ₹6,000 in conversion spreads.',
+        title: 'Five days in Coorg: what it really cost',
+        content: 'Bus both ways, a homestay booked directly, and one hired scooter came to ₹11,400 for two. Food was the surprise at ₹3,900.',
         hoursAgo: 60,
-        replies: []
-      }
-    ]
+        replies: [],
+      },
+    ],
   },
   {
-    id: 'grp_tech',
-    name: 'Tech, Gadgets & Setups',
-    topic: 'Tech',
-    description: 'Compare laptops, creator gear, desk setups, SaaS subscriptions, and whether upgrades justify their ROI.',
-    creator: 'daniel',
-    hoursAgo: 288,
-    threads: [
-      {
-        id: 'gth_tech_1',
-        author: 'daniel',
-        title: 'Refurbished workstation vs brand-new release — 18-month cost breakdown',
-        content: 'Buying a 1-generation-old M-series laptop saved ₹48,000 upfront, which covered my dual-monitor desk setup with zero EMI.',
-        hoursAgo: 96,
-        replies: []
-      }
-    ]
-  },
-  {
-    id: 'grp_housing',
-    name: 'Renting, Homes & Real Estate',
-    topic: 'Housing',
-    description: 'Navigate security deposits, rent vs buy calculations, home loan prepayment schedules, and society maintenance planning.',
+    id: 'circle_home',
+    name: 'Rent, deposits and first homes',
+    topic: 'Home',
+    description: 'Deposits, rent increases, home loans and moving costs.',
     creator: 'amara',
     hoursAgo: 384,
     threads: [
       {
-        id: 'gth_house_1',
+        id: 'thr_home_1',
         author: 'amara',
-        title: 'Paying just 1 extra EMI per year cuts a 20-year home loan by ~4 years',
-        content: 'Ran an amortization check with our bank: one annual bonus prepayment directly against principal shaves lakhs in long-term interest.',
+        title: 'Getting a deposit back in full',
+        content: 'Photos of every room on day one, shared with the owner by email, made our move-out argument very short.',
         hoursAgo: 72,
-        replies: []
-      }
-    ]
-  }
+        replies: [],
+      },
+    ],
+  },
+  {
+    id: 'circle_freelance',
+    name: 'Freelancers and irregular income',
+    topic: 'Freelancers',
+    description: 'Late invoices, tax set-asides and living well when income changes every month.',
+    creator: 'daniel',
+    hoursAgo: 288,
+    threads: [
+      {
+        id: 'thr_free_1',
+        author: 'daniel',
+        title: 'I pay myself a fixed salary now',
+        content: 'Everything goes into one account and I move the same amount to my spending account on the 1st. Good months cover the slow ones.',
+        hoursAgo: 96,
+        replies: [],
+      },
+    ],
+  },
 ];
 
 export const DEMO_LOANS = [

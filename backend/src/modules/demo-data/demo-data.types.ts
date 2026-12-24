@@ -64,43 +64,6 @@ export interface GeneratedLoan {
   repayments: GeneratedLoanRepayment[];
 }
 
-export interface SimulatedMember {
-  id: string;
-  name: string;
-  avatar: string;
-  role: 'ADMIN' | 'MEMBER' | 'MODERATOR';
-  joinedAt: string;
-  totalContributed: number;
-}
-
-export interface GeneratedContribution {
-  id: string;
-  communityId: string;
-  contributorName: string;
-  isUserContribution: boolean;
-  amount: number;
-  date: Date;
-  note?: string;
-  isDemo: boolean;
-}
-
-export interface GeneratedCommunity {
-  id: string;
-  userId: string;
-  name: string;
-  description: string;
-  category: string;
-  adminName: string;
-  memberCount: number;
-  membersSnapshot: SimulatedMember[];
-  sharedGoal: string;
-  targetAmount: number;
-  totalContributions: number;
-  progress: number;
-  isDemo: boolean;
-  contributions: GeneratedContribution[];
-}
-
 export interface GeneratedDataSet {
   persona: UserPersona;
   generatorVersion: string;
@@ -112,7 +75,6 @@ export interface GeneratedDataSet {
   transactions: GeneratedTransaction[];
   goals: GeneratedGoal[];
   loans: GeneratedLoan[];
-  communities: GeneratedCommunity[];
 }
 
 export interface DemoDataStatusResponse {
@@ -125,7 +87,6 @@ export interface DemoDataStatusResponse {
     transactions: number;
     goals: number;
     loans: number;
-    communities: number;
   };
 }
 
@@ -149,7 +110,6 @@ export interface DemoDataSummaryResponse {
     activeLoansCount: number;
     totalLoanDebt: number;
     monthlyEmiTotal: number;
-    communitiesCount: number;
   };
   topCategories: Array<{
     category: string;
@@ -158,7 +118,6 @@ export interface DemoDataSummaryResponse {
   }>;
   goals: GeneratedGoal[];
   loans: GeneratedLoan[];
-  communities: GeneratedCommunity[];
   recentTransactions: GeneratedTransaction[];
 }
 
@@ -200,12 +159,5 @@ export interface PersonaConfig {
     rateMin: number;
     rateMax: number;
     tenureMonths: number;
-  }>;
-  preferredCommunities: Array<{
-    name: string;
-    category: string;
-    description: string;
-    sharedGoal: string;
-    targetAmount: number;
   }>;
 }
