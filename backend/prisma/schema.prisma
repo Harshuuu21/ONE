@@ -104,61 +104,67 @@ enum LoanStatus {
 }
 
 model User {
-  id               String   @id @default(uuid())
-  mobileNumber     String?  @unique
-  email            String?  @unique
+  id               String    @id @default(uuid())
+  mobileNumber     String?   @unique
+  email            String?   @unique
   passwordHash     String?
-  isMobileVerified Boolean  @default(false)
+  isMobileVerified Boolean   @default(false)
   firstName        String?
   lastName         String?
-  role             Role     @default(USER)
-  reputationScore  Int      @default(500) // Written only by the reputation engine
-  reputationTitle  String   @default("New Member")
-  isDemo           Boolean  @default(false) // Simulated community peer; cannot sign in
+  role             Role      @default(USER)
+  reputationScore  Int       @default(500) // Written only by the reputation engine
+  reputationTitle  String    @default("New Member")
+  isDemo           Boolean   @default(false) // Simulated community peer; cannot sign in
   avatarUrl        String?
-  onboardingStep   String   @default("ACTIVE")
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  onboardingStep   String    @default("ACTIVE")
+  nickname         String? // Shown in circles instead of the real name
+  termsAcceptedAt  DateTime? // Also confirms the member is 18 or older
+  rulesAcceptedAt  DateTime? // Community rules
+  postingBannedAt  DateTime? // A moderator stopped this member from posting
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-  accounts               Account[]
-  linkedBankAccounts     LinkedBankAccount[]
-  aaConnections          AaConnection[]
-  aaLinkingSessions      AaLinkingSession[]
-  transactions           Transaction[]
-  goals                  Goal[]
-  trips                  Trip[]
-  lendingRequests        LendingRequest[]
-  consents               Consent[]
-  auditLogs              AuditLog[]
-  devices                UserDevice[]
-  passkeys               PasskeyCredential[]
-  sessions               UserSession[]
-  authAuditLogs          AuthenticationAuditLog[]
-  demoProfile            DemoDataProfile?
-  financialProfile       FinancialProfile?
-  loans                  Loan[]
-  communities            Community[]
-  merchantCorrections    UserMerchantCorrection[]
-  lendingContributions   LendingContribution[]
-  communityMemberships   CommunityMember[]
-  communityContributions CommunityContribution[]
-  interestGroups         InterestGroup[]
-  groupMemberships       GroupMember[]
-  communityPosts         CommunityPost[]
-  communityReplies       CommunityReply[]
-  postVotes              PostVote[]
-  reputationProfile      ReputationProfile?
-  reputationEvents       ReputationEvent[]
-  notifications          Notification[]
-  financialSnapshots     FinancialSnapshot[]
-  financialSignals       FinancialSignal[]
-  recommendations        Recommendation[]
-  chatMessages           ChatMessage[]
-  preference             UserPreference?
-  kycVerifications       KycVerification[]
-  autopayMandates        AutopayMandate[]
-  goalContributions      GoalContribution[]
-  tripExpenses           TripExpense[]
+  accounts             Account[]
+  linkedBankAccounts   LinkedBankAccount[]
+  aaConnections        AaConnection[]
+  aaLinkingSessions    AaLinkingSession[]
+  transactions         Transaction[]
+  goals                Goal[]
+  trips                Trip[]
+  lendingRequests      LendingRequest[]
+  consents             Consent[]
+  auditLogs            AuditLog[]
+  devices              UserDevice[]
+  passkeys             PasskeyCredential[]
+  sessions             UserSession[]
+  authAuditLogs        AuthenticationAuditLog[]
+  demoProfile          DemoDataProfile?
+  financialProfile     FinancialProfile?
+  loans                Loan[]
+  merchantCorrections  UserMerchantCorrection[]
+  lendingContributions LendingContribution[]
+  circles              Circle[]
+  circleMemberships    CircleMember[]
+  blocksMade           UserBlock[]              @relation("Blocker")
+  blocksReceived       UserBlock[]              @relation("Blocked")
+  reportsMade          ContentReport[]
+  captureDevices       CaptureDevice[]
+  paymentEvidence      PaymentEvidence[]
+  communityPosts       CommunityPost[]
+  communityReplies     CommunityReply[]
+  postVotes            PostVote[]
+  reputationProfile    ReputationProfile?
+  reputationEvents     ReputationEvent[]
+  notifications        Notification[]
+  financialSnapshots   FinancialSnapshot[]
+  financialSignals     FinancialSignal[]
+  recommendations      Recommendation[]
+  chatMessages         ChatMessage[]
+  preference           UserPreference?
+  kycVerifications     KycVerification[]
+  autopayMandates      AutopayMandate[]
+  goalContributions    GoalContribution[]
+  tripExpenses         TripExpense[]
 
   @@map("users")
 }
@@ -404,6 +410,7 @@ model Account {
   accountNumberMasked String
   accountType         AccountType @default(SAVINGS)
   balance             Decimal     @default(0.0)
+  balanceAt           DateTime? // When the bank reported this balance
   currency            String      @default("INR")
   isConnected         Boolean     @default(true)
   aaConnectionId      String?
@@ -437,7 +444,10 @@ model Transaction {
   upiId                  String? // UPI VPA if available
   merchantId             String? // Verified merchant identifier
   mcc                    String? // ISO 18245 MCC code
-  paymentMethod          String? // "UPI" | "CARD" | "BANK_TRANSFER" | "CASH"
+  paymentMethod          String? // See PAYMENT_METHODS in shared/types/payment-methods.ts
+  accountHint            String? // Last digits of the account or card, as printed in the alert
+  originalAmount         Decimal?           @db.Decimal(12, 2) // Foreign payments: the amount before conversion
+  originalCurrency       String?
   status                 String             @default("COMPLETED") // "COMPLETED" | "PENDING" | "FAILED" | "REVERSED" | "REFUNDED"
   isDemo                 Boolean            @default(false)
   date                   DateTime           @default(now())
@@ -451,6 +461,7 @@ model Transaction {
   correctionTimestamp       DateTime?
 
   classificationRecord TransactionClassification?
+  evidence             PaymentEvidence[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
@@ -881,111 +892,128 @@ model LendingEvent {
 // Community: savings circles, posts, interest groups
 // ---------------------------------------------------------------------------
 
-model Community {
-  id                 String                  @id @default(uuid())
-  userId             String // Creator
-  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name               String
-  description        String
-  category           String
-  adminName          String
-  memberCount        Int                     @default(1)
-  membersSnapshot    Json // Simulated demo members; real members live in community_members
-  sharedGoal         String
-  targetAmount       Decimal
-  totalContributions Decimal                 @default(0.0)
-  progress           Decimal                 @default(0.0) // Percentage 0 - 100
-  isDemo             Boolean                 @default(false)
-  isPublic           Boolean                 @default(true)
-  contributions      CommunityContribution[]
-  members            CommunityMember[]
-  createdAt          DateTime                @default(now())
-  updatedAt          DateTime                @updatedAt
-
-  @@index([userId, isDemo])
-  @@map("communities")
-}
-
-model CommunityMember {
+/// A community of people with the same interest. Discussion only: circles never hold or count money.
+model Circle {
   id          String    @id @default(uuid())
-  communityId String
-  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role        String    @default("MEMBER") // "ADMIN" | "MEMBER"
-  joinedAt    DateTime  @default(now())
-
-  @@unique([communityId, userId])
-  @@index([userId])
-  @@map("community_members")
-}
-
-model CommunityContribution {
-  id                 String    @id @default(uuid())
-  communityId        String
-  community          Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
-  userId             String?
-  user               User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
-  contributorName    String
-  isUserContribution Boolean   @default(false)
-  amount             Decimal
-  date               DateTime  @default(now())
-  note               String?
-  isDemo             Boolean   @default(false)
-  createdAt          DateTime  @default(now())
-
-  @@index([communityId])
-  @@map("community_contributions")
-}
-
-model InterestGroup {
-  id          String   @id @default(uuid())
   name        String
   topic       String
   description String
   creatorId   String?
-  creator     User?    @relation(fields: [creatorId], references: [id], onDelete: SetNull)
-  isDemo      Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  creator     User?     @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  isDemo      Boolean   @default(false)
+  hiddenAt    DateTime? // Set by moderation
+  createdAt   DateTime  @default(now())
 
-  members GroupMember[]
+  members CircleMember[]
   posts   CommunityPost[]
 
   @@index([topic])
-  @@map("interest_groups")
+  @@map("circles")
 }
 
-model GroupMember {
-  id       String        @id @default(uuid())
-  groupId  String
-  group    InterestGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+model CircleMember {
+  id       String   @id @default(uuid())
+  circleId String
+  circle   Circle   @relation(fields: [circleId], references: [id], onDelete: Cascade)
   userId   String
-  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  joinedAt DateTime      @default(now())
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime @default(now())
 
-  @@unique([groupId, userId])
+  @@unique([circleId, userId])
   @@index([userId])
-  @@map("group_members")
+  @@map("circle_members")
 }
 
-// One table for feed posts (groupId null) and group threads (groupId set).
+/// A member hides another member's posts and replies from themselves.
+model UserBlock {
+  id        String   @id @default(uuid())
+  blockerId String
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
+}
+
+/// A member asks a moderator to look at something. One report per member and target.
+model ContentReport {
+  id         String    @id @default(uuid())
+  reporterId String
+  reporter   User      @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType String // "POST" | "REPLY" | "CIRCLE" | "MEMBER"
+  targetId   String
+  reason     String
+  details    String?
+  status     String    @default("OPEN") // "OPEN" | "REMOVED" | "DISMISSED"
+  resolvedBy String?
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([reporterId, targetType, targetId])
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@map("content_reports")
+}
+
+/// A phone allowed to send detected payments. Its token can do nothing else.
+model CaptureDevice {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  installId  String // Random id made by the app on first start
+  name       String
+  tokenHash  String    @unique
+  lastSeenAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([userId, installId])
+  @@map("capture_devices")
+}
+
+/// Where a transaction was seen. One payment can be seen by a bank SMS, an app alert and the bank itself.
+model PaymentEvidence {
+  id            String       @id @default(uuid())
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactionId String?
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  eventId       String // Made on the phone from the alert, so a retry is recognised
+  channel       String // "SMS" | "NOTIFICATION" | "BANK" | "WIDGET" | "RECEIPT"
+  sender        String
+  ref           String?
+  outcome       String // "CREATED" | "MERGED" | "STATUS_CHANGED" | "IGNORED"
+  occurredAt    DateTime
+  createdAt     DateTime     @default(now())
+
+  @@unique([userId, eventId])
+  @@index([transactionId])
+  @@index([userId, createdAt])
+  @@map("payment_evidence")
+}
+
+// One table for feed posts (circleId null) and circle threads (circleId set).
 model CommunityPost {
-  id        String         @id @default(uuid())
+  id        String    @id @default(uuid())
   authorId  String
-  author    User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  groupId   String?
-  group     InterestGroup? @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  circleId  String?
+  circle    Circle?   @relation(fields: [circleId], references: [id], onDelete: Cascade)
   topic     String
   title     String
   content   String
-  isDemo    Boolean        @default(false)
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  isDemo    Boolean   @default(false)
+  hiddenAt  DateTime? // Set by moderation; hidden from everyone but moderators
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   replies CommunityReply[]
   votes   PostVote[]
 
-  @@index([groupId, createdAt])
+  @@index([circleId, createdAt])
   @@index([authorId])
   @@map("community_posts")
 }
@@ -997,6 +1025,7 @@ model CommunityReply {
   authorId  String
   author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
   content   String
+  hiddenAt  DateTime?
   createdAt DateTime      @default(now())
 
   @@index([postId, createdAt])

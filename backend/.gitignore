@@ -4,3 +4,6 @@ dist
 *.log
 .pgdata
 .pgpass.tmp
+
+# Local database backups
+.backups/
