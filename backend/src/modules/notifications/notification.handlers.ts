@@ -51,6 +51,12 @@ const MESSAGES: Partial<Record<EventType, Build>> = {
     link: '/dashboard',
     key: `signal:${payload.dedupeKey}`,
   }),
+  'payment.needs-review': ({ payload }) => ({
+    category: 'FINANCE',
+    title: 'Add the rupee amount',
+    body: `${payload.title} was ${payload.currency} ${payload.amount}. Your bank will show what it cost in rupees.`,
+    link: '/activity',
+  }),
   'goal.completed': ({ payload }) => ({
     category: 'GOALS',
     title: `You reached ${payload.title}`,

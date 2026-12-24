@@ -10,12 +10,12 @@ const EMPTY: Dimensions = {
 };
 
 const DIMENSION_NOTES: Record<Dimension, string> = {
-  contribution: 'Backing members and adding to savings circles',
+  contribution: 'Helping other members with useful posts',
   reliability: 'Repaying on time and finishing goals',
   knowledge: 'Posts other members found helpful',
   engagement: 'Taking part in discussions and groups',
   collaboration: 'Replying and joining shared goals',
-  leadership: 'Starting groups and circles',
+  leadership: 'Starting circles',
   moderation: 'Helping keep the community safe',
 };
 

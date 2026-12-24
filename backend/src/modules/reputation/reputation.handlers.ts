@@ -24,15 +24,8 @@ const AWARDS: Partial<Record<EventType, Award>> = {
     dedupeKey: (e) => `helpful:${e.aggregateId}:${e.payload.voterId}`,
     reason: (e) => `"${e.payload.title}" was marked helpful`,
   },
-  'group.created': { rule: 'GROUP_CREATED', dedupeKey: once('group'), reason: (e) => `Started the group ${e.payload.name}` },
-  'group.joined': { rule: 'GROUP_JOINED', dedupeKey: once('group-join'), reason: (e) => `Joined the group ${e.payload.name}` },
   'circle.created': { rule: 'CIRCLE_CREATED', dedupeKey: once('circle'), reason: (e) => `Started the circle ${e.payload.name}` },
   'circle.joined': { rule: 'CIRCLE_JOINED', dedupeKey: once('circle-join'), reason: (e) => `Joined the circle ${e.payload.name}` },
-  'circle.contributed': {
-    rule: 'CIRCLE_CONTRIBUTED',
-    dedupeKey: (e) => `circle-pledge:${e.payload.contributionId}`,
-    reason: (e) => `Added to the circle ${e.payload.name}`,
-  },
   'lending.backed': {
     rule: 'LOAN_BACKED',
     dedupeKey: (e) => `backed:${e.payload.contributionId}`,
