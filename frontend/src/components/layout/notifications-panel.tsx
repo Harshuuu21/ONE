@@ -2,8 +2,10 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { motion, AnimatePresence } from 'motion/react'
-import { Bell, X, Check, Target, Compass, HandHeart, MessagesSquare, Shield, Wallet, type LucideIcon } from 'lucide-react'
+import { Bell, Check, Compass, HandHeart, MessagesSquare, Shield, Target, Wallet, type LucideIcon } from 'lucide-react'
+import { SECONDARY_BUTTON } from '@/components/ui/controls'
+import { Sheet } from '@/components/ui/sheet'
+import { timeAgo } from '@/lib/utils/date'
 import { api, errorMessage } from '@/services/api'
 
 export interface Notifications {
@@ -27,9 +29,6 @@ const ICONS: Record<Notifications['items'][number]['category'], LucideIcon> = {
   LENDING: HandHeart,
   SECURITY: Shield,
 }
-
-const formatTime = (value: string) =>
-  new Date(value).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
 export function NotificationsPanel({
   isOpen,
@@ -66,80 +65,47 @@ export function NotificationsPanel({
   }
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-foreground/20 backdrop-blur-sm"
-            onClick={onClose}
-          />
-          <motion.div
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-            className="fixed bottom-0 right-0 top-0 z-50 w-full max-w-sm border-l border-border bg-card shadow-2xl flex flex-col"
-          >
-            <div className="flex items-center justify-between border-b border-border p-5">
-              <div className="flex items-center gap-2 font-medium">
-                <Bell className="size-5" />
-                <span>Notifications</span>
-              </div>
-              <button onClick={onClose} aria-label="Close notifications" className="rounded-full p-2 text-muted-foreground hover:bg-secondary hover:text-foreground">
-                <X className="size-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-5">
-              {(actionError ?? error) && <p className="mb-4 text-sm text-destructive">{actionError ?? error}</p>}
-              {notifications?.items.length === 0 && (
-                <p className="text-sm text-muted-foreground">You are all caught up.</p>
-              )}
-              <div className="grid gap-4">
-                {notifications?.items.map((item) => {
-                  const Icon = ICONS[item.category] ?? Bell
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => openItem(item)}
-                      className="rounded-2xl border border-border bg-background p-4 relative overflow-hidden text-left transition-colors hover:border-primary/40"
-                    >
-                      {!item.readAt && <span className="absolute left-0 top-0 bottom-0 w-1 bg-primary" />}
-                      <span className="flex items-start gap-3">
-                        <span
-                          className={`flex size-8 items-center justify-center rounded-full shrink-0 mt-0.5 ${
-                            item.readAt ? 'bg-secondary text-muted-foreground' : 'bg-primary/10 text-primary'
-                          }`}
-                        >
-                          <Icon className="size-4" />
-                        </span>
-                        <span>
-                          <span className="block font-medium text-sm">{item.title}</span>
-                          <span className="mt-1 block text-xs text-muted-foreground leading-relaxed">{item.body}</span>
-                          <span className="mt-2 block text-[10px] text-muted-foreground uppercase">{formatTime(item.createdAt)}</span>
-                        </span>
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div className="border-t border-border p-4 text-center">
-              <button
-                onClick={() => send('/notifications/read-all')}
-                disabled={!notifications?.unreadCount}
-                className="text-xs font-medium text-muted-foreground flex items-center justify-center gap-1.5 w-full hover:text-foreground disabled:opacity-50"
-              >
-                <Check className="size-3" /> Mark all as read
-              </button>
-            </div>
-          </motion.div>
-        </>
+    <Sheet
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Notifications"
+      isTall
+      footer={
+        !!notifications?.unreadCount && (
+          <button type="button" onClick={() => send('/notifications/read-all')} className={`${SECONDARY_BUTTON} w-full`}>
+            <Check className="size-4" /> Mark all as read
+          </button>
+        )
+      }
+    >
+      {(actionError ?? error) && <p className="mb-4 text-sm text-destructive">{actionError ?? error}</p>}
+      {notifications?.items.length === 0 && (
+        <p className="py-8 text-center text-sm text-muted-foreground">You are all caught up.</p>
       )}
-    </AnimatePresence>
+      <ul className="divide-y divide-border">
+        {notifications?.items.map((item) => {
+          const Icon = ICONS[item.category] ?? Bell
+          return (
+            <li key={item.id}>
+              <button type="button" onClick={() => openItem(item)} className="flex w-full items-start gap-3 py-4 text-left">
+                <span
+                  className={`flex size-10 shrink-0 items-center justify-center rounded-full ${
+                    item.readAt ? 'bg-secondary text-muted-foreground' : 'bg-accent text-accent-foreground'
+                  }`}
+                >
+                  <Icon className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className={`block text-sm ${item.readAt ? 'font-medium' : 'font-semibold'}`}>{item.title}</span>
+                  <span className="mt-0.5 block text-sm leading-relaxed text-muted-foreground">{item.body}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">{timeAgo(item.createdAt)}</span>
+                </span>
+                {!item.readAt && <span className="mt-2 size-2 shrink-0 rounded-full bg-primary" aria-label="New" />}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </Sheet>
   )
 }

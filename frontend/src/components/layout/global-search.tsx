@@ -9,7 +9,7 @@ import { api } from '@/services/api'
 
 interface SearchResult {
   id: string
-  type: 'TRANSACTION' | 'GOAL' | 'TRIP' | 'POST' | 'GROUP'
+  type: 'TRANSACTION' | 'GOAL' | 'TRIP' | 'POST' | 'CIRCLE'
   title: string
   subtitle: string
   href: string
@@ -29,13 +29,13 @@ const ICONS: Record<SearchResult['type'], LucideIcon> = {
   GOAL: Target,
   TRIP: Compass,
   POST: MessagesSquare,
-  GROUP: MessagesSquare,
+  CIRCLE: MessagesSquare,
 }
 const QUICK_LINKS: Row[] = [
-  { key: 'transactions', label: 'Recent Transactions', icon: TrendingUp, href: '/savings' },
-  { key: 'trips', label: 'Trip Budgets', icon: Compass, href: '/trips' },
-  { key: 'goals', label: 'Savings Goals', icon: Target, href: '/goals' },
-  { key: 'calendar', label: 'Upcoming Deadlines', icon: Calendar, href: '/calendar' },
+  { key: 'transactions', label: 'Recent payments', icon: TrendingUp, href: '/activity' },
+  { key: 'trips', label: 'Trips', icon: Compass, href: '/trips' },
+  { key: 'goals', label: 'Goals', icon: Target, href: '/goals' },
+  { key: 'calendar', label: 'Coming up', icon: Calendar, href: '/calendar' },
 ]
 
 function SearchDialog({ onClose }: { onClose: () => void }) {
@@ -46,6 +46,11 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     const timer = setTimeout(() => setQuery(text.trim()), TYPING_PAUSE_MS)
     return () => clearTimeout(timer)
   }, [text])
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
 
   const isSearching = query.length >= MIN_LENGTH
   const { data, loading, error } = useResource(isSearching ? `search/${query}` : null, () =>
@@ -60,7 +65,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-foreground/40 pt-[15vh] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 px-4 pt-[calc(1rem+env(safe-area-inset-top))] backdrop-blur-[2px] sm:pt-[15vh]"
       onClick={onClose}
     >
       <motion.div
@@ -68,6 +73,10 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.95, opacity: 0, y: -20 }}
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+        data-sheet
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search"
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-xl overflow-hidden rounded-3xl border border-border bg-card shadow-2xl"
       >
@@ -78,11 +87,10 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
             type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && onClose()}
             maxLength={80}
             aria-label="Search"
-            placeholder="Search transactions, goals, trips..."
-            className="flex-1 bg-transparent font-medium outline-none placeholder:text-muted-foreground"
+            placeholder="Search payments, goals, circles"
+            className="flex-1 bg-transparent min-w-0 text-base outline-none placeholder:text-muted-foreground"
           />
           <button
             onClick={onClose}
@@ -94,8 +102,8 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="max-h-[50vh] overflow-y-auto p-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {isSearching ? 'Results' : 'Quick Links'}
+          <p className="mb-1 px-3 text-sm font-medium text-muted-foreground">
+            {isSearching ? 'Results' : 'Go to'}
           </p>
           {isSearching && rows.length === 0 && (
             <p className="p-3 text-sm text-muted-foreground">{loading ? 'Searching...' : error ?? 'Nothing found.'}</p>

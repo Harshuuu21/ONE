@@ -9,12 +9,15 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading, connectionError, refreshUser } = useAuthContext();
   const router = useRouter();
   const pathname = usePathname();
+  /** Everyone confirms their age and accepts the terms before they see anything else. */
+  const needsSetup = Boolean(user && !user.termsAcceptedAt && !pathname.startsWith('/setup'));
 
   useEffect(() => {
     if (!loading && !user && !connectionError) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-  }, [user, loading, connectionError, router, pathname]);
+    if (needsSetup) router.replace('/setup');
+  }, [user, loading, connectionError, needsSetup, router, pathname]);
 
-  if (user) return <>{children}</>;
+  if (user && !needsSetup) return <>{children}</>;
 
   return (
     <div className="flex min-h-[100svh] flex-col items-center justify-center gap-3 bg-background px-6 text-center">
@@ -30,7 +33,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
           </button>
         </>
       ) : (
-        <p className="animate-pulse text-xs font-medium text-muted-foreground">Loading ONE Financial OS...</p>
+        <p className="animate-pulse text-xs font-medium text-muted-foreground">Opening ONE...</p>
       )}
     </div>
   );
