@@ -16,6 +16,8 @@ export const FLAGS = {
 export type FlagKey = keyof typeof FLAGS;
 
 const SANDBOX_ONLY: FlagKey[] = ['lending.sandbox', 'lending.demo-peers'];
+/** Finished features that are on hold. An administrator can switch them on. */
+const ON_HOLD: FlagKey[] = ['lending.sandbox', 'lending.demo-peers'];
 const CACHE_MS = 10_000;
 let cache: { expiresAt: number; enabled: Set<string> } | null = null;
 
@@ -25,7 +27,7 @@ export class FeatureFlagService {
       data: (Object.keys(FLAGS) as FlagKey[]).map((key) => ({
         key,
         description: FLAGS[key],
-        enabled: SANDBOX_ONLY.includes(key) ? ENV.SANDBOX_MODE : true,
+        enabled: !ON_HOLD.includes(key),
       })),
       skipDuplicates: true,
     });

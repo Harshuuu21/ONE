@@ -48,6 +48,24 @@ const intelligence = z.object({
   }),
 });
 
+const capture = z.object({
+  /** Two alerts for one payment arrive within this many minutes of each other. */
+  sameMomentMinutes: positive,
+  /** A bank statement line may carry only a date, so it is compared more loosely. */
+  bankWindowHours: positive,
+  /** A credit card confirms its bill payment within this many days. */
+  cardBillDays: positive.int(),
+  /** How long a reference number, cheque or refund is looked up for. */
+  referenceDays: positive.int(),
+  /** Alerts older than this are not accepted. */
+  maxAgeDays: positive.int(),
+});
+
+const moderation = z.object({
+  /** Separate members who must report a post before it is hidden until a moderator looks. */
+  hideAfterReports: positive.int(),
+});
+
 const planning = z.object({
   budget: z
     .object({ needs: share, wants: share, savings: share })
@@ -178,6 +196,11 @@ export const POLICY_DEFINITIONS = {
       overdue: { graceDays: 3, penaltyPercentPerMonth: 1, defaultAfterDays: 60 },
     },
   },
+  capture: {
+    schema: capture,
+    defaults: { sameMomentMinutes: 10, bankWindowHours: 36, cardBillDays: 4, referenceDays: 45, maxAgeDays: 90 },
+  },
+  moderation: { schema: moderation, defaults: { hideAfterReports: 3 } },
   reputation: {
     schema: reputation,
     defaults: {
@@ -196,11 +219,8 @@ export const POLICY_DEFINITIONS = {
         POST_CREATED: { dimension: 'engagement', points: 4 },
         REPLY_CREATED: { dimension: 'collaboration', points: 4 },
         HELPFUL_VOTE_RECEIVED: { dimension: 'knowledge', points: 5 },
-        GROUP_CREATED: { dimension: 'leadership', points: 8 },
-        GROUP_JOINED: { dimension: 'engagement', points: 2 },
         CIRCLE_CREATED: { dimension: 'leadership', points: 8 },
         CIRCLE_JOINED: { dimension: 'collaboration', points: 3 },
-        CIRCLE_CONTRIBUTED: { dimension: 'contribution', points: 5 },
         LOAN_BACKED: { dimension: 'contribution', points: 8 },
         GOAL_COMPLETED: { dimension: 'reliability', points: 5 },
         REPAID_ON_TIME: { dimension: 'reliability', points: 10 },
