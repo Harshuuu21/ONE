@@ -1,0 +1,61 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useResource } from '@/hooks/useResource';
+import { IS_MOBILE_APP, OneNative, type NativeTracking } from '@/lib/native';
+import { errorMessage } from '@/services/api';
+import { TrackingService } from '../services/tracking.service';
+
+/** Automatic tracking: what the server has seen, and what this phone is allowed to read. */
+export function useTracking() {
+  const status = useResource('tracking', TrackingService.getStatus);
+  const [phone, setPhone] = useState<NativeTracking | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const refreshPhone = useCallback(async () => setPhone(await TrackingService.getPhone()), []);
+
+  useEffect(() => {
+    if (!IS_MOBILE_APP) return;
+    void refreshPhone();
+    // Coming back from the phone's settings may have changed what ONE can read
+    const onVisible = () => document.visibilityState === 'visible' && void refreshPhone();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [refreshPhone]);
+
+  const run = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      await Promise.all([refreshPhone(), status.reload(true)]);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return {
+    status: status.data,
+    phone,
+    /** Listening and allowed to read at least one of the two sources. */
+    isWorking: Boolean(phone?.isEnabled && (phone.canReadSms || phone.canReadNotifications)),
+    busy,
+    error: error ?? status.error,
+    allowSms: () =>
+      run(async () => {
+        const { canReadSms } = await OneNative.requestSms();
+        if (canReadSms) await TrackingService.start();
+      }),
+    allowNotifications: () =>
+      run(async () => {
+        await TrackingService.start();
+        await OneNative.openNotificationAccess();
+      }),
+    start: () => run(TrackingService.start),
+    stop: () => run(TrackingService.stop),
+    removePhone: (id: string) => run(async () => status.setData(await TrackingService.removePhone(id))),
+  };
+}
