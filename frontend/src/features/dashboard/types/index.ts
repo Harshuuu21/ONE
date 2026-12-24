@@ -5,11 +5,13 @@ export interface Briefing {
   headline: string;
   summary: string;
   dataSource: DataSource;
+  pace: { current: number; previous: number; changePercent: number | null };
   safeToSpend: number | null;
   safeToSpendNote: string;
   topGoal: { id: string; title: string; progress: number } | null;
   upcomingTrip: { id: string; destination: string; progress: number } | null;
-  circle: { id: string; name: string; progress: number } | null;
+  /** The newest discussion in a circle this member joined. */
+  circle: { name: string; title: string; replies: number; isDemo: boolean } | null;
   insights: {
     id: string;
     kind: 'opportunity' | 'caution' | 'win' | 'nudge';
@@ -40,7 +42,8 @@ export interface Journey {
   dataSource: DataSource;
   balanceNow: number | null;
   change: number | null;
-  growthPercent: number | null;
+  /** Paid on loans each month. The balance line does not include it. */
+  monthlyLoanPayments: number;
   points: { label: string; value: number }[];
   milestones: { year: string; date: string; title: string; note: string }[];
 }

@@ -15,11 +15,13 @@ const ICON_MAP = {
   milestone: Target,
 }
 
+const LABELS = { deadline: 'Due', trip: 'Trip', reminder: 'Expected', milestone: 'Goal' }
+
 const COLOR_MAP = {
   deadline: 'bg-destructive/10 text-destructive',
   trip: 'bg-primary/10 text-primary',
   reminder: 'bg-secondary text-secondary-foreground',
-  milestone: 'bg-gold/20 text-gold-foreground',
+  milestone: 'bg-gold/20 text-warning',
 }
 
 export function CalendarScene() {
@@ -28,9 +30,8 @@ export function CalendarScene() {
   return (
     <div>
       <SceneHeader
-        eyebrow="Financial Calendar"
-        title="Your timeline, visualized."
-        subtitle="Keep track of your financial milestones, upcoming trips, and important deadlines."
+        title="Coming up"
+        subtitle="Bills, loan payments, trips and goal dates for the next few months."
       />
 
       {!events && <ResourceState loading={loading} error={error} onRetry={() => reload()} />}
@@ -60,7 +61,7 @@ export function CalendarScene() {
               </div>
               <div className="flex-1">
                 <p className="font-medium">{ev.title}</p>
-                <p className="text-sm text-muted-foreground capitalize">{ev.type}</p>
+                <p className="text-sm text-muted-foreground">{LABELS[ev.type]}</p>
               </div>
               <div className="text-right">
                 <div className="flex items-center gap-1.5 text-sm font-medium">
