@@ -1,138 +1,41 @@
 'use client'
 
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
 import { useRouter } from 'next/navigation'
+import { useAuthContext } from '@/contexts/AuthProvider'
+import { SettingsService } from '@/features/settings/services/settings.service'
+import { IS_MOBILE_APP } from '@/lib/native'
+import { AboutYouStep } from './about-you-step'
+import { ReadyStep } from './ready-step'
+import { TrackingStep } from './tracking-step'
 
-import { WelcomeScreen } from './screens/1-welcome'
-import { BasicProfileScreen } from './screens/3-basic-profile'
-import { IdentityVerificationScreen } from './screens/4-identity-verification'
-import { ConnectBankScreen } from './screens/5-connect-bank'
-import { FinancialPermissionsScreen } from './screens/6-financial-permissions'
-import { DevicePermissionsScreen } from './screens/7-device-permissions'
-import { CommunityLendingScreen } from './screens/8-community-lending'
-import { RepaymentAuthScreen } from './screens/9-repayment-auth'
-import { PrivacyControlsScreen } from './screens/10-privacy-controls'
-import { SetupCompleteScreen } from './screens/12-setup-complete'
-import { PasskeyRegistration } from '@/features/authentication/components/PasskeyRegistration'
-import { errorMessage } from '@/services/api'
-import { PasskeyApi } from '@/features/authentication/services/passkeyApi'
+const STEPS = IS_MOBILE_APP ? (['about', 'tracking', 'ready'] as const) : (['about', 'ready'] as const)
 
-type SetupStep =
-  | 'welcome'
-  | 'basic-profile'
-  | 'identity'
-  | 'connect-bank'
-  | 'financial-permissions'
-  | 'device-permissions'
-  | 'community-lending'
-  | 'repayment-auth'
-  | 'privacy-controls'
-  | 'setup-complete'
-  | 'passkey'
-
-const STEPS: SetupStep[] = [
-  'welcome',
-  'basic-profile',
-  'identity',
-  'connect-bank',
-  'financial-permissions',
-  'device-permissions',
-  'community-lending',
-  'repayment-auth',
-  'privacy-controls',
-  'setup-complete',
-  'passkey',
-]
-
+/** Asks for the least ONE can work with: a name, an age check, and on Android the permission to find payments. */
 export function SetupFlow() {
-  const [currentStepIndex, setCurrentStepIndex] = useState(0)
-  const [passkeyError, setPasskeyError] = useState<string | null>(null)
   const router = useRouter()
+  const { refreshUser } = useAuthContext()
+  const [index, setIndex] = useState(0)
+  const step = STEPS[index]
+  const next = () => setIndex((i) => i + 1)
 
-  const currentStep = STEPS[currentStepIndex]
-
-  const nextStep = () => {
-    if (currentStepIndex < STEPS.length - 1) {
-      setCurrentStepIndex((i) => i + 1)
-    } else {
-      router.push('/dashboard')
-    }
-  }
-
-  const renderScreen = () => {
-    switch (currentStep) {
-      case 'welcome':
-        return <WelcomeScreen onNext={nextStep} />
-      case 'basic-profile':
-        return <BasicProfileScreen onNext={nextStep} />
-      case 'identity':
-        return <IdentityVerificationScreen onNext={nextStep} />
-      case 'connect-bank':
-        return <ConnectBankScreen onNext={nextStep} />
-      case 'financial-permissions':
-        return <FinancialPermissionsScreen onNext={nextStep} />
-      case 'device-permissions':
-        return <DevicePermissionsScreen onNext={nextStep} />
-      case 'community-lending':
-        return <CommunityLendingScreen onNext={nextStep} />
-      case 'repayment-auth':
-        return <RepaymentAuthScreen onNext={nextStep} />
-      case 'privacy-controls':
-        return <PrivacyControlsScreen onNext={nextStep} />
-      case 'setup-complete':
-        return <SetupCompleteScreen onNext={nextStep} />
-      case 'passkey':
-        return (
-          <PasskeyRegistration
-            onRegister={async (deviceName) => {
-              try {
-                await PasskeyApi.registerPasskey(deviceName)
-                router.push('/dashboard')
-              } catch (error) {
-                setPasskeyError(errorMessage(error))
-              }
-            }}
-            onSkip={() => router.push('/dashboard')}
-            error={passkeyError}
-          />
-        )
-      default:
-        return null
-    }
+  const finish = async () => {
+    await SettingsService.completeSetup()
+    await refreshUser()
+    router.replace('/dashboard')
   }
 
   return (
-    <div className="relative flex h-[100svh] w-full flex-col bg-background px-6">
-      <main className="mx-auto flex w-full max-w-2xl flex-1 items-center justify-center py-12">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentStep}
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -15 }}
-            transition={{ duration: 0.5, ease: [0.21, 0.6, 0.35, 1] }}
-            className="w-full"
-          >
-            {renderScreen()}
-          </motion.div>
-        </AnimatePresence>
-      </main>
-
-      {/* Progress Indicator */}
-      <div className="absolute bottom-10 left-1/2 flex -translate-x-1/2 gap-2">
-        {STEPS.map((step, i) => (
-          <div
-            key={step}
-            className={`h-1.5 w-1.5 rounded-full transition-all duration-500 ${
-              i === currentStepIndex
-                ? 'bg-foreground scale-100'
-                : i < currentStepIndex
-                ? 'bg-muted-foreground scale-90'
-                : 'bg-border scale-90'
-            }`}
-          />
+    <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
+      <div role="progressbar" aria-label="Setup" aria-valuenow={index + 1} aria-valuemin={1} aria-valuemax={STEPS.length} className="flex gap-1.5">
+        {STEPS.map((s, i) => (
+          <span key={s} className={`h-1 flex-1 rounded-full ${i <= index ? 'bg-primary' : 'bg-border'}`} />
         ))}
+      </div>
+      <div className="flex flex-1 flex-col justify-center py-10">
+        {step === 'about' && <AboutYouStep onNext={next} />}
+        {step === 'tracking' && <TrackingStep onNext={next} />}
+        {step === 'ready' && <ReadyStep onFinish={finish} />}
       </div>
     </div>
   )
