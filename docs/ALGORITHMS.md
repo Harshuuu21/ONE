@@ -77,11 +77,11 @@ Code: `reputation/reputation.engine.ts`. This is not a credit score.
 | Dimension | Weight | Grows from |
 | --- | --- | --- |
 | Reliability | 0.30 | On-time repayment +10, finished loan +15, finished goal +5, late repayment -10, default -60 |
-| Contribution | 0.20 | Backing a loan +8, adding to a circle +5 |
+| Contribution | 0.20 | Backing a loan +8 |
 | Knowledge | 0.15 | A helpful vote received +5 |
-| Engagement | 0.10 | A post +4, joining a group +2 |
+| Engagement | 0.10 | A post +4 |
 | Collaboration | 0.10 | A reply +4, joining a circle +3 |
-| Leadership | 0.08 | Creating a group or circle +8 |
+| Leadership | 0.08 | Creating a circle +8 |
 | Moderation | 0.07 | Nothing awards it yet |
 
 Each dimension gains at most 20 points a day and stops at 100. Reliability can fall to -100, so a default costs more than never having borrowed. One event can only be counted once.
@@ -107,6 +107,22 @@ The limit is also capped at `surplus x min(2, months)`, or ₹5,000 when there i
 5. **Late payment.** 3 days of grace, then 1% a month. After 60 days the loan is in default.
 
 Status changes are fixed in `TRANSITIONS`, so a step cannot be skipped.
+
+## Automatic tracking
+
+**On the phone** (`frontend/android/app/src/main/java/app/one/AlertParser.java`): messages from phone numbers and adverts are dropped by their sender. OTPs, bills that are due, requests and offers are dropped by their wording. From the rest it reads the amount, direction, method, shop, reference, account digits and balance. The rules are fixed patterns; no language model is used.
+
+**On the server** (`capture/capture.engine.ts`, policy `capture`): one payment often raises several alerts, so each one is compared with recent payments of the same amount.
+
+1. The same reference number means the same payment.
+2. Otherwise, alerts from different senders within 10 minutes are the same payment, unless their references or accounts differ. Two alerts from one sender are two payments.
+3. A failed or reversed alert changes the status of the payment it belongs to. A refund does the same when the original is known.
+4. Cash withdrawals, card bills, wallet top-ups and money between own accounts are transfers, not spending.
+5. A foreign amount is never converted with a guessed rate. It waits for the bank or the member.
+
+Cash in hand: `last count + cash taken out + cash received - cash spent` since that count.
+
+**Receipts** (`ReceiptParser.java`): text is read on the phone, lines are rebuilt from their position, and the best label wins: grand total, then total, then amount. The member checks the result before saving.
 
 ## Transaction categories
 

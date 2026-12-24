@@ -11,7 +11,7 @@ A change and its event are saved in the same database transaction, so an event e
 | `bank.sync` | Brings in transactions | `consent.approved` |
 | `intelligence.refresh` | Recalculates the picture and signals | Demo data, bank, transaction, goal contribution, trip funding and lending money events |
 | `recommendations.refresh` | Updates suggestions | `intelligence.updated`, `user.onboarded`, `goal.created`, `goal.updated`, `goal.completed` |
-| `reputation.award` | Adds or removes points | Posts, groups, circles, lending and `goal.completed` |
+| `reputation.award` | Adds or removes points | Posts, circles, lending and `goal.completed` |
 | `notifications.create` | Writes notifications, following the member's preferences | The events marked **N** |
 | `demo-peers.lending` | Demo members back sandbox requests | `lending.matching`, `lending.agreement-ready` |
 
@@ -21,11 +21,11 @@ A change and its event are saved in the same database transaction, so an event e
 | --- | --- |
 | Members | `user.registered` **N**, `user.onboarded`, `security.sessions-revoked` **N** |
 | Banks | `bank.linked` **N**, `bank.delinked` **N**, `consent.approved` **N**, `consent.revoked` **N** |
-| Money | `transaction.created`, `transaction.updated`, `transaction.deleted`, `transactions.imported`, `demo-data.initialized` |
+| Money | `transaction.created`, `transaction.updated`, `transaction.deleted`, `transactions.imported`, `payment.needs-review` **N**, `demo-data.initialized` |
 | Engines | `intelligence.updated`, `signal.raised` **N** |
 | Goals | `goal.created`, `goal.updated`, `goal.contributed`, `goal.completed` **N**, `goal.deleted` |
 | Trips | `trip.created`, `trip.updated`, `trip.funded` **N**, `trip.deleted` |
-| Community | `post.created`, `post.replied` **N**, `post.helpful`, `group.created`, `group.joined`, `circle.created`, `circle.joined`, `circle.contributed` |
+| Community | `post.created`, `post.replied` **N**, `post.helpful`, `circle.created`, `circle.joined` |
 | Lending | `lending.matching`, `lending.backed` **N**, `lending.agreement-ready` **N**, `lending.activated` **N**, `lending.repaid` **N**, `lending.overdue` **N**, `lending.completed` **N**, `lending.defaulted` **N**, `lending.disputed` **N**, `lending.cancelled` **N** |
 
 ## Scheduled jobs
