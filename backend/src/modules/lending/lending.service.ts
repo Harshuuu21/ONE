@@ -35,7 +35,7 @@ const REPAYABLE: LendingStatus[] = ['ACTIVE', 'REPAYMENT', 'DEFAULTED'];
 const CLOSED_UNFUNDED: LendingStatus[] = ['CANCELLED', 'REJECTED'];
 
 const include = {
-  user: { select: { firstName: true, lastName: true, avatarUrl: true, isDemo: true, reputationScore: true, reputationTitle: true } },
+  user: { select: { firstName: true, lastName: true, nickname: true, avatarUrl: true, isDemo: true, reputationScore: true, reputationTitle: true } },
   contributions: true,
   agreement: true,
   installments: { orderBy: { number: 'asc' as const } },
