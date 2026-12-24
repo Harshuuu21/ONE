@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { ShieldCheck, X } from 'lucide-react';
-import { useAccountAggregator } from '@/features/account-aggregator/hooks/useAccountAggregator';
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ui/controls';
+import { Sheet } from '@/components/ui/sheet';
 import { AAProviderSelector } from '@/features/account-aggregator/components/AAProviderSelector';
+import { useAccountAggregator } from '@/features/account-aggregator/hooks/useAccountAggregator';
 import { ConsentReviewModal } from '@/features/consent/components/ConsentReviewModal';
 import { CONSENT_TERMS } from '@/features/consent/constants';
 import { useConsent } from '@/features/consent/hooks/useConsent';
@@ -13,12 +14,18 @@ import { AccountDiscoveryList } from './AccountDiscoveryList';
 type Step = 'SELECT_PROVIDER' | 'SELECT_ACCOUNTS' | 'REVIEW_CONSENT';
 
 /** Links banks in three steps: choose an aggregator, choose accounts, approve data sharing. */
-export function ConnectBankDialog({ onClose }: { onClose: () => void }) {
+export function ConnectBankDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const banks = useBankAccounts();
   const aggregator = useAccountAggregator();
   const consent = useConsent(false);
   const [step, setStep] = useState<Step>('SELECT_PROVIDER');
   const [session, setSession] = useState<{ providerId: string; correlationId: string } | null>(null);
+
+  const close = () => {
+    setStep('SELECT_PROVIDER');
+    setSession(null);
+    onClose();
+  };
 
   const chooseProvider = async (providerId: string) => {
     try {
@@ -49,106 +56,71 @@ export function ConnectBankDialog({ onClose }: { onClose: () => void }) {
         providerId: session.providerId,
         accountIds: banks.linkedAccounts.map((a) => a.id),
       });
-      onClose();
+      close();
     } catch {
       // Shown in the review window
     }
   };
 
-  if (step === 'REVIEW_CONSENT') {
-    return (
-      <ConsentReviewModal
-        isOpen
-        onClose={onClose}
-        onApprove={approve}
-        loading={consent.loading || banks.loading}
-        error={consent.error}
-        providerName={aggregator.providers.find((p) => p.id === session?.providerId)?.name ?? 'Account Aggregator'}
-        selectedAccounts={banks.linkedAccounts}
-      />
-    );
-  }
-
-  const isChoosingProvider = step === 'SELECT_PROVIDER';
   const available = banks.discovered.filter((a) => !a.isAlreadyLinked);
   const error = banks.error ?? aggregator.error;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-md">
-      <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-start justify-between">
-          <div>
-            <h3 className="text-xl font-serif font-bold text-foreground">
-              {isChoosingProvider ? 'Link Bank via Account Aggregator' : 'Select Bank Accounts'}
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              {isChoosingProvider
-                ? 'Choose an RBI-regulated Account Aggregator'
-                : 'Choose accounts discovered for your mobile number'}
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-colors"
-          >
-            <X className="size-5" />
-          </button>
-        </div>
-
-        {isChoosingProvider ? (
-          <div className="space-y-4">
-            <div className="rounded-2xl bg-primary/5 border border-primary/20 p-4 text-xs text-muted-foreground flex items-start gap-2.5">
-              <ShieldCheck className="size-4 shrink-0 text-primary mt-0.5" />
-              <span>ONE never sees or asks for your netbanking password, card PIN, UPI PIN or AA PIN.</span>
-            </div>
-            <AAProviderSelector
-              providers={aggregator.providers}
-              onContinue={chooseProvider}
-              loading={aggregator.loading || banks.loading}
-              error={error}
-            />
-          </div>
+    <>
+      <Sheet
+        isOpen={isOpen && step !== 'REVIEW_CONSENT'}
+        onClose={close}
+        title={step === 'SELECT_PROVIDER' ? 'Link a bank' : 'Which accounts?'}
+        subtitle={
+          step === 'SELECT_PROVIDER'
+            ? 'Through an Account Aggregator, the system RBI set up for sharing bank data.'
+            : 'These were found for your mobile number.'
+        }
+      >
+        {step === 'SELECT_PROVIDER' ? (
+          <AAProviderSelector
+            providers={aggregator.providers}
+            onContinue={chooseProvider}
+            loading={aggregator.loading || banks.loading}
+            error={error}
+          />
         ) : (
           <div className="space-y-4">
-            {error && (
-              <div className="p-3.5 rounded-2xl bg-destructive/10 border border-destructive/20 text-destructive text-xs">
-                {error}
-              </div>
-            )}
             {available.length > 0 ? (
               <AccountDiscoveryList
                 accounts={available}
                 selectedAccounts={banks.selectedAccounts}
                 onToggleAccount={banks.toggleAccountSelection}
-                onSelectAll={() => banks.setSelectedAccounts(available)}
-                onDeselectAll={() => banks.setSelectedAccounts([])}
               />
             ) : (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                Every account found for your mobile number is already linked.
-              </p>
+              <p className="py-6 text-center text-sm text-muted-foreground">Every account found is already linked.</p>
             )}
-            <div className="pt-2 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setStep('SELECT_PROVIDER')}
-                className="px-4 py-2.5 rounded-xl border border-border bg-card text-xs font-medium text-muted-foreground hover:text-foreground"
-              >
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setStep('SELECT_PROVIDER')} className={SECONDARY_BUTTON}>
                 Back
               </button>
               <button
                 type="button"
                 onClick={linkAccounts}
                 disabled={banks.loading || banks.selectedAccounts.length === 0}
-                className="px-6 py-2.5 rounded-xl bg-primary text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50 transition-all"
+                className={`${PRIMARY_BUTTON} flex-1`}
               >
-                {banks.loading ? 'Linking Accounts...' : `Link ${banks.selectedAccounts.length} Account(s)`}
+                {banks.loading ? 'Linking...' : `Link ${banks.selectedAccounts.length}`}
               </button>
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </Sheet>
+      <ConsentReviewModal
+        isOpen={isOpen && step === 'REVIEW_CONSENT'}
+        onClose={close}
+        onApprove={approve}
+        loading={consent.loading || banks.loading}
+        error={consent.error}
+        providerName={aggregator.providers.find((p) => p.id === session?.providerId)?.name ?? 'your Account Aggregator'}
+        selectedAccounts={banks.linkedAccounts}
+      />
+    </>
   );
 }
