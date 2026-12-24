@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash_background">#0D1611</color>
+    <color name="widget_background">#19211C</color>
+    <color name="widget_button">#2A3A30</color>
+    <color name="widget_text">#EDF3EE</color>
+    <bool name="is_light">false</bool>
+</resources>

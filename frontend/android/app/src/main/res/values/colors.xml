@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#2F5D45</color>
+    <color name="colorPrimaryDark">#2F5D45</color>
+    <color name="colorAccent">#2F5D45</color>
+    <color name="splash_background">#FBFAF6</color>
+    <color name="icon_background">#14201A</color>
+    <color name="widget_background">#FBFAF6</color>
+    <color name="widget_button">#E3EEE6</color>
+    <color name="widget_text">#1C2B22</color>
+    <bool name="is_light">true</bool>
+</resources>
