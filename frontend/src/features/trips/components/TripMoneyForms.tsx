@@ -1,11 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import { FIELD as INPUT, PRIMARY_BUTTON } from '@/components/ui/controls'
 import { currency } from '@/lib/utils/currency'
 import type { Trip } from '../types'
 
-const FIELD = 'min-w-0 flex-1 rounded-full border border-border bg-background px-4 py-2 text-sm outline-none focus:border-primary'
-const SUBMIT = 'shrink-0 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50'
+const FIELD = `${INPUT} min-w-0 flex-1`
 
 /** Sets money aside for a trip and records what was spent on it. */
 export function TripMoneyForms({
@@ -24,7 +24,7 @@ export function TripMoneyForms({
   const [spent, setSpent] = useState('')
 
   return (
-    <div className="mb-6 grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-3 md:grid-cols-2">
       {trip.remaining > 0 && trip.status !== 'completed' && (
         <form
           onSubmit={async (e) => {
@@ -45,8 +45,8 @@ export function TripMoneyForms({
             required
             className={FIELD}
           />
-          <button disabled={busy} className={SUBMIT}>
-            Add money
+          <button disabled={busy} className={`${PRIMARY_BUTTON} shrink-0`}>
+            Add
           </button>
         </form>
       )}
@@ -73,7 +73,7 @@ export function TripMoneyForms({
           required
           className={FIELD}
         />
-        <button disabled={busy} className={SUBMIT}>
+        <button disabled={busy} className={`${PRIMARY_BUTTON} shrink-0`}>
           Log
         </button>
       </form>

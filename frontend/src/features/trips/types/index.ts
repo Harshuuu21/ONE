@@ -1,4 +1,4 @@
-export type TripTab = 'planning' | 'funding' | 'itinerary' | 'community';
+export type TripTab = 'money' | 'days';
 export type BudgetTier = 'BUDGET' | 'COMFORT' | 'PREMIUM';
 
 export interface Trip {
@@ -33,12 +33,4 @@ export interface DestinationIdea {
   country: string;
   image: string | null;
   estimate: number;
-}
-
-export interface TravelGroup {
-  id: string;
-  name: string;
-  topic: string;
-  memberCount: number;
-  isJoined: boolean;
 }

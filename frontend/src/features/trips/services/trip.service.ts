@@ -1,5 +1,5 @@
 import { api } from '@/services/api';
-import type { DestinationIdea, TravelGroup, Trip, TripPlan } from '../types';
+import type { DestinationIdea, Trip, TripPlan } from '../types';
 
 export const TripService = {
   list: () => api.get<Trip[]>('/trips'),
@@ -10,6 +10,4 @@ export const TripService = {
     api.post<Trip>(`/trips/${id}/expenses`, { label, amount }),
   complete: (id: string) => api.patch<Trip>(`/trips/${id}`, { isCompleted: true }),
   remove: (id: string) => api.delete(`/trips/${id}`),
-  travelGroups: () => api.get<TravelGroup[]>('/community/groups', { topic: 'Travel' }),
-  toggleGroup: (id: string) => api.post(`/community/groups/${id}/join`),
 };

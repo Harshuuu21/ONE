@@ -2,32 +2,35 @@
 
 import { useState } from 'react'
 import Image from 'next/image'
-import { motion, AnimatePresence } from 'motion/react'
-import { CalendarDays, Users, CloudSun, MapPin, BookOpen } from 'lucide-react'
+import Link from 'next/link'
+import { ChevronRight, MessagesSquare, Plus } from 'lucide-react'
+import { PlanTabs } from '@/components/common/plan-tabs'
+import { SceneHeader } from '@/components/common/scene-header'
+import { chip, CHIP_ROW, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ui/controls'
+import { Sheet } from '@/components/ui/sheet'
 import { useResource } from '@/hooks/useResource'
 import { currency } from '@/lib/utils/currency'
 import { errorMessage } from '@/services/api'
-import { OneOrb } from '@/components/common/one-mark'
-import { SceneHeader } from '@/components/common/scene-header'
 import { TripService } from '../services/trip.service'
-import type { TripPlan, TripTab } from '../types'
+import type { Trip, TripPlan, TripTab } from '../types'
 import { PlanTripForm } from './PlanTripForm'
 import { TripMoneyForms } from './TripMoneyForms'
 
-const TABS: TripTab[] = ['planning', 'funding', 'itinerary', 'community']
+const TABS: { id: TripTab; label: string }[] = [
+  { id: 'money', label: 'Money' },
+  { id: 'days', label: 'Day by day' },
+]
+const SHOWN_IDEAS = 6
 
 export function TripScene() {
   const { data: trips, loading, error: loadError, reload } = useResource('trips', TripService.list)
   const { data: ideas } = useResource('trip-ideas', TripService.suggestions)
-  const groups = useResource('travel-groups', TripService.travelGroups)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [tab, setActiveTab] = useState<TripTab>('planning')
   const [draft, setDraft] = useState<{ destination: string; budget: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const trip = trips?.find((t) => t.id === selectedId) ?? trips?.[0]
-  const activeTab = trip ? tab : 'planning'
   const error = actionError ?? loadError
 
   const run = async (action: () => Promise<unknown>) => {
@@ -50,309 +53,219 @@ export function TripScene() {
     await reload(true)
     setSelectedId(created.id)
     setDraft(null)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const hasStarted = trip?.status === 'active' || trip?.status === 'completed'
-  const progress = trip ? Math.round(((hasStarted ? trip.spent : trip.saved) / trip.budget) * 100) : 0
-  const maxPlanned = Math.max(1, ...(trip?.breakdown.map((b) => b.planned) ?? []))
-
   return (
-    <div className="pb-20">
+    <div className="space-y-4">
+      <PlanTabs />
       <SceneHeader
-        eyebrow="Trip intelligence"
-        title="Travel should feel exciting, not restrictive."
+        title="Trips"
+        subtitle="Plan the cost first, then watch the budget while you travel."
+        action={
+          <button type="button" onClick={() => setDraft({ destination: '', budget: '' })} className={PRIMARY_BUTTON}>
+            <Plus className="size-4" /> New
+          </button>
+        }
       />
 
-      {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
-      {loading && !trips && <p className="text-sm text-muted-foreground">Loading your trips...</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {loading && !trips && <div className="h-64 animate-pulse rounded-3xl border border-border bg-card" />}
 
       {trips && trips.length > 1 && (
-        <div className="mb-4 flex gap-2 overflow-x-auto">
+        <div className={CHIP_ROW}>
           {trips.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setSelectedId(t.id)}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium ${
-                t.id === trip?.id ? 'bg-primary text-primary-foreground' : 'border border-border bg-card text-muted-foreground'
-              }`}
-            >
+            <button key={t.id} type="button" onClick={() => setSelectedId(t.id)} className={chip(t.id === trip?.id)}>
               {t.destination}
             </button>
           ))}
         </div>
       )}
 
-      {trip && (
-        <>
-      {/* hero */}
-      <div className="relative overflow-hidden rounded-3xl border border-border">
-        <div className="relative h-64">
-          {trip.image ? (
-            <Image src={trip.image} alt={trip.destination} fill sizes="(max-width: 1024px) 100vw, 1024px" className="object-cover" />
-          ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-primary/60 to-foreground/70" />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-foreground/80 via-foreground/20 to-transparent" />
-          <div className="absolute bottom-5 left-6 right-6 text-background">
-            <p className="font-serif text-4xl font-medium mb-1">{trip.destination}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-background/90">
-              <span className="inline-flex items-center gap-1.5">
-                <CalendarDays className="size-4" /> {trip.dates} · {trip.days} days
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Users className="size-4" /> {trip.travelers} {trip.travelers === 1 ? 'traveller' : 'travellers'}
-              </span>
-              <span className="inline-flex items-center gap-1.5 bg-primary/80 px-2.5 py-0.5 rounded-full text-xs font-semibold text-primary-foreground capitalize tracking-wide">
-                {trip.budgetTier.toLowerCase()}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
+      {trip && <TripDetails key={trip.id} trip={trip} busy={busy} run={run} />}
+      {trips?.length === 0 && (
+        <p className="rounded-3xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+          No trips yet. Pick a place below or plan your own.
+        </p>
+      )}
 
-      {/* Trip intelligence note */}
-      <div className="mt-4 flex items-start gap-3 rounded-3xl border border-border bg-card p-5">
-        <OneOrb size={28} />
-        <div>
-          <p className="text-sm font-medium text-foreground">{trip.status === 'completed' ? 'Trip completed' : 'Can you afford it?'}</p>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground text-pretty">
-            {trip.status === 'completed' ? `You spent ${currency(trip.spent)} of a ${currency(trip.budget)} budget.` : trip.intelligence}
+      {ideas && ideas.length > 0 && (
+        <section className="pt-3">
+          <h2 className="mb-2 px-1 font-semibold">Ideas</h2>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            {ideas.slice(0, SHOWN_IDEAS).map((idea) => (
+              <button
+                key={idea.name}
+                type="button"
+                onClick={() => setDraft({ destination: idea.name, budget: String(idea.estimate) })}
+                className="rounded-3xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/40"
+              >
+                <span className="block font-medium">{idea.name}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  About {currency(idea.estimate)} for 5 days
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <Link
+        href="/community"
+        className="flex min-h-16 items-center gap-3 rounded-3xl border border-border bg-card px-5 py-3 text-sm transition-colors hover:border-primary/40"
+      >
+        <MessagesSquare className="size-5 text-primary" />
+        <span className="flex-1">Ask people who have been there, in the budget travel circles</span>
+        <ChevronRight className="size-4 text-muted-foreground" />
+      </Link>
+
+      <Sheet
+        isOpen={draft !== null}
+        onClose={() => setDraft(null)}
+        title="Plan a trip"
+        subtitle="ONE splits the budget, drafts the days and checks if you can afford it."
+      >
+        {draft && <PlanTripForm key={draft.destination} initial={draft} onSubmit={createTrip} />}
+      </Sheet>
+    </div>
+  )
+}
+
+function TripDetails({
+  trip,
+  busy,
+  run,
+}: {
+  trip: Trip
+  busy: boolean
+  run: (action: () => Promise<unknown>) => Promise<boolean>
+}) {
+  const [tab, setTab] = useState<TripTab>('money')
+  const [isDeleting, setIsDeleting] = useState(false)
+  const isDone = trip.status === 'completed'
+  const hasStarted = isDone || trip.status === 'active'
+  const used = hasStarted ? trip.spent : trip.saved
+  const percent = Math.round((used / trip.budget) * 100)
+  const maxPlanned = Math.max(1, ...trip.breakdown.map((b) => b.planned))
+
+  return (
+    <>
+      <section className="overflow-hidden rounded-3xl border border-border bg-card">
+        {trip.image && (
+          <div className="relative h-36 sm:h-52">
+            <Image src={trip.image} alt="" fill sizes="(max-width: 1024px) 100vw, 1024px" className="object-cover" />
+          </div>
+        )}
+        <div className="p-5">
+          <h2 className="font-serif text-2xl font-medium">{trip.destination}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {trip.dates} · {trip.days} days · {trip.travelers} {trip.travelers === 1 ? 'person' : 'people'}
           </p>
-          <div className="mt-3 flex gap-4 text-xs font-medium">
-            {trip.status !== 'completed' && (
-              <button disabled={busy} onClick={() => run(() => TripService.complete(trip.id))} className="text-primary hover:underline">
-                Mark as completed
+          <div className="mt-4 flex items-baseline justify-between gap-4 text-sm">
+            <span className="text-muted-foreground">
+              <span className="font-serif text-2xl font-medium tabular-nums text-foreground">{currency(used)}</span>{' '}
+              {hasStarted ? 'spent' : 'saved'} of {currency(trip.budget)}
+            </span>
+            <span className="font-semibold tabular-nums">{percent}%</span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
+            <div
+              className={`h-full rounded-full ${hasStarted && percent > 100 ? 'bg-destructive' : 'bg-primary'}`}
+              style={{ width: `${Math.min(100, percent)}%` }}
+            />
+          </div>
+          <p className="mt-4 rounded-2xl bg-secondary/60 p-4 text-sm leading-relaxed">
+            {isDone ? `You spent ${currency(trip.spent)} of a ${currency(trip.budget)} budget.` : trip.intelligence}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {!isDone && (
+              <button type="button" disabled={busy} onClick={() => run(() => TripService.complete(trip.id))} className={SECONDARY_BUTTON}>
+                Trip is over
               </button>
             )}
-            <button disabled={busy} onClick={() => run(() => TripService.remove(trip.id))} className="text-destructive hover:underline">
-              Delete trip
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setIsDeleting(true)}
+              className={`${SECONDARY_BUTTON} text-destructive`}
+            >
+              Delete
             </button>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Tabs */}
-      <div className="mt-8 flex gap-2 border-b border-border pb-px overflow-x-auto">
+      <div className="flex gap-2">
         {TABS.map((t) => (
-          <button
-            key={t}
-            onClick={() => setActiveTab(t)}
-            className={`px-4 py-2 text-sm font-medium transition-colors relative ${
-              activeTab === t ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <span className="capitalize">{t}</span>
-            {activeTab === t && (
-              <motion.div
-                layoutId="trip-tab-indicator"
-                className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary"
-              />
-            )}
+          <button key={t.id} type="button" onClick={() => setTab(t.id)} className={chip(tab === t.id)}>
+            {t.label}
           </button>
         ))}
       </div>
+
+      {tab === 'money' && (
+        <>
+          <TripMoneyForms
+            trip={trip}
+            busy={busy}
+            onFund={(amount) => run(() => TripService.fund(trip.id, amount))}
+            onExpense={(label, amount) => run(() => TripService.addExpense(trip.id, label, amount))}
+          />
+          <ul className="space-y-5 rounded-3xl border border-border bg-card p-5">
+            {trip.breakdown.map((b) => (
+              <li key={b.label}>
+                <div className="flex items-baseline justify-between gap-4 text-sm">
+                  <span className="font-medium">{b.label}</span>
+                  <span className="tabular-nums">
+                    {b.spent > 0 && `${currency(b.spent)} of `}
+                    {currency(b.planned)}
+                  </span>
+                </div>
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-secondary">
+                  <div
+                    className={`h-full rounded-full ${b.spent > b.planned ? 'bg-destructive' : 'bg-primary'}`}
+                    style={{ width: `${Math.min(100, (b.spent > 0 ? b.spent / b.planned : b.planned / maxPlanned) * 100)}%` }}
+                  />
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{b.tone}</p>
+              </li>
+            ))}
+          </ul>
         </>
       )}
 
-      <div className="mt-6">
-        <AnimatePresence mode="wait">
-          {activeTab === 'planning' && (
-            <motion.div
-              key="planning"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-              className="space-y-4"
-            >
-              <div className="rounded-3xl border border-primary/40 bg-primary/5 p-6 flex flex-col items-center justify-center text-center">
-                <div className="flex items-center gap-2 font-medium text-primary mb-2">
-                  <CloudSun className="size-5" />
-                  <span>Destination Search</span>
-                </div>
-                <p className="text-sm text-muted-foreground max-w-sm mb-4">
-                  Enter your budget and dates. ONE splits the budget, drafts an itinerary and checks whether you can afford it.
-                </p>
-                {draft ? (
-                  <PlanTripForm
-                    key={draft.destination}
-                    initial={draft}
-                    onSubmit={createTrip}
-                    onCancel={() => setDraft(null)}
-                  />
-                ) : (
-                  <button
-                    onClick={() => setDraft({ destination: '', budget: '' })}
-                    className="rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground transition-transform hover:scale-[1.02]"
-                  >
-                    Plan a new trip
-                  </button>
-                )}
-              </div>
-
-              <p className="text-sm font-medium text-muted-foreground mt-4">Suggested Destinations</p>
-              <div className="grid grid-cols-2 gap-4">
-                {ideas?.slice(0, 6).map((idea) => (
-                  <button
-                    key={idea.name}
-                    onClick={() => setDraft({ destination: idea.name, budget: String(idea.estimate) })}
-                    className="relative overflow-hidden rounded-2xl h-32 group cursor-pointer border border-border text-left"
-                  >
-                    <span className="absolute inset-0 bg-secondary group-hover:bg-primary/20 transition-colors" />
-                    <span className="absolute bottom-3 left-4">
-                      <span className="block font-serif text-lg font-medium">{idea.name}</span>
-                      <span className="block text-xs text-muted-foreground">Est. {currency(idea.estimate)} for 5 days</span>
-                    </span>
-                  </button>
+      {tab === 'days' && (
+        <ol className="divide-y divide-border rounded-3xl border border-border bg-card px-5">
+          {trip.itinerary.map((day) => (
+            <li key={day.day} className="py-4">
+              <p className="font-medium">
+                Day {day.day}: {day.title}
+              </p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                {day.activities.map((activity) => (
+                  <li key={activity}>{activity}</li>
                 ))}
-              </div>
-            </motion.div>
-          )}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      )}
 
-          {activeTab === 'funding' && trip && (
-            <motion.div
-              key="funding"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-            >
-              {/* funding status */}
-              <div className="bg-card rounded-3xl border border-border p-6 mb-6">
-                <div className="flex items-end justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">{hasStarted ? 'Spent so far' : 'Funded so far'}</p>
-                    <p className="font-serif text-3xl font-medium tracking-tight">
-                      {currency(hasStarted ? trip.spent : trip.saved)}{' '}
-                      <span className="text-lg text-muted-foreground">/ {currency(trip.budget)}</span>
-                    </p>
-                  </div>
-                  <p className="font-serif text-2xl font-medium text-primary">{progress}%</p>
-                </div>
-                <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-secondary">
-                  <motion.div
-                    className="h-full rounded-full bg-primary"
-                    initial={{ width: 0 }}
-                    animate={{ width: `${Math.min(100, progress)}%` }}
-                    transition={{ duration: 1, ease: 'easeOut' }}
-                  />
-                </div>
-              </div>
-
-              <TripMoneyForms
-                key={trip.id}
-                trip={trip}
-                busy={busy}
-                onFund={(amount) => run(() => TripService.fund(trip.id, amount))}
-                onExpense={(label, amount) => run(() => TripService.addExpense(trip.id, label, amount))}
-              />
-
-              {/* budget breakdown */}
-              <p className="mb-3 text-sm font-medium text-muted-foreground">Where it goes</p>
-              <div className="grid gap-3">
-                {trip.breakdown.map((b, i) => (
-                  <motion.div
-                    key={b.label}
-                    initial={{ opacity: 0, y: 10 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: i * 0.07, duration: 0.45 }}
-                    className="rounded-2xl border border-border bg-card p-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <p className="font-medium">{b.label}</p>
-                      <p className="font-serif text-lg font-medium tracking-tight">
-                        {b.spent > 0 ? (
-                          <span>{currency(b.spent)} <span className="text-sm text-muted-foreground">/ {currency(b.planned)}</span></span>
-                        ) : (
-                          currency(b.planned)
-                        )}
-                      </p>
-                    </div>
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-                      <motion.div
-                        className={`h-full rounded-full ${b.spent > b.planned ? 'bg-destructive' : 'bg-primary/70'}`}
-                        initial={{ width: 0 }}
-                        whileInView={{ width: `${Math.min(100, (b.spent > 0 ? b.spent / b.planned : b.planned / maxPlanned) * 100)}%` }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.9, ease: 'easeOut' }}
-                      />
-                    </div>
-                    <p className="mt-1.5 text-xs text-muted-foreground">{b.tone}</p>
-                  </motion.div>
-                ))}
-              </div>
-            </motion.div>
-          )}
-
-          {activeTab === 'itinerary' && trip && (
-            <motion.div
-              key="itinerary"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-              className="space-y-4"
-            >
-              {trip.itinerary.map((day) => (
-                <div key={day.day} className="rounded-2xl border border-border bg-card p-5">
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="flex size-8 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground">
-                      {day.day}
-                    </div>
-                    <h4 className="font-serif text-lg font-medium">{day.title}</h4>
-                  </div>
-                  <ul className="space-y-2 pl-11">
-                    {day.activities.map((act, i) => (
-                      <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground">
-                        <MapPin className="size-4 mt-0.5 shrink-0 text-primary/60" />
-                        <span>{act}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </motion.div>
-          )}
-
-          {activeTab === 'community' && trip && (
-            <motion.div
-              key="community"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-              className="space-y-4"
-            >
-              <p className="text-sm text-muted-foreground mb-4">Connect with members who share travel plans and tips.</p>
-              {groups.data?.map((group) => (
-                <div key={group.id} className="flex items-center justify-between rounded-2xl border border-border bg-card p-4 hover:border-primary/50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <div className="flex size-10 items-center justify-center rounded-full bg-secondary text-primary">
-                      <BookOpen className="size-5" />
-                    </div>
-                    <div>
-                      <p className="font-medium">{group.name}</p>
-                      <p className="text-xs text-muted-foreground">{group.memberCount} members · {group.topic}</p>
-                    </div>
-                  </div>
-                  <button
-                    disabled={busy}
-                    onClick={() => run(() => TripService.toggleGroup(group.id).then(() => groups.reload(true)))}
-                    className="text-sm font-medium text-primary hover:underline"
-                  >
-                    {group.isJoined ? 'Leave' : 'Join'}
-                  </button>
-                </div>
-              ))}
-              {groups.data?.length === 0 && (
-                <p className="text-sm text-muted-foreground">No travel groups yet. Start one under Community, Groups.</p>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </div>
+      <Sheet isOpen={isDeleting} onClose={() => setIsDeleting(false)} title={`Delete ${trip.destination}?`}>
+        <p className="text-sm text-muted-foreground">The plan and its expenses are removed. This cannot be undone.</p>
+        <div className="mt-5 flex gap-2">
+          <button type="button" onClick={() => setIsDeleting(false)} className={`${SECONDARY_BUTTON} flex-1`}>
+            Keep it
+          </button>
+          <button
+            type="button"
+            onClick={() => run(() => TripService.remove(trip.id))}
+            disabled={busy}
+            className={`${PRIMARY_BUTTON} flex-1 bg-destructive`}
+          >
+            Delete
+          </button>
+        </div>
+      </Sheet>
+    </>
   )
 }

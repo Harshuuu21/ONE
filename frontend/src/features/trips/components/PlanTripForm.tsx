@@ -1,21 +1,17 @@
 'use client'
 
 import { useState } from 'react'
+import { FIELD, LABEL, PRIMARY_BUTTON } from '@/components/ui/controls'
 import { errorMessage } from '@/services/api'
 import type { BudgetTier, TripPlan } from '../types'
 
-const FIELD =
-  'mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary'
-const LABEL = 'text-left text-xs font-medium text-muted-foreground'
 
 export function PlanTripForm({
   initial,
   onSubmit,
-  onCancel,
 }: {
   initial: { destination: string; budget: string }
   onSubmit: (plan: TripPlan) => Promise<void>
-  onCancel: () => void
 }) {
   const [destination, setDestination] = useState(initial.destination)
   const [budget, setBudget] = useState(initial.budget)
@@ -46,25 +42,25 @@ export function PlanTripForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid w-full max-w-lg grid-cols-2 gap-3">
-      <label className={LABEL}>
-        Destination
+    <form onSubmit={submit} className="grid grid-cols-2 gap-3">
+      <label className="block min-w-0">
+        <span className={LABEL}>Destination</span>
         <input value={destination} onChange={(e) => setDestination(e.target.value)} required minLength={2} className={FIELD} />
       </label>
-      <label className={LABEL}>
-        Budget (₹)
+      <label className="block min-w-0">
+        <span className={LABEL}>Budget (₹)</span>
         <input type="number" min="1" value={budget} onChange={(e) => setBudget(e.target.value)} required className={FIELD} />
       </label>
-      <label className={LABEL}>
-        From
+      <label className="block min-w-0">
+        <span className={LABEL}>From</span>
         <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={FIELD} />
       </label>
-      <label className={LABEL}>
-        To
+      <label className="block min-w-0">
+        <span className={LABEL}>To</span>
         <input type="date" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} className={FIELD} />
       </label>
-      <label className={LABEL}>
-        Travelers
+      <label className="block min-w-0">
+        <span className={LABEL}>People</span>
         <input
           type="number"
           min="1"
@@ -75,22 +71,19 @@ export function PlanTripForm({
           className={FIELD}
         />
       </label>
-      <label className={LABEL}>
-        Style
+      <label className="block min-w-0">
+        <span className={LABEL}>Style</span>
         <select value={budgetTier} onChange={(e) => setBudgetTier(e.target.value as BudgetTier)} className={FIELD}>
           <option value="BUDGET">Budget</option>
           <option value="COMFORT">Comfort</option>
           <option value="PREMIUM">Premium</option>
         </select>
       </label>
-      {error && <p className="col-span-2 text-left text-xs text-destructive">{error}</p>}
-      <div className="col-span-2 flex justify-center gap-3 pt-2">
-        <button type="button" onClick={onCancel} className="rounded-full px-5 py-2.5 text-sm text-muted-foreground">
-          Cancel
-        </button>
+      {error && <p className="col-span-2 text-sm text-destructive">{error}</p>}
+      <div className="col-span-2 pt-2">
         <button
           disabled={saving}
-          className="rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
+          className={`${PRIMARY_BUTTON} w-full`}
         >
           {saving ? 'Planning...' : 'Create trip'}
         </button>
