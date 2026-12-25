@@ -6,10 +6,11 @@ import { join, relative, sep } from 'node:path';
  * Builds the screens as plain files and copies them into the Android project.
  *
  * MOBILE_API_URL is the server the app talks to. The default is the server on this computer, which a
- * phone or emulator reaches after `adb reverse tcp:5000 tcp:5000`.
+ * phone or emulator reaches after `adb reverse tcp:5000 tcp:5000`. A preview for phones on the same Wi-Fi
+ * uses this computer's address there, such as http://192.168.1.2:4000/api.
  */
 const server = process.env.MOBILE_API_URL;
-if (server && !/^https:\/\/[^/]+\/api$|^http:\/\/(localhost|10\.0\.2\.2):\d+\/api$/.test(server)) {
+if (server && !/^https:\/\/[^/]+\/api$|^http:\/\/(localhost|10\.[\d.]+|192\.168\.[\d.]+|172\.(1[6-9]|2\d|3[01])\.[\d.]+):\d+\/api$/.test(server)) {
   console.error('MOBILE_API_URL must look like https://your-server/api');
   process.exit(1);
 }
