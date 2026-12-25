@@ -27,12 +27,15 @@ final class AlertParser {
     private static final Pattern OTP = re("\\botp\\b|one[- ]time (?:password|pin)|verification code|\\bcvv\\b|(?:use|enter) \\d{4,8}\\b|\\d{4,8} is (?:your|the)");
     private static final Pattern NOT_YET = re("(?:will|shall|would|to|can|may|could) be (?:auto[- ]?)?(?:debited|credited|deducted|refunded|reversed|processed|charged|paid|presented)[^.;\\n]*");
     private static final Pattern REQUEST = re("(?:has |have )?request(?:ed|ing|s)?\\b[^.]{0,40}(?:money|payment|₹|rs|inr|from you)|collect request|pay(?:ment)? (?:is )?(?:due|pending)|\\bis due\\b|\\bdue (?:on|date|by|amt|amount)\\b|min(?:imum)? (?:amt|amount)|overdue|statement (?:is|has|for)|e-?statement|bill (?:is )?generated|pre-?approved|apply now|converted (?:in)?to emi|refund[^\\n]{0,80}initiated|loan offer|mandate (?:is |has been |was )?(?:successfully )?(?:created|registered|set ?up|cancelled|revoked|paused)");
-    private static final Pattern ADVERT = re("\\bwin\\b|\\bwon\\b|get (?:up ?to|flat|rs|₹|extra)|up ?to (?:rs|₹|inr)|scratch card|\\boffers?\\b|\\bcoupon|\\bearn\\b|t&c|hurry");
+    private static final Pattern ADVERT = re("\\bwin\\b|\\bwon\\b|get (?:up ?to|flat|rs|₹|extra)|up ?to (?:rs|₹|inr)|scratch card|\\boffers?\\b|\\bcoupon|\\bearn\\b|t&c|hurry|congratulations|\\bclick\\b|\\bclaim\\b|\\bkyc\\b");
+
+    /** Fund houses repeat what the bank already said. */
+    private static final Pattern FUND_NOTE = re("\\bfolio\\b|\\bnav of\\b");
 
     // --- What happened ---
     private static final Pattern PAID_YOU = re("\\b(?:paid|sent|transferred)(?: \\S+){0,2} (?:to )?you\\b|(?:sent|paid) you|payment of [^\\n]{0,30}(?:has been |is |was )?received");
-    private static final Pattern OUT = re("\\b(?:debited|debit of|spent|paid|sent|withdrawn|withdrawal|deducted|purchase[d]?|transferred|charged|used (?:at|for)|txn of|transaction of|transaction number \\d+ for|payment of|cleared|dr\\.? from|added to (?:your )?(?:\\w+ )?wallet)\\b");
-    private static final Pattern IN = re("\\b(?:credited|credit of|received|deposited|refunded|refund of|refund for|reversed|loaded|recharged|topped up)\\b");
+    private static final Pattern OUT = re("\\b(?:debited|debit (?:of|inr|rs)|spent|paid|sent|withdrawn|withdrawal|deducted|purchase[d]?|transferred|charged|used (?:at|for)|txn of|transaction of|transaction number \\d+ for|payment of|cleared|dr\\.? from|added to (?:your )?(?:\\w+ )?wallet)\\b");
+    private static final Pattern IN = re("\\b(?:credited|credit (?:of|inr|rs|by cash)|received|deposited|refunded|refund of|refund for|reversed|loaded|recharged|topped up)\\b");
     private static final Pattern FAILED = re("\\b(?:failed|declined|unsuccessful|not (?:been )?(?:processed|successful|completed)|could not be|rejected|insufficient (?:funds|balance))\\b");
     private static final Pattern REVERSED = re("\\b(?:reversed|reversal|returned|bounced|dishonou?red|return unpaid)\\b");
     private static final Pattern REFUND = re("\\brefund(?:ed)?\\b");
@@ -45,10 +48,12 @@ final class AlertParser {
     private static final Pattern AMOUNT_LITE = re("([\\d,]+(?:\\.\\d{1,2})?)\\s*(?:rs|inr|rupees)\\b");
     private static final Pattern BALANCE = re("\\b(?:avl|avbl|avail(?:able)?|aval)?\\.?\\s?bal(?:ance)?\\b\\.?(?:\\s+(?:is|in|as|on|of|after|a/c|[x*•]+\\d+|" + DATE + ")\\b){0,5}\\s*[:\\-]?\\s*(?:rs\\.?|inr|₹)?\\s*:?\\s*(-?[\\d,]+(?:\\.\\d{1,2})?)");
     private static final Pattern LIMIT = re("(?:avl|avbl|avail(?:able)?|credit|total|current)\\.?\\s*(?:credit |crd |card )?(?:limit|lmt)");
-    private static final Pattern ACCOUNT = re("\\b(?:a/c|(?:ac|acct|account|card|ending)\\b)(?:\\s*(?:no|number|ending|with|in|is|ends?))*[\\s.:]*(?:\\d{0,6}[x*•.])*\\s*(\\d{2,6})\\b");
+    private static final Pattern ACCOUNT = re("\\b(?:a/c|(?:ac|acct|account|card|ending)\\b)(?:\\s*(?:no|number|ending|with|in|is|ends?))*[\\s.:]*(?:(?:\\d{0,6}[x*•.])+\\s*(\\d{2,6})|(\\d{3,6}))\\b");
     private static final Pattern MASKED = re("\\b[x*•]{1,14}(\\d{3,6})\\b|[*•]{1,4}(\\d{3,6})\\b");
     private static final Pattern CHEQUE_NO = re("(?:cheque|chq|cheq|chque)[^\\d\\n]{0,24}?0*(\\d{3,8})\\b");
     private static final Pattern UTR = Pattern.compile("\\b([A-Z]{4}[A-Z0-9]\\d{9,17})\\b");
+    /** "thru NEFT from YESAQ111111AE111/ACME LTD": the bank's reference, then who paid. */
+    private static final Pattern FROM_REF = re("\\b(?:neft|rtgs|imps) from (\\d{9,16}|[a-z]{4}(?=[a-z0-9]*\\d)[a-z0-9]{8,18})/");
     private static final Pattern REF = re("\\b(?:upi ?ref|ref(?:erence)?|refno|rrn|utr|txn ?id|transaction (?:id|number)|imps|upi)\\b[\\s.:#/\\-]*(?:no|number|id|p2[pam])?[\\s.:#/\\-]*([a-z]*\\d[a-z0-9]{5,24})\\b");
     private static final Pattern UPI_ID = re("\\b([a-z0-9][a-z0-9._\\-]{1,60}@[a-z][a-z0-9]{1,20})\\b(?!\\.[a-z])");
     /** Words that end a shop or person's name. */
@@ -57,18 +62,22 @@ final class AlertParser {
     private static final Pattern MANDATE_NO = re("\\b(?:umrn|umn)\\b[\\s:.]*\\S+");
     private static final Pattern[] PAYEE = {
         re(";\\s*([a-z0-9][^;.]{1,59}?)\\s+credited"),
+        re("\\bupi-\\d{8,}-" + NAME),
+        re("@\\s?upi_" + NAME),
         re("\\b(?:upi|imps)/(?:p2[amp]/)?\\d{8,}/" + NAME),
         re("\\d{2}:\\d{2}(?: ist)?\\n([a-z0-9][^\\n]{1,59})\\n\\s*avl"),
         re("\\bcr\\.? to\\s+" + NAME),
         re("\\b(?:trf to|transfer(?:red)? to|paid to|sent to|payment to|to vpa|vpa)\\s+" + NAME),
         re("(?:₹|rs\\.?|inr)\\s?[\\d,.]+\\s+to\\s+" + NAME),
-        re("(?:^|\\n|\\s)to\\s+(?!your|a/c|ac |avail|block|report|the )" + NAME),
-        re("\\bat\\s+(?!\\d)" + NAME),
+        re("(?:^|\\n|(?<!due)\\s)to\\s+(?!your|a/c|ac |avail|block|report|the )" + NAME),
+        re("\\bat\\s+[.*_]*(?!\\d)" + NAME),
         re("\\b(?:towards|for)\\s+(?!rs|inr|₹|your|upi|neft|imps|rtgs|ach|nach|\\d)" + NAME),
         re("\\binfo:?\\s*(?:upi|ach|nach|pos|ecom)?[/*\\- ]*(?:d-|d - )?" + NAME),
         re("\\d{2}\\s+on\\s+(?!\\d)" + NAME),
+        re("^\\s*([a-z][a-z ]{2,30}? bill) payment\\b"),
     };
     private static final Pattern[] PAYER = {
+        re("\\b(?:neft|rtgs|imps) from (?:\\d{9,16}|[a-z]{4}(?=[a-z0-9]*\\d)[a-z0-9]{8,18})/" + NAME),
         re("(?:neft|rtgs|imps) cr[-/ ]+[a-z]{4}0[a-z0-9]{6}[-/ ]+([a-z0-9][a-z0-9 &.']{1,59}?)(?=[-/]|$)"),
         re("\\b(?:neft|rtgs|imps)[-/](?:p2a[-/])?[a-z0-9]{8,}[-/]" + NAME),
         re("linked to mobile \\S+?-" + NAME),
@@ -78,7 +87,7 @@ final class AlertParser {
     };
     /** "Not you? Call ..." and everything after it never names the shop. */
     private static final Pattern HELP_LINE = re("\\b(?:if )?not (?:you|u|done by|withdrawn by)\\b.*|\\bcall \\d.*|\\bsms block.*");
-    private static final Pattern NOT_A_NAME = re("^(?:your?|the|a/?c|acct|account|bank|upi|neft|imps|rtgs|vpa|mobile|call|sms|block|card|hdfc bank|sbi|icici bank|axis bank|kotak bank|atm|wallet|dispute|details|help|any|more|queries|clearing|\\d[\\d ./:\\-]*)(?:\\s.*)?$");
+    private static final Pattern NOT_A_NAME = re("^(?:your?|the|a/?c|acct|account|bank|upi|neft|imps|rtgs|vpa|mobile|call|sms|block|card|hdfc bank|sbi|icici bank|axis bank|kotak bank|atm|wallet|dispute|details|help|any|more details|queries|clearing|\\d[\\d ./:\\-]*)(?:\\s.*)?$");
 
     private static final Map<String, String> BANKS = new LinkedHashMap<>();
     static {
@@ -123,7 +132,7 @@ final class AlertParser {
     static Payment parse(String channel, String sender, String raw) {
         if (raw == null || raw.length() < 8 || raw.length() > 1200) return null;
         String text = SAFETY_TIP.matcher(raw.replace('\u00a0', ' ').trim()).replaceAll(" ");
-        if (has(OTP, text)) return null;
+        if (has(OTP, text) || has(FUND_NOTE, text)) return null;
         text = NOT_YET.matcher(text).replaceAll(" ");
         text = text.replaceAll("(?i)cheque deposits? in (?:a/c|account)[^.]*", " ");
         // The number of a standing mandate stays the same every month, so it cannot identify a payment
@@ -216,7 +225,7 @@ final class AlertParser {
     private static void readAccount(String text, Payment p) {
         Matcher m = ACCOUNT.matcher(text);
         if (m.find()) {
-            p.accountHint = lastFour(m.group(1));
+            p.accountHint = lastFour(m.group(1) != null ? m.group(1) : m.group(2));
             return;
         }
         m = MASKED.matcher(text);
@@ -232,7 +241,7 @@ final class AlertParser {
         if (has(re("(?:towards|for) [^.\\n]{0,30}\\bcharges?\\b"), text)) return "BANK_CHARGE";
         if (has(re("e₹|e-?rupee|digital rupee|\\bcbdc\\b"), text)) return "E_RUPEE";
         if (has(re("fastag|toll plaza|\\bnetc\\b"), text)) return "FASTAG";
-        if (has(re("upi[- ]?lite"), text)) return "UPI_LITE";
+        if (has(re("(?<!use )upi[- ]?lite"), text)) return "UPI_LITE";
         if (has(re("pay ?later|lazypay|\\bsimpl\\b|postpaid|\\bzest"), text)) return "PAY_LATER";
         if (has(re("auto-?pay|e-?mandate|\\bmandate\\b|\\bnach\\b|\\bach[ -]d|\\becs\\b|\\bemi\\b|standing instruction|\\bsi\\b|auto[- ]?debit"), text)) return "AUTOPAY";
         if (has(re("\\bneft\\b"), text)) return "NEFT";
@@ -242,10 +251,10 @@ final class AlertParser {
         if (has(re("\\b(?:cheque|chq|cheq)\\b"), text)) return "CHEQUE";
         if (has(re("prepaid card|gift card|meal card|pluxee|sodexo|forex card"), text)) return "PREPAID_CARD";
         if (isCreditCard) return "CREDIT_CARD";
-        if (has(re("\\bupi\\b|\\bvpa\\b|\\bbhim\\b|\\bsent rs[^#]*\\bref\\.? ?(?:no)?[ .:]*\\d{12}\\b"), text) || has(UPI_ID, text)) return "UPI";
+        if (has(re("\\bupi\\b|\\bvpa\\b|\\brrn\\b|\\bbhim\\b|\\bsent rs[^#]*\\bref\\.? ?(?:no)?[ .:]*\\d{12}\\b"), text) || has(UPI_ID, text)) return "UPI";
         if (has(re("\\bwallet\\b|amazon pay balance"), text)) return "WALLET";
         if (has(re("debit card|\\bcard\\b|\\bpos\\b"), text)) return "CARD";
-        if (has(re("(?:annual|maintenance|service|sms|processing|late|convenience|penal|non-maintenance)[^.]{0,20}(?:charge|fee)|\\bcharges\\b|\\bamb\\b"), text)) return "BANK_CHARGE";
+        if (has(re("(?:annual|maintenance|service|sms|processing|late|convenience|penal|non-maintenance)[^.]{0,20}(?:charge|fee)|\\bcharges\\b|\\bchrgs?\\b|\\bamb\\b"), text)) return "BANK_CHARGE";
         if (has(re("net ?banking|internet banking|\\binb\\b|bill ?desk"), text)) return "NET_BANKING";
         // Payment apps talk about UPI payments without saying so
         return "NOTIFICATION".equals(p.channel) && p.bank == null ? "UPI" : "BANK_TRANSFER";
@@ -277,6 +286,11 @@ final class AlertParser {
             p.ref = utr.group(1);
             return;
         }
+        Matcher from = FROM_REF.matcher(text);
+        if (from.find()) {
+            p.ref = from.group(1).toUpperCase(Locale.ROOT);
+            return;
+        }
         Matcher ref = REF.matcher(text);
         if (ref.find()) p.ref = ref.group(1).toUpperCase(Locale.ROOT);
     }
@@ -299,7 +313,7 @@ final class AlertParser {
     }
 
     private static String tidy(String name) {
-        String clean = name.replaceAll("(?i)^(?:vpa|m/s\\.?|mr\\.?|mrs\\.?|ms\\.?|upi[-/])\\s*", "").replaceAll("[\\s.*_/\\-]+$", "").replaceAll("\\s+", " ").trim();
+        String clean = name.replaceAll("(?i)^(?:vpa|payee|m/s\\.?|mr\\.?|mrs\\.?|ms\\.?|upi[-/])\\s*", "").replaceAll("[\\s.*_/\\-]+$", "").replaceAll("\\s+", " ").trim();
         // A UPI ID is kept on its own; its first half is still better than no name
         int at = clean.indexOf('@');
         if (at > 0) clean = clean.substring(0, at);

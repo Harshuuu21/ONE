@@ -53,6 +53,15 @@ public class AlertParserTest {
         assertEquals("rahul.s@okaxis", p.upiId);
     }
 
+    /** The examples on the "Try a test payment" card. */
+    @Test
+    public void examplesOnTheTrackingPage() {
+        check(sms("HDFCBK", "Sent Rs.249.00 From HDFC Bank A/C *4091 To SHARMA STORES On 25-Dec-26 Ref 634512346001 Not You? Call 18000000000"), "DEBIT", "UPI", 249, "SHARMA STORES");
+        check(sms("ICICIT", "INR 1,499.00 spent on ICICI Bank Card XX2203 on 25-Dec-26 at AMAZON. Avl Lmt: INR 48,501.00. Not you? Call 18000000000"), "DEBIT", "CREDIT_CARD", 1499, "AMAZON");
+        check(sms("HDFCBK", "INR 45,000.00 credited to your A/c No XX4091 on 25-Dec-26 through NEFT with UTR N634512346002 by ACME TECH"), "CREDIT", "NEFT", 45000, "ACME TECH");
+        skipped("482913 is your OTP for a payment of Rs.249.00 at SHARMA STORES. Do not share it with anyone.");
+    }
+
     @Test
     public void upiWithoutTheWord() {
         check(sms("HDFCBK", "Sent Rs.60.00 From HDFC Bank A/C *4091 To CHAI POINT On 24/12/26 Ref 634512345999 Not You? Call 18002586161"), "DEBIT", "UPI", 60, "CHAI POINT");
@@ -205,6 +214,56 @@ public class AlertParserTest {
         assertNull(sms("IDFCFB", "Your A/C XXXXXXX1234 is debited by INR 75.00 on 12/12/26 18:20. New Bal :INR 7,925.00. Call 180010888 for dispute").merchant);
         assertEquals("CHQ000123", sms("HDFCBK", "Dear Customer, your cheque 000123 for Rs 25,000.00 has been cleared from A/c XX4091 on 12-12-26.").ref);
         assertEquals("BANK_CHARGE", sms("HDFCBK", "Rs 200.00 has been debited from your a/c XX4091 on 12-12-26 towards IMPS charges.").method);
+    }
+
+    @Test
+    public void moreWordings() {
+        check(sms("CANBNK", "Rs.90.00 paid thru A/C XX1234 on 12-12-26 18:20:10 to MORE RETAIL, UPI Ref 634512345678. If not done, SMS BLOCKUPI to 9901771222.-Canara Bank"), "DEBIT", "UPI", 90, "MORE RETAIL");
+        assertEquals("UPI", sms("FEDBNK", "Rs 340.00 debited via UPI on 12-12-2026 18:20:10 to VPA shop@paytm.Ref No 634512345678.Small txns?Use UPI Lite!-Federal Bank").method);
+        assertEquals("MEDPLUS", sms("IOBCHN", "Your a/c no. XXXXX12 debited for payee MEDPLUS for Rs. 412.00 on 2026-12-12, Txn Ref no : 634512345678.If not you, report -IOB").merchant);
+        check(sms("IDFCFB", "Your A/c XX1234 debited by Rs. 1,499.00 on 12-Dec-26; DECATHLON credited. RRN 634512345678. Not you? Call 180010888"), "DEBIT", "UPI", 1499, "DECATHLON");
+        check(sms("YESBNK", "INR 875.00 spent on YES BANK Card X1234 @UPI_HALDIRAMS 12-12-2026 06:20:10 pm. Avl Lmt INR 45,000.00. SMS BLKCC 1234 to 9840909000"), "DEBIT", "CREDIT_CARD", 875, "HALDIRAMS");
+        check(sms("HDFCBK", "Spent Rs.1240.5 On HDFC Bank Card 4455 At ..DMART_ On 2026-12-12:18:20:10.Not You? To Block+Reissue Call 18002586161"), "DEBIT", "CARD", 1240.5, "DMART");
+        check(sms("ICICIT", "ICICI Bank Credit Card XX1007 debited for INR 599.00 on 12-Dec-26 for UPI-634512345678-SPOTIFY INDIA. To dispute call 18001080/SMS BLOCK 1007 to 9215676766"), "DEBIT", "CREDIT_CARD", 599, "SPOTIFY INDIA");
+        assertEquals("CASH_WITHDRAWAL", sms("AXISBK", "Debit INR 5,000.00 A/c no. XX8812 12-12-26 18:20:10 ATM-WDL/NFS/634512345678 Avl Bal INR 12,000.00 Not you? SMS BLOCKCARD to 919951860002 -Axis Bank").purpose);
+        assertEquals("CASH_DEPOSIT", sms("CENTBK", "Credit by Cash of Rs.5,000.00 in A/c XX1234 on 12-12-26. Clear Bal Rs.9,000.00 -Central Bank of India").purpose);
+        Payment declined = sms("HDFCBK", "Alert! Your transaction of Rs 2,499.00 at AMAZON on HDFC Bank Credit Card xx4455 is declined due to incorrect PIN.");
+        assertEquals("FAILED", declined.status);
+        assertEquals("AMAZON", declined.merchant);
+        assertEquals("Electricity bill", app("Electricity bill payment of ₹1,840 successful\nBESCOM").merchant);
+    }
+
+    @Test
+    public void punjabNationalBank() {
+        Payment p = sms("PNBSMS", "Ac XX1234 Credited with Rs.2580.00,16-12-2026 03:03:39 thru NEFT from YESAQ111111AE111/ACME Limited. Aval Bal 15934.24 CR Helpline 18001800/18002021-PNB");
+        check(p, "CREDIT", "NEFT", 2580, "ACME Limited");
+        assertEquals("YESAQ111111AE111", p.ref);
+        assertEquals("1234", p.accountHint);
+        assertEquals(15934.24, p.balance, 0.001);
+
+        p = sms("PNBSMS", "A/c X1234 credited for INR 7493.00 on 17-12-26 11:38:37 by Test Person thru UPI.AvlBal INR 27913.24(UPI:111111111111).-PNB");
+        check(p, "CREDIT", "UPI", 7493, "Test Person");
+        assertEquals("111111111111", p.ref);
+        assertEquals(27913.24, p.balance, 0.001);
+
+        p = sms("PNBSMS", "A/c X1234 debited INR 126.00 Dt 24-12-26 01:49:48 to BLINKIT thru UPI:111111111112.Bal INR 19039.24 Not u?Fwd this SMS to 9264092640 to block UPI.-PNB");
+        check(p, "DEBIT", "UPI", 126, "BLINKIT");
+        assertEquals("111111111112", p.ref);
+        assertEquals(19039.24, p.balance, 0.001);
+        assertEquals("Punjab National Bank", p.bank);
+
+        p = sms("PNBSMS", "Ac XX1234 Credited with Rs.45000.00,01-12-2026 10:03:39 thru IMPS from 111111111115/ACME LTD. Aval Bal 60934.24 CR-PNB");
+        check(p, "CREDIT", "IMPS", 45000, "ACME LTD");
+        assertEquals("111111111115", p.ref);
+        assertEquals("CASH_WITHDRAWAL", sms("PNBSMS", "Ac XX1234 Debited with Rs.2000.00,16-12-2026 13:03:39 thru ATM. Aval Bal 13934.24 CR-PNB").purpose);
+        assertEquals("BANK_CHARGE", sms("PNBSMS", "Ac XX1234 Debited with Rs.17.70,16-12-2026 11:03:39 thru SMS CHRG FOR:01-10-2026to31-12-2026. Aval Bal 17329.54 CR-PNB").method);
+    }
+
+    @Test
+    public void loanAdvertsAndFundNotesAreNotMoney() {
+        skipped("Congratulations! Rs 3,00,000 personal loan is credited to your account in 10 seconds. Click hdfc.bk/abc to claim");
+        skipped("Dear customer Rs.25000 is credited to your loan wallet. Complete KYC to withdraw");
+        skipped("Your SIP Purchase in Folio 12345/67 under Axis Bluechip Fund for Rs. 4,999.75 has been processed at NAV of 51.23 for 97.589 units.");
     }
 
     @Test
