@@ -127,6 +127,9 @@ export function LandingPage() {
           <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-foreground">
             Privacy
           </Link>
+          <Link href="/delete-account" className="inline-flex min-h-11 items-center hover:text-foreground">
+            Delete account
+          </Link>
         </div>
       </footer>
     </main>

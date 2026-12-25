@@ -1,6 +1,11 @@
 import type { LegalSection } from './components/legal-page'
 
-export const LEGAL_UPDATED = '24 December 2026'
+export const LEGAL_UPDATED = '25 December 2026'
+
+/** Google Play asks for a way to reach the people behind the app. Set it before a public launch. */
+const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL
+
+const CONTACT: LegalSection[] = SUPPORT_EMAIL ? [{ title: 'Contact', body: [`Write to ${SUPPORT_EMAIL}.`] }] : []
 
 /** Plain descriptions of what the app does. A lawyer should read both before a public launch. */
 export const TERMS: LegalSection[] = [
@@ -57,10 +62,33 @@ export const PRIVACY: LegalSection[] = [
   },
   {
     title: 'Who we share it with',
-    body: ['We do not sell your data or use it for ads. The website counts page visits without cookies; the app does not. Bank data is only fetched through an Account Aggregator after you approve it, and you can withdraw that in Settings.'],
+    body: ['We do not sell your data or use it for ads. We do not count visits or follow you around the web. Bank data is only fetched through an Account Aggregator after you approve it, and you can withdraw that in Settings.'],
   },
   {
     title: 'Your choices',
     body: ['You can correct your details, remove a phone, sign out everywhere and delete your account in Settings. Deleting your account erases your records for good.'],
   },
+  ...CONTACT,
+]
+
+export const DELETE_ACCOUNT: LegalSection[] = [
+  {
+    title: 'How to delete it',
+    body: [
+      'Log in to ONE in the app or on this website with your mobile number.',
+      'Open Settings, then Your details, and choose Delete account. Type DELETE to confirm.',
+    ],
+  },
+  {
+    title: 'What is erased',
+    body: [
+      'Your name, email and mobile number, payments, cash records, goals, trips, posts, replies and connected phones are erased straight away. This cannot be undone.',
+      'Copies in our backups are gone after about two weeks.',
+    ],
+  },
+  {
+    title: 'What stays',
+    body: ['A note that an account was deleted, and sign-in times without your name, number or address. They no longer lead back to you.'],
+  },
+  ...CONTACT,
 ]
