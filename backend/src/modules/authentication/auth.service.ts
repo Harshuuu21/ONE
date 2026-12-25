@@ -24,10 +24,12 @@ export const toAuthUser = (user: User) => ({
 export class AuthenticationService {
   static async requestOtp(rawMobile: string, ipAddress?: string, userAgent?: string) {
     const client = { ipAddress, userAgent };
+    // Always recorded in one form, so deleting an account finds every record of its number
+    const mobileNumber = OtpService.normalizeMobile(rawMobile);
     try {
-      const result = await OtpService.requestOtp(rawMobile);
+      const result = await OtpService.requestOtp(mobileNumber);
       await AuditService.logEvent({
-        mobileNumber: result.mobileNumber,
+        mobileNumber,
         event: 'OTP_REQUESTED',
         status: 'SUCCESS',
         ...client,
@@ -35,7 +37,7 @@ export class AuthenticationService {
       return result;
     } catch (error) {
       await AuditService.logEvent({
-        mobileNumber: rawMobile,
+        mobileNumber,
         event: 'OTP_REQUEST_FAILED',
         status: 'FAILURE',
         metadata: { error: (error as Error).message },

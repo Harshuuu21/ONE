@@ -46,8 +46,21 @@ async function syncBanksDaily(now = new Date()) {
   }
 }
 
+/** Removes what is no longer needed. Login records stay 180 days, so misuse can be looked into. */
+export async function clearOldRecords(now = new Date()) {
+  const before = (days: number) => new Date(now.getTime() - days * DAY_MS);
+  await prisma.otpVerification.deleteMany({ where: { expiresAt: { lt: before(1) } } });
+  await prisma.passkeyChallenge.deleteMany({ where: { expiresAt: { lt: before(1) } } });
+  await prisma.idempotencyRecord.deleteMany({ where: { createdAt: { lt: before(7) } } });
+  await prisma.userSession.deleteMany({
+    where: { OR: [{ expiresAt: { lt: before(30) } }, { isRevoked: true, updatedAt: { lt: before(30) } }] },
+  });
+  await prisma.authenticationAuditLog.deleteMany({ where: { createdAt: { lt: before(180) } } });
+}
+
 /** Runs the recurring jobs. Each one is safe to run twice, so a restart never does harm. */
 export async function runScheduledJobs() {
+  await clearOldRecords();
   await LendingService.processOverdue();
   await syncBanksDaily();
   await refreshDailySnapshots();

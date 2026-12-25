@@ -42,6 +42,13 @@ export class UserService {
     await prisma.$transaction(async (tx) => {
       await AuditTrail.record({ action: 'ACCOUNT_DELETED', resource: 'user', resourceId: userId }, tx);
       await tx.domainEvent.deleteMany({ where: { userId } });
+      await tx.idempotencyRecord.deleteMany({ where: { userId } });
+      await tx.passkeyChallenge.deleteMany({ where: { userId } });
+      const { mobileNumber } = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { mobileNumber: true } });
+      if (mobileNumber) {
+        await tx.otpVerification.deleteMany({ where: { mobileNumber } });
+        await tx.authenticationAuditLog.updateMany({ where: { mobileNumber }, data: { mobileNumber: null, ipAddress: null } });
+      }
       await tx.user.delete({ where: { id: userId } });
     });
     return { deleted: true };
