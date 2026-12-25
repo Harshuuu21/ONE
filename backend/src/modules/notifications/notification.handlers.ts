@@ -16,8 +16,8 @@ const MESSAGES: Partial<Record<EventType, Build>> = {
   'user.registered': () => ({
     category: 'FINANCE',
     title: 'Welcome to ONE',
-    body: 'Finish setup to link an account and get your first insights.',
-    link: '/setup',
+    body: 'Turn on automatic tracking to get your first insights.',
+    link: '/tracking',
   }),
   'bank.linked': ({ payload }) => ({
     category: 'FINANCE',
