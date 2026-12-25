@@ -1,16 +1,21 @@
 import { z } from 'zod';
+import { hasContactDetails } from './contact-details.js';
+
+const NO_CONTACTS = 'For everyone\'s safety, leave out phone numbers, UPI IDs, emails and links';
+const publicText = (min: number, max: number, message: string) =>
+  z.string().trim().min(min, message).max(max).refine((text) => !hasContactDetails(text), NO_CONTACTS);
 
 export const createPostSchema = z.object({
   body: z.object({
     topic: z.enum(['Mindset', 'Goals', 'Community', 'Trips', 'Debt']),
-    title: z.string().trim().min(4, 'Title must be at least 4 characters').max(140),
-    excerpt: z.string().trim().min(10, 'Story must be at least 10 characters').max(1500),
+    title: publicText(4, 140, 'Title must be at least 4 characters'),
+    excerpt: publicText(10, 1500, 'Story must be at least 10 characters'),
   }),
 });
 
 /** Used for replies to posts and to circle threads. */
 export const createReplySchema = z.object({
-  body: z.object({ content: z.string().trim().min(1, 'Reply cannot be empty').max(600) }),
+  body: z.object({ content: publicText(1, 600, 'Reply cannot be empty') }),
 });
 
 /** Topics people discuss in circles. ONE is about money, and share tips are left out on purpose. */
@@ -27,16 +32,16 @@ export const CIRCLE_TOPICS = [
 
 export const createCircleSchema = z.object({
   body: z.object({
-    name: z.string().trim().min(3, 'Circle name must be at least 3 characters').max(80),
+    name: publicText(3, 80, 'Circle name must be at least 3 characters'),
     topic: z.enum(CIRCLE_TOPICS),
-    description: z.string().trim().min(8, 'Description must be at least 8 characters').max(400),
+    description: publicText(8, 400, 'Description must be at least 8 characters'),
   }),
 });
 
 export const createCircleThreadSchema = z.object({
   body: z.object({
-    title: z.string().trim().min(3, 'Subject must be at least 3 characters').max(140),
-    content: z.string().trim().min(4, 'Message must be at least 4 characters').max(1500),
+    title: publicText(3, 140, 'Subject must be at least 3 characters'),
+    content: publicText(4, 1500, 'Message must be at least 4 characters'),
   }),
 });
 

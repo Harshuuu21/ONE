@@ -10,13 +10,13 @@ const EMPTY: Dimensions = {
 };
 
 const DIMENSION_NOTES: Record<Dimension, string> = {
-  contribution: 'Helping other members with useful posts',
-  reliability: 'Repaying on time and finishing goals',
+  contribution: 'Answering other members',
+  reliability: 'Reaching the goals you set',
   knowledge: 'Posts other members found helpful',
-  engagement: 'Taking part in discussions and groups',
-  collaboration: 'Replying and joining shared goals',
+  engagement: 'Starting discussions',
+  collaboration: 'Joining circles',
   leadership: 'Starting circles',
-  moderation: 'Helping keep the community safe',
+  moderation: 'Reporting posts that break the rules',
 };
 
 export class ReputationService {

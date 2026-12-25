@@ -23,6 +23,7 @@ export const CommunityController = {
     201
   ),
   deletePost: route((req) => DiscussionService.deletePost(me(req), param(req, 'id')), 'Post deleted'),
+  deleteReply: route((req) => DiscussionService.deleteReply(me(req), param(req, 'id')), 'Reply deleted'),
 
 
   listCircles: route(

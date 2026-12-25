@@ -189,6 +189,15 @@ export class DiscussionService {
     return { id: postId };
   }
 
+  /** Works for replies in the feed and inside circles. */
+  static async deleteReply(userId: string, replyId: string) {
+    const reply = await prisma.communityReply.findUnique({ where: { id: replyId }, select: { authorId: true } });
+    if (!reply) throw new NotFoundError('Reply not found');
+    if (reply.authorId !== userId) throw new ForbiddenError('You can only delete your own replies');
+    await prisma.communityReply.delete({ where: { id: replyId } });
+    return { id: replyId };
+  }
+
   // --- Circles -------------------------------------------------------------
 
   static async listCircles(viewerId: string, topic?: string, search?: string) {

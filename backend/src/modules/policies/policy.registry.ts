@@ -107,6 +107,21 @@ const lending = z.object({
   }),
 });
 
+const DEFAULT_POINTS = {
+  POST_CREATED: { dimension: 'engagement', points: 4 },
+  REPLY_CREATED: { dimension: 'contribution', points: 4 },
+  HELPFUL_VOTE_RECEIVED: { dimension: 'knowledge', points: 5 },
+  CIRCLE_CREATED: { dimension: 'leadership', points: 8 },
+  REPORT_UPHELD: { dimension: 'moderation', points: 5 },
+  CIRCLE_JOINED: { dimension: 'collaboration', points: 3 },
+  LOAN_BACKED: { dimension: 'contribution', points: 8 },
+  GOAL_COMPLETED: { dimension: 'reliability', points: 5 },
+  REPAID_ON_TIME: { dimension: 'reliability', points: 10 },
+  REPAID_LATE: { dimension: 'reliability', points: -10 },
+  LOAN_COMPLETED: { dimension: 'reliability', points: 15 },
+  LOAN_DEFAULTED: { dimension: 'reliability', points: -60 },
+};
+
 const reputation = z.object({
   baseline: z.number().min(0).max(1000),
   weights: z
@@ -121,7 +136,10 @@ const reputation = z.object({
     })
     .refine(weightsSumToOne, 'Reputation weights must add up to 1'),
   dailyCapPerDimension: positive.int(),
-  points: z.record(z.object({ dimension: z.string(), points: z.number().int() })),
+  /** A rule added after a policy was published keeps its default until a version sets it. */
+  points: z
+    .record(z.object({ dimension: z.string(), points: z.number().int() }))
+    .transform((own): Record<string, { dimension: string; points: number }> => ({ ...DEFAULT_POINTS, ...own })),
 });
 
 export const POLICY_DEFINITIONS = {
@@ -215,19 +233,7 @@ export const POLICY_DEFINITIONS = {
         moderation: 0.07,
       },
       dailyCapPerDimension: 20,
-      points: {
-        POST_CREATED: { dimension: 'engagement', points: 4 },
-        REPLY_CREATED: { dimension: 'collaboration', points: 4 },
-        HELPFUL_VOTE_RECEIVED: { dimension: 'knowledge', points: 5 },
-        CIRCLE_CREATED: { dimension: 'leadership', points: 8 },
-        CIRCLE_JOINED: { dimension: 'collaboration', points: 3 },
-        LOAN_BACKED: { dimension: 'contribution', points: 8 },
-        GOAL_COMPLETED: { dimension: 'reliability', points: 5 },
-        REPAID_ON_TIME: { dimension: 'reliability', points: 10 },
-        REPAID_LATE: { dimension: 'reliability', points: -10 },
-        LOAN_COMPLETED: { dimension: 'reliability', points: 15 },
-        LOAN_DEFAULTED: { dimension: 'reliability', points: -60 },
-      },
+      points: DEFAULT_POINTS,
     },
   },
 } satisfies Record<string, { schema: z.ZodTypeAny; defaults: unknown }>;

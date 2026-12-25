@@ -26,6 +26,7 @@ const AWARDS: Partial<Record<EventType, Award>> = {
   },
   'circle.created': { rule: 'CIRCLE_CREATED', dedupeKey: once('circle'), reason: (e) => `Started the circle ${e.payload.name}` },
   'circle.joined': { rule: 'CIRCLE_JOINED', dedupeKey: once('circle-join'), reason: (e) => `Joined the circle ${e.payload.name}` },
+  'report.upheld': { rule: 'REPORT_UPHELD', dedupeKey: once('report'), reason: () => 'Reported something that broke the rules' },
   'lending.backed': {
     rule: 'LOAN_BACKED',
     dedupeKey: (e) => `backed:${e.payload.contributionId}`,

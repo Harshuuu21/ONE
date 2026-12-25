@@ -1,4 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
+import { ENV } from '../config/env.js';
+import { AuthenticatedRequest } from '../shared/types/index.js';
 import { TooManyRequestsError } from '../shared/errors/index.js';
 
 const MAX_TRACKED_KEYS = 10_000;
@@ -13,6 +15,8 @@ export interface RateLimitOptions {
   max: number;
   message?: string;
   keyGenerator?: (req: Request) => string;
+  /** Asked on every request. True lets it through uncounted. */
+  skip?: () => boolean;
 }
 
 export function rateLimiter(options: RateLimitOptions) {
@@ -21,12 +25,14 @@ export function rateLimiter(options: RateLimitOptions) {
     max,
     message = 'Too many requests. Please try again later.',
     keyGenerator = (req: Request) => req.ip || req.socket.remoteAddress || 'unknown_ip',
+    skip = () => false,
   } = options;
 
   // Each limiter counts separately. Counts are per process; use a shared store when scaling out.
   const memoryStore = new Map<string, RateLimitStore>();
 
   return (req: Request, _res: Response, next: NextFunction) => {
+    if (skip()) return next();
     const key = keyGenerator(req);
     const now = Date.now();
     if (memoryStore.size > MAX_TRACKED_KEYS) {
@@ -49,11 +55,15 @@ export function rateLimiter(options: RateLimitOptions) {
   };
 }
 
+/** Everyone can see the test code, so there is nothing to guess and testers sign in as often as they like. */
+const usesTestCode = () => Boolean(ENV.TEST_LOGIN_CODE);
+
 // Pre-configured rate limiters for sensitive auth endpoints
 export const otpRequestLimiter = rateLimiter({
   windowMs: 5 * 60 * 1000, // 5 minutes
   max: 5,
-  message: 'Too many OTP requests from this address.',
+  message: 'Too many codes were asked for from this address.',
+  skip: usesTestCode,
   keyGenerator: (req) => `${req.ip}_${req.body?.mobileNumber || ''}`,
 });
 
@@ -61,14 +71,23 @@ export const otpVerifyLimiter = rateLimiter({
   windowMs: 5 * 60 * 1000, // 5 minutes
   max: 10,
   message: 'Too many verification attempts.',
+  skip: usesTestCode,
   keyGenerator: (req) => `${req.ip}_${req.body?.mobileNumber || ''}`,
 });
 
-
+// Indian mobile networks put many people behind one address, so this leaves room for them
 export const identifyLimiter = rateLimiter({
   windowMs: 5 * 60 * 1000,
-  max: 30,
+  max: 100,
   message: 'Too many sign-in attempts from this address.',
+});
+
+/** Stops one member from flooding the circles. Mount after requireAuth. */
+export const postingLimiter = rateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 20,
+  message: 'You are posting very quickly.',
+  keyGenerator: (req) => (req as AuthenticatedRequest).user!.id,
 });
 
 /** Broad ceiling for the whole API. */

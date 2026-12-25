@@ -1,5 +1,6 @@
 import { prisma } from '../../config/database.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../shared/errors/index.js';
+import { EventBus } from '../../shared/events/event-bus.js';
 import { displayName } from '../../shared/utils/display-name.js';
 import { AuditTrail } from '../audit/audit.service.js';
 import { PolicyService } from '../policies/policy.service.js';
@@ -119,13 +120,21 @@ export class SafetyService {
     const targetType = report.targetType as TargetType;
     const { targetId } = report;
     await this.setHidden(targetType, targetId, action === 'REMOVE');
-    await prisma.contentReport.updateMany({
-      where: { targetType, targetId, status: 'OPEN' },
-      data: {
-        status: action === 'REMOVE' ? 'REMOVED' : 'DISMISSED',
-        resolvedBy: moderatorId,
-        resolvedAt: new Date(),
-      },
+    const open = { targetType, targetId, status: 'OPEN' as const };
+    await EventBus.transaction(async (tx) => {
+      const reporters = await tx.contentReport.findMany({ where: open, select: { reporterId: true } });
+      await tx.contentReport.updateMany({
+        where: open,
+        data: {
+          status: action === 'REMOVE' ? 'REMOVED' : 'DISMISSED',
+          resolvedBy: moderatorId,
+          resolvedAt: new Date(),
+        },
+      });
+      if (action !== 'REMOVE') return;
+      for (const { reporterId } of reporters) {
+        await EventBus.publish(tx, { type: 'report.upheld', userId: reporterId, aggregateId: targetId, payload: { targetType } });
+      }
     });
     await AuditTrail.record({
       userId: moderatorId,
