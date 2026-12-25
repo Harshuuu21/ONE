@@ -7,7 +7,7 @@ import type { useTracking } from '../hooks/useTracking';
 
 /** The two things a member can allow on their phone. Either one is useful without the other. */
 export function PhoneAccess({ tracking }: { tracking: ReturnType<typeof useTracking> }) {
-  const { phone, busy, error, allowSms, allowNotifications } = tracking;
+  const { phone, busy, error, wasRefused, allowSms, allowNotifications } = tracking;
   if (!phone) return null;
 
   const sources: { title: string; note: string; icon: LucideIcon; isOn: boolean; allow: () => void }[] = [
@@ -52,6 +52,17 @@ export function PhoneAccess({ tracking }: { tracking: ReturnType<typeof useTrack
         ))}
       </div>
       <FormError message={error} />
+      {wasRefused && (
+        <div role="status" className="rounded-2xl bg-accent p-4 text-sm leading-relaxed text-accent-foreground">
+          <p className="font-medium">Did your phone say &ldquo;Restricted setting&rdquo;?</p>
+          <p className="mt-1">Android does that for apps that did not come from the Play Store. To allow it:</p>
+          <ol className="mt-1 list-decimal pl-5">
+            <li>Open your phone&rsquo;s Settings, then Apps, then ONE.</li>
+            <li>Tap the three dots at the top and choose &ldquo;Allow restricted settings&rdquo;.</li>
+            <li>Come back here and tap Allow again.</li>
+          </ol>
+        </div>
+      )}
       <p className="flex gap-2.5 px-1 text-xs leading-relaxed text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
         Messages are read on your phone and stay there. ONE sends only the amount, the shop, the time and how you paid.
