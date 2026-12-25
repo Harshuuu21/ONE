@@ -56,6 +56,14 @@ export function useTracking() {
       }),
     start: () => run(TrackingService.start),
     stop: () => run(TrackingService.stop),
+    /** Resolves to whether a payment was found in it, or null when it could not be tried. */
+    tryMessage: async (sender: string, text: string) => {
+      let wasFound: boolean | null = null;
+      await run(async () => {
+        ({ wasFound } = await OneNative.tryMessage({ sender, text }));
+      });
+      return wasFound;
+    },
     removePhone: (id: string) => run(async () => status.setData(await TrackingService.removePhone(id))),
   };
 }

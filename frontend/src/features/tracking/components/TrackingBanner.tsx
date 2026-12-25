@@ -19,7 +19,7 @@ export function TrackingBanner() {
     review > 0
       ? `${review} foreign ${review === 1 ? 'payment needs' : 'payments need'} a rupee amount`
       : isOffHere
-        ? 'Turn on automatic tracking'
+        ? 'Tracking is off on this phone. Tap to turn it on'
         : !hasPhone
           ? 'Get the Android app to track payments by themselves'
           : status.lastAlertAt

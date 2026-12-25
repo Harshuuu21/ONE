@@ -2,6 +2,7 @@
 
 import { Bell, Check, MessageSquareText, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { PRIMARY_BUTTON } from '@/components/ui/controls';
+import { FormError } from '@/components/ui/form-error';
 import type { useTracking } from '../hooks/useTracking';
 
 /** The two things a member can allow on their phone. Either one is useful without the other. */
@@ -50,7 +51,7 @@ export function PhoneAccess({ tracking }: { tracking: ReturnType<typeof useTrack
           </div>
         ))}
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <FormError message={error} />
       <p className="flex gap-2.5 px-1 text-xs leading-relaxed text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
         Messages are read on your phone and stay there. ONE sends only the amount, the shop, the time and how you paid.

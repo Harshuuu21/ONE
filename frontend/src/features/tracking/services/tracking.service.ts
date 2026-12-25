@@ -2,6 +2,8 @@ import { IS_MOBILE_APP, OneNative, type NativeTracking } from '@/lib/native';
 import { api, API_BASE } from '@/services/api';
 
 export interface TrackingStatus {
+  /** The server takes made-up payments, so tracking can be tried without a bank. */
+  isPractice: boolean;
   devices: { id: string; name: string; lastSeenAt: string | null; createdAt: string }[];
   lastAlertAt: string | null;
   thisMonth: { method: string; count: number }[];

@@ -104,7 +104,7 @@ export function ReportsScene() {
             : `You have ${currency(balanceNow)} today.`}
           {change !== null &&
             points.length > 1 &&
-            ` That is ${currency(Math.abs(change))} ${change >= 0 ? 'more' : 'less'} than in ${points[0].label}.`}
+            ` That is ${currency(Math.abs(change))} ${change >= 0 ? 'more' : 'less'} than ${points[0].label === 'Start' ? 'when tracking began' : `in ${points[0].label}`}.`}
         </p>
         {points.length > 1 && (
           <div className="mt-4">

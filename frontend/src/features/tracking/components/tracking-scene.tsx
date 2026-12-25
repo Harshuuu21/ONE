@@ -7,6 +7,7 @@ import { methodLabel } from '@/features/activity/labels';
 import { timeAgo } from '@/lib/utils/date';
 import { useTracking } from '../hooks/useTracking';
 import { PhoneAccess } from './PhoneAccess';
+import { TryTracking } from './TryTracking';
 
 const MISSED = [
   'Payments made on a phone or number that is not yours',
@@ -30,6 +31,7 @@ export function TrackingScene() {
               {phone.waiting} {phone.waiting === 1 ? 'payment is' : 'payments are'} waiting for an internet connection.
             </p>
           )}
+          {isWorking && status?.isPractice && <TryTracking tracking={tracking} />}
           {isWorking ? (
             <button type="button" onClick={tracking.stop} disabled={busy} className={`${SECONDARY_BUTTON} w-full sm:w-auto`}>
               Stop tracking on this phone
