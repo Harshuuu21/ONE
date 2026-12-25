@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { bootstrap } from './bootstrap.js';
 import { prisma } from './config/database.js';
@@ -14,7 +15,7 @@ async function start() {
   EventBus.start();
   startScheduler();
 
-  const server = createApp().listen(ENV.PORT, () => {
+  const server = createServer(createApp()).listen({ port: ENV.PORT, host: ENV.HOST }, () => {
     log.info(`Listening on http://localhost:${ENV.PORT}`, { mode: ENV.NODE_ENV, sandbox: ENV.SANDBOX_MODE });
   });
   server.on('error', (error) => {

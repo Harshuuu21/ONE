@@ -1,6 +1,9 @@
 node_modules
 dist
 .pgdata
+.live
+.backups
 .env
 .env.*
 *.log
+.pgdata.log

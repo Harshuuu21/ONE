@@ -3,7 +3,9 @@ dist
 .env
 *.log
 .pgdata
-.pgpass.tmp
+.live
+.pgdata.pw.tmp
+.pgdata.log
 
 # Local database backups
 .backups/
