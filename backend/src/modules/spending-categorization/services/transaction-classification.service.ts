@@ -5,6 +5,7 @@ import {
 } from '../types/index.js';
 import { MerchantNormalizationService } from './merchant-normalization.service.js';
 import { MerchantIdentificationService } from './merchant-identification.service.js';
+import { categoryFromWords } from '../rules/word-rules.js';
 import { ConfidenceScoringService } from './confidence-scoring.service.js';
 
 export class TransactionClassificationService {
@@ -131,22 +132,26 @@ export class TransactionClassificationService {
       });
     }
 
+    const wordCategory = categoryFromWords(extracted.normalizedMerchantName);
+
     // 6. Handle Zero Candidates (Unknown / Missing Merchant)
     if (candidateScores.length === 0) {
+      const category = wordCategory ?? 'MISCELLANEOUS';
+      const isKnown = wordCategory !== null;
       return {
         transactionId: input.transactionId,
         originalMerchantName: extracted.rawMerchantName,
         normalizedMerchantName: extracted.normalizedMerchantName,
-        predictedCategory: 'MISCELLANEOUS',
-        finalCategory: 'MISCELLANEOUS',
-        confidenceScore: 0,
+        predictedCategory: category,
+        finalCategory: category,
+        confidenceScore: isKnown ? 60 : 0,
         confidenceTier: 'LOW',
-        classificationMethod: 'FALLBACK_MISCELLANEOUS',
-        matchedRules: ['NO_RECOGNIZABLE_MERCHANT_SIGNALS'],
+        classificationMethod: isKnown ? 'NAME_MATCH' : 'FALLBACK_MISCELLANEOUS',
+        matchedRules: [isKnown ? 'PLAIN_WORD' : 'NO_RECOGNIZABLE_MERCHANT_SIGNALS'],
         availableEvidence: {
           verifiedIdentifierUsed: false,
           mccUsed: false,
-          nameMatchUsed: false,
+          nameMatchUsed: isKnown,
           historyMatchUsed: false,
           rawSignals: {},
           availableWeightsSum: 0,
@@ -174,7 +179,7 @@ export class TransactionClassificationService {
     );
 
     const finalCategory: SpendingCategory =
-      decision.assignedCategoryDecision === 'ACCEPT' ? topCandidate.category : 'MISCELLANEOUS';
+      decision.assignedCategoryDecision === 'ACCEPT' ? topCandidate.category : (wordCategory ?? 'MISCELLANEOUS');
 
     // 8. Determine Specific Classification Method for Provenance Tracking
     let method: ClassificationResult['classificationMethod'] = 'FALLBACK_MISCELLANEOUS';

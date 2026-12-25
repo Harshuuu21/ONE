@@ -163,6 +163,8 @@ console.log('6. Testing Unknown Merchant Fallback to MISCELLANEOUS...');
   assert.equal(resUnknown.finalCategory, 'MISCELLANEOUS');
   assert.equal(resUnknown.confidenceScore, 0);
   assert.equal(resUnknown.classificationMethod, 'FALLBACK_MISCELLANEOUS');
+  const rent = TransactionClassificationService.classify({ amount: 18000, merchantName: 'House Rent', isConfirmedPayment: true });
+  assert.equal(rent.finalCategory, 'RENT', 'a weak shop match must not hide a plain word');
   console.log('  ✓ Unknown merchant safely falls back to MISCELLANEOUS.');
 }
 
@@ -308,7 +310,7 @@ console.log('12. Testing Decision Thresholds (High, Moderate with/without corrob
 // ---------------------------------------------------------------------------
 console.log('13. Testing User-Confirmed Merchant History Learning...');
 {
-  const customMerchant = 'local tea vendor corner';
+  const customMerchant = 'sharma and sons corner';
 
   // Initially unclassified
   const resInitial = TransactionClassificationService.classify({

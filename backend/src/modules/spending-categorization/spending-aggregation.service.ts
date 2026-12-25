@@ -43,9 +43,7 @@ export class SpendingAggregationService {
     // 1. Filter transactions to strictly those within the date range and completed
     const periodTxs = transactions.filter((tx) => {
       const status = (tx.status || 'COMPLETED').toUpperCase();
-      if (status === 'FAILED' || status === 'PENDING' || status === 'REVERSED') {
-        return false;
-      }
+      if (status !== 'COMPLETED') return false;
       const txMs = new Date(tx.date).getTime();
       return txMs >= startMs && txMs <= endMs;
     });
