@@ -1,4 +1,3 @@
-import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono, Fraunces } from 'next/font/google'
 import { MobileBridge } from '@/components/layout/mobile-bridge'
@@ -73,7 +72,7 @@ export default function RootLayout({
           <AuthProvider>
             {children}
           </AuthProvider>
-          {IS_MOBILE_APP ? <MobileBridge /> : process.env.NODE_ENV === 'production' && <Analytics />}
+          {IS_MOBILE_APP && <MobileBridge />}
         </ThemeProvider>
       </body>
     </html>
