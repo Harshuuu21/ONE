@@ -49,6 +49,11 @@ public class OneNativePlugin extends Plugin {
         current = new WeakReference<>(this);
     }
 
+    @Override
+    protected void handleOnResume() {
+        Tracker.sendWaiting(getContext());
+    }
+
     static void notifySynced() {
         OneNativePlugin plugin = current.get();
         if (plugin != null) plugin.notifyListeners("synced", new JSObject());
@@ -176,6 +181,27 @@ public class OneNativePlugin extends Plugin {
     public void disableTracking(PluginCall call) {
         Tracker.disable(getContext());
         call.resolve(tracking());
+    }
+
+    /** Handles a made-up bank message exactly like one that just arrived. */
+    @PluginMethod
+    public void tryMessage(PluginCall call) {
+        String sender = call.getString("sender");
+        String text = call.getString("text");
+        if (sender == null || text == null || !Tracker.isEnabled(getContext())) {
+            call.reject("Turn on tracking first");
+            return;
+        }
+        Payment payment = AlertParser.parse("SMS", sender, text);
+        if (payment != null) {
+            payment.isTest = true;
+            payment.occurredAt = System.currentTimeMillis();
+            payment.eventId = PaymentQueue.eventId(sender, text, String.valueOf(payment.occurredAt));
+            Tracker.record(getContext(), payment);
+        }
+        JSObject result = new JSObject();
+        result.put("wasFound", payment != null);
+        call.resolve(result);
     }
 
     private JSObject tracking() {

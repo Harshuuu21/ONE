@@ -35,8 +35,9 @@ public class PaymentUploader extends Worker {
     }
 
     static void sendNow(Context context) {
-        // Added after a run that is already going, so a payment that arrives meanwhile is not left behind
-        WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.APPEND_OR_REPLACE, work(0));
+        // Takes the place of a run that waits after a failure, so a new payment is never held up by it.
+        // Cutting off a run that is sending is safe: the server recognises what it already has.
+        WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, work(0));
     }
 
     /** Starts the wait again on every call, so several taps on the widget are sent together. */
@@ -48,7 +49,7 @@ public class PaymentUploader extends Worker {
         return new OneTimeWorkRequest.Builder(PaymentUploader.class)
             .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .setBackoffCriteria(BackoffPolicy.LINEAR, 60, TimeUnit.SECONDS)
             .build();
     }
 

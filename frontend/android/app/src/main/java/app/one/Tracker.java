@@ -72,6 +72,11 @@ final class Tracker {
         PaymentUploader.sendNow(context);
     }
 
+    /** Opening the app sends what is still waiting at once. */
+    static void sendWaiting(Context context) {
+        if (isEnabled(context) && new PaymentQueue(context).size() > 0) PaymentUploader.sendNow(context);
+    }
+
     private static SharedPreferences prefs(Context context) {
         return context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
