@@ -27,6 +27,10 @@ export function headline(pace: ReturnType<typeof spendingPace>, picture: Financi
   const { changePercent } = pace;
   if (changePercent == null) return `You have spent ${inr(pace.current)} so far this month.`;
   if (Math.abs(changePercent) < 3) return 'Your spending matches this point last month.';
+  // Large percentages only say that last month was quiet, so the amounts are clearer
+  if (changePercent >= 100) {
+    return `You have spent ${inr(pace.current)} this month. At this point last month it was ${inr(pace.previous)}.`;
+  }
   return `You've spent ${Math.abs(changePercent)}% ${changePercent < 0 ? 'less' : 'more'} than at this point last month.`;
 }
 
@@ -69,5 +73,8 @@ export function balanceHistory(
     points.unshift({ label, value: round2(balance) });
     balance -= active[i].net;
   }
-  return [{ label: 'Start', value: round2(balance) }, ...points];
+  // A balance below zero means some money came in unseen, so the line starts after that point
+  const line = [{ label: 'Start', value: round2(balance) }, ...points];
+  const lastBelowZero = line.slice(0, -1).map((p) => p.value < 0).lastIndexOf(true);
+  return line.slice(lastBelowZero + 1);
 }
