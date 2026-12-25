@@ -68,7 +68,7 @@ export function emergencyFund({ picture, policy, policyVersion }: Context): Emer
   const monthlyFloor = picture.monthlyEssentials + picture.monthlyDebtPayments;
   const targetAmount = round2(monthlyFloor * targetMonths);
   const current = picture.availableBalance;
-  const shortfall = current == null ? null : round2(Math.max(0, targetAmount - current));
+  const shortfall = current == null || monthlyFloor === 0 ? null : round2(Math.max(0, targetAmount - current));
   const suggestedMonthly = round2(Math.max(0, picture.monthlySurplus) * policy.goal.safeShareOfSurplus);
   return {
     targetMonths,
@@ -78,7 +78,7 @@ export function emergencyFund({ picture, policy, policyVersion }: Context): Emer
     monthsCovered: picture.emergencyMonths,
     suggestedMonthly,
     monthsToTarget: shortfall != null && suggestedMonthly > 0 ? Math.ceil(shortfall / suggestedMonthly) : null,
-    reasoning: [
+    reasoning: monthlyFloor === 0 ? ['ONE has not seen essential costs such as rent, groceries or bills yet.'] : [
       `Essentials and loan payments come to ${inr(monthlyFloor)} a month.`,
       variable
         ? `Your income varies, so the target is ${targetMonths} months.`
@@ -111,11 +111,12 @@ export function safeToSpend(ctx: Context, input: { goalsMonthly: number }): Safe
   const amount = Math.max(0, Math.min(room, picture.availableBalance ?? room));
   return {
     ...base,
-    amount: round2(amount),
+    amount: Math.floor(amount),
     reasoning: [
       `Income averages ${inr(picture.monthlyIncome)} a month.`,
-      `Loan payments take ${inr(picture.monthlyDebtPayments)} and your goals ${inr(input.goalsMonthly)}.`,
-      `You have spent ${inr(picture.thisMonth.expenses)} this month, and about ${inr(essentialsLeft)} of essentials is still to come.`,
+      ...(picture.monthlyDebtPayments > 0 ? [`Loan payments take ${inr(picture.monthlyDebtPayments)}.`] : []),
+      ...(input.goalsMonthly > 0 ? [`Your goals take ${inr(input.goalsMonthly)}.`] : []),
+      `You have spent ${inr(picture.thisMonth.expenses)} this month${essentialsLeft > 0 ? `, and about ${inr(essentialsLeft)} of essentials is still to come` : ''}.`,
     ],
   };
 }

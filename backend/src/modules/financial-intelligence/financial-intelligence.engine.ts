@@ -20,7 +20,7 @@ import {
  */
 type Policy = PolicyConfig<'intelligence'>;
 
-const DAYS_PER_MONTH = 30.44;
+const DAYS_PER_MONTH = 30;
 const MIN_HEALTH_WEIGHT = 0.4;
 const UNSETTLED = new Set(['REFUNDED', 'REVERSED', 'FAILED', 'PENDING']);
 
@@ -68,7 +68,7 @@ export function variation(values: number[]): number | null {
 
 /** Totals per complete rolling 30-day block, newest first. */
 function rollingTotals(txs: TxInput[], type: TxInput['type'], now: Date, historyDays: number): number[] {
-  return Array.from({ length: Math.floor(historyDays / 30) }, (_, i) => {
+  return Array.from({ length: Math.floor(historyDays / DAYS_PER_MONTH) }, (_, i) => {
     const to = now.getTime() - i * 30 * DAY_MS;
     const block = txs.filter((t) => t.date.getTime() <= to && t.date.getTime() > to - 30 * DAY_MS);
     return total(block, type);
@@ -140,8 +140,8 @@ export function healthScore(input: HealthInput, policy: Policy['health']): Healt
       score: scale(input.emergencyMonths, 0, policy.targetEmergencyMonths),
       detail:
         input.emergencyMonths == null
-          ? 'Link an account to measure this'
-          : `${input.emergencyMonths.toFixed(1)} months of essentials; target ${policy.targetEmergencyMonths}`,
+          ? 'Needs your balance and your essential costs'
+          : `${input.emergencyMonths > 24 ? 'More than 24' : input.emergencyMonths.toFixed(1)} months of essentials; target ${policy.targetEmergencyMonths}`,
     },
     {
       key: 'debtToIncome',
@@ -206,14 +206,16 @@ export function buildPicture(input: PictureInput): FinancialPicture {
   // Older history means the whole window was observed, even if its first days had no transactions.
   const firstDate = all.reduce((min, t) => Math.min(min, t.date.getTime()), now.getTime());
   const historyDays = Math.ceil((now.getTime() - Math.max(firstDate, windowStart.getTime())) / DAY_MS);
-  // A short history counts as one full month, so a single salary is not multiplied up.
-  const perMonth = (amount: number) =>
-    round2((amount * DAYS_PER_MONTH) / Math.max(historyDays, DAYS_PER_MONTH));
+  // Only whole months are averaged: 35 days can hold two salaries, but that is not two salaries a month.
+  const months = Math.max(1, Math.floor(historyDays / DAYS_PER_MONTH));
+  const averagedFrom = now.getTime() - months * DAYS_PER_MONTH * DAY_MS;
+  const averaged = recent.filter((t) => t.date.getTime() > averagedFrom);
+  const perMonth = (amount: number) => round2(amount / months);
 
-  const monthlyIncome = perMonth(total(recent, 'INCOME'));
-  const monthlyExpenses = perMonth(total(recent, 'EXPENSE'));
+  const monthlyIncome = perMonth(total(averaged, 'INCOME'));
+  const monthlyExpenses = perMonth(total(averaged, 'EXPENSE'));
   const essentials = new Set(policy.essentialCategories);
-  const monthlyEssentials = perMonth(total(recent.filter((t) => essentials.has(t.category)), 'EXPENSE'));
+  const monthlyEssentials = perMonth(total(averaged.filter((t) => essentials.has(t.category)), 'EXPENSE'));
   const monthlyDebtPayments = sum(debts.map((d) => d.monthlyPayment));
   const monthlySurplus = round2(monthlyIncome - monthlyExpenses - monthlyDebtPayments);
   const hasIncome = monthlyIncome > 0;
