@@ -1,6 +1,6 @@
 import { z } from 'zod';
+import { isoDate } from '../../shared/utils/validation.js';
 
-const isoDate = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Enter a valid date');
 
 export const canAffordTripSchema = z.object({
   body: z.object({

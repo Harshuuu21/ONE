@@ -1,8 +1,8 @@
 import { z } from 'zod';
+import { isoDate } from '../../shared/utils/validation.js';
 import { spendingCategorySchema } from '../spending-categorization/validators/categorization.schema.js';
 
 const period = z.enum(['THIS_WEEK', 'THIS_MONTH', 'LAST_MONTH', 'LAST_3_MONTHS', 'THIS_YEAR', 'CUSTOM']);
-const isoDate = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Enter a valid date');
 
 const periodFields = {
   period: period.default('THIS_MONTH'),

@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { isoDate } from '../../shared/utils/validation.js';
 
 const amount = z.number().max(100_000_000);
-const isoDate = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Enter a valid date');
 const tier = z.enum(['BUDGET', 'COMFORT', 'PREMIUM']);
 const inOrder = (v: { startDate?: string; endDate?: string }) =>
   !v.startDate || !v.endDate || Date.parse(v.startDate) <= Date.parse(v.endDate);

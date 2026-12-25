@@ -1,6 +1,6 @@
 import { z } from 'zod';
+import { isoDate } from '../../shared/utils/validation.js';
 
-const isoDate = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Enter a valid date');
 const dataType = z.enum(['TRANSACTIONS', 'PROFILE', 'SUMMARY']);
 
 export const requestConsentSchema = z.object({

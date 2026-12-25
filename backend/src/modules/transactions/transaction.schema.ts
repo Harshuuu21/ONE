@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { isoDate } from '../../shared/utils/validation.js';
 import { PAYMENT_METHODS } from '../../shared/types/payment-methods.js';
 
-const isoDate = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Enter a valid date');
 const type = z.enum(['INCOME', 'EXPENSE', 'TRANSFER']);
 
 const fields = {

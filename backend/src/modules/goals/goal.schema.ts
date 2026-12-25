@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { isoDate } from '../../shared/utils/validation.js';
 
 const amount = z.number().max(1_000_000_000);
-const isoDate = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Enter a valid date');
 
 /** `target`, `saved` and `monthlyPace` are the names the web app uses for the same fields. */
 const fields = {
