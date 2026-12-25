@@ -4,10 +4,14 @@ import { detectIntent, extractAmount } from '../modules/assistant/assistant.engi
 import { balanceHistory, headline, spendingPace } from '../modules/dashboard/dashboard.engine.js';
 import { buildPicture } from '../modules/financial-intelligence/financial-intelligence.engine.js';
 import { TxInput } from '../modules/financial-intelligence/financial-intelligence.types.js';
+import { categoryFromWords } from '../modules/spending-categorization/rules/word-rules.js';
+import { SpendingAggregationService } from '../modules/spending-categorization/spending-aggregation.service.js';
 import { buildSchedule, canTransition } from '../modules/lending/lending.engine.js';
 import { canAffordTrip, canLendMoney, emergencyFund, safeToSpend } from '../modules/planning/planning.engine.js';
 import { POLICY_DEFINITIONS } from '../modules/policies/policy.registry.js';
 import { calculatePeriodDateRange } from '../modules/spending-analytics/utils/date-filter.utils.js';
+import { createGoalSchema } from '../modules/goals/goal.schema.js';
+import '../shared/utils/error-messages.js';
 
 const NOW = new Date('2026-06-16T06:30:00Z'); // Noon in India, half way through June
 
@@ -81,6 +85,45 @@ test('safe to spend falls with goals and never goes below zero', () => {
   assert.equal(safeToSpend(context({ liquidBalance: 300 }), { goalsMonthly: 0 }).amount, 300);
 });
 
+test('two salaries within 35 days are not read as a doubled income', () => {
+  const p = picture({
+    transactions: [
+      tx('INCOME', 60000, '2026-05-12T06:00:00Z', 'SALARY'),
+      tx('INCOME', 60000, '2026-06-11T06:00:00Z', 'SALARY'),
+    ],
+  });
+  assert.equal(p.monthlyIncome, 60000);
+});
+
+test('without essential costs there is no emergency target, rather than a finished one', () => {
+  const plan = emergencyFund(context({ transactions: [tx('INCOME', 60000, '2026-06-01T06:00:00Z', 'SALARY')] }));
+  assert.equal(plan.shortfall, null);
+});
+
+test('a refunded purchase is not counted as spending', () => {
+  const row = { id: '1', amount: 500, category: 'SHOPPING', type: 'EXPENSE', date: new Date() };
+  const total = (status: string) => SpendingAggregationService.aggregateDistribution([{ ...row, status }]).totalNetSpend;
+  assert.equal(total('COMPLETED'), 500);
+  assert.equal(total('REFUNDED'), 0);
+});
+
+test('plain words name the category when the shop is unknown', () => {
+  assert.equal(categoryFromWords('house rent'), 'RENT');
+  assert.equal(categoryFromWords('school fees'), 'EDUCATION');
+  assert.equal(categoryFromWords('nhai toll'), 'TRANSPORT');
+  assert.equal(categoryFromWords('current affairs'), null);
+  assert.equal(categoryFromWords('ramesh kumar'), null);
+});
+
+test('the assistant knows income, largest payments and what it must not advise on', () => {
+  assert.equal(detectIntent('What is my salary?'), 'INCOME');
+  assert.equal(detectIntent('biggest expense this month'), 'LARGEST');
+  assert.equal(detectIntent('should I buy Tata shares?'), 'ADVICE');
+  assert.equal(detectIntent('Which bank is best for a loan?'), 'ADVICE');
+  assert.equal(detectIntent('Can I afford ₹5,000?'), 'SAFE_TO_SPEND');
+  assert.equal(detectIntent('mera kharcha kitna hai'), 'SPENDING');
+});
+
 test('the emergency target covers six months of essentials on a steady income', () => {
   const plan = emergencyFund(context());
   assert.equal(plan.targetMonths, 6);
@@ -115,12 +158,15 @@ test('spending pace compares the same part of each month', () => {
   const pace = spendingPace(history, NOW);
   assert.equal(pace.changePercent, 0);
   assert.equal(headline(pace, picture()), 'Your spending matches this point last month.');
+  assert.match(headline({ current: 29000, previous: 1500, changePercent: 1833 }, picture()), /₹29,000 this month.*₹1,500/);
 });
 
 test('the balance line works backwards from today', () => {
   const month = (net: number) => ({ from: NOW, income: Math.max(0, net), expenses: Math.max(0, -net), net });
   const points = balanceHistory(1000, [month(0), month(500), month(-200)]);
   assert.deepEqual(points.map((p) => p.value), [700, 1200, 1000]);
+  // Income of 5000 with only 1000 left cannot be the whole story, so nothing below zero is drawn
+  assert.deepEqual(balanceHistory(1000, [month(5000), month(-200)]).map((p) => p.value), [1200, 1000]);
 });
 
 test('the assistant reads Indian amounts and questions', () => {
@@ -133,4 +179,17 @@ test('the assistant reads Indian amounts and questions', () => {
   assert.equal(detectIntent('How much can I safely spend on dining this weekend?'), 'SAFE_TO_SPEND');
   assert.equal(detectIntent('Summarize my financial trajectory over the last 6 months'), 'OVERVIEW');
   assert.equal(detectIntent('zzz'), 'HELP');
+});
+
+test('a refused value is explained in plain words', async () => {
+  const goal = { title: 'New phone', target: 30_000, saved: 0, monthly: 2_500 };
+  const messageFor = async (change: object) => {
+    const result = await createGoalSchema.safeParseAsync({ body: { ...goal, ...change } });
+    return result.error?.issues[0].message;
+  };
+  assert.equal(await messageFor({ target: 3_000_020_000 }), 'That number is too big. The most is 1,00,00,00,000');
+  assert.equal(await messageFor({ title: 'x'.repeat(200) }), 'That is too long. The most is 120 letters');
+  assert.equal(await messageFor({ target: 'abc' }), 'Enter a number');
+  assert.equal(await messageFor({ title: undefined }), 'Something is missing. Please fill in every box');
+  assert.equal(await messageFor({ title: '' }), 'Title is required');
 });

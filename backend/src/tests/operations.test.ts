@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { prisma } from '../config/database.js';
+import { clearOldRecords } from '../events/scheduler.js';
 import { EventBus } from '../shared/events/event-bus.js';
 import { Client, makeAdmin, settle, signUp, useApi } from './harness.js';
 
@@ -18,6 +19,14 @@ useApi(async () => {
 });
 
 const makeDue = () => prisma.eventDelivery.updateMany({ where: { status: 'PENDING' }, data: { nextAttemptAt: new Date(0) } });
+
+test('old login codes are cleared and current ones stay', async () => {
+  const code = (days: number) => ({ mobileNumber: '9000000001', otpHash: 'x', expiresAt: new Date(Date.now() + days * 86_400_000) });
+  await prisma.otpVerification.deleteMany({ where: { mobileNumber: '9000000001' } });
+  await prisma.otpVerification.createMany({ data: [code(-3), code(1)] });
+  await clearOldRecords();
+  assert.equal(await prisma.otpVerification.count({ where: { mobileNumber: '9000000001' } }), 1);
+});
 
 test('a failing handler is retried, parked after three attempts and can be replayed', async () => {
   const member = await signUp();

@@ -225,3 +225,15 @@ test('old and unrelated payments are never merged', () => {
   // A bank statement line is matched within a day and a half
   assert.deepEqual(decide({ ...seen, channel: 'BANK' }, [known], policy), { action: 'MERGE', id: 'a' });
 });
+
+test('a member whose phone is connected is not asked to link a bank', async () => {
+  const client = await signUp();
+  const suggested = async () => {
+    await settle();
+    return (await client.ok('GET', '/recommendations')).map((r: any) => r.type);
+  };
+  const { deviceId } = await client.ok('POST', '/capture/devices', { installId: 'install-suggestions', name: 'Phone' });
+  assert.ok(!(await suggested()).includes('LINK_ACCOUNT'));
+  await client.ok('DELETE', `/capture/devices/${deviceId}`);
+  assert.ok((await suggested()).includes('LINK_ACCOUNT'));
+});

@@ -74,11 +74,27 @@ test('admin endpoints need the admin role, which applies without a new login', a
 
 test('deleting an account removes its data and ends its session', async () => {
   const client = await signUp();
-  await client.ok('POST', '/goals', { title: 'Laptop', targetAmount: 50000 });
+  await client.ok('POST', '/goals', { title: 'Laptop', targetAmount: 50000 }, { 'Idempotency-Key': 'laptop-goal-1' });
+  const { mobileNumber } = await prisma.user.findUniqueOrThrow({ where: { id: client.userId } });
+  const digits = mobileNumber!.slice(3);
+  const signInRecords = (event?: string) =>
+    prisma.authenticationAuditLog.count({ where: { mobileNumber: { endsWith: digits }, event } });
+  // Asking for too many codes in an hour is refused, and the refusal is recorded too
+  await prisma.otpVerification.createMany({
+    data: Array.from({ length: 10 }, () => ({ mobileNumber: mobileNumber!, otpHash: 'used', isUsed: true, expiresAt: new Date() })),
+  });
+  await new Client().fails(429, 'POST', '/auth/otp/request', { mobileNumber: digits });
+  assert.ok((await signInRecords('OTP_REQUEST_FAILED')) > 0);
+  await prisma.passkeyChallenge.create({
+    data: { userId: client.userId, challenge: `left-${client.userId}`, type: 'REGISTRATION', expiresAt: new Date() },
+  });
   await client.fails(400, 'DELETE', '/users/profile', { confirm: 'yes' });
   await client.ok('DELETE', '/users/profile', { confirm: 'DELETE' });
   await client.fails(401, 'GET', '/users/profile');
   assert.equal(await prisma.goal.count({ where: { userId: client.userId } }), 0);
+  assert.equal(await prisma.idempotencyRecord.count({ where: { userId: client.userId } }), 0);
+  assert.equal(await prisma.passkeyChallenge.count({ where: { userId: client.userId } }), 0);
+  assert.equal(await signInRecords(), 0);
 });
 
 test('errors carry a correlation id and hide internals', async () => {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { prisma } from '../config/database.js';
+import { hasContactDetails } from '../modules/community/contact-details.js';
 import { makeAdmin, settle, signUp, useApi } from './harness.js';
 
 useApi();
@@ -12,7 +13,7 @@ test('posts, replies and helpful votes reach the author once', async () => {
     title: 'How I saved for a laptop',
     excerpt: 'I moved a small amount every Sunday evening.',
   });
-  await reader.ok('POST', `/community/posts/${post.id}/replies`, { content: 'This helped, thank you.' });
+  const { reply } = await reader.ok('POST', `/community/posts/${post.id}/replies`, { content: 'This helped, thank you.' });
   await reader.ok('POST', `/community/posts/${post.id}/helpful`);
   await settle();
   const before = await author.ok('GET', '/reputation');
@@ -26,6 +27,9 @@ test('posts, replies and helpful votes reach the author once', async () => {
   const { items } = await author.ok('GET', '/notifications');
   assert.equal(items.filter((n: any) => n.title === 'Reader R. replied to you').length, 1);
 
+  await author.fails(403, 'DELETE', `/community/replies/${reply.id}`);
+  await reader.ok('DELETE', `/community/replies/${reply.id}`);
+  await reader.fails(404, 'DELETE', `/community/replies/${reply.id}`);
   await reader.fails(403, 'DELETE', `/community/posts/${post.id}`);
   await author.ok('DELETE', `/community/posts/${post.id}`);
 });
@@ -66,6 +70,15 @@ test('blocking hides both people from each other', async () => {
   await one.fails(400, 'POST', `/community/blocks/${one.userId}`);
   await one.ok('DELETE', `/community/blocks/${two.userId}`);
   assert.equal(await sees(one), true);
+});
+
+test('contact details and links are refused, ordinary amounts are not', () => {
+  for (const text of ['Call 98765 43210', '+91-9876543210', 'pay rahul@okaxis', 'join t.me/fast', 'see www.x.in', 'cheap at loans.com']) {
+    assert.equal(hasContactDetails(text), true, text);
+  }
+  for (const text of ['I saved ₹9,87,654 in 2026', 'Rent is 18000.In June it rises', 'order 123456789012 was late', 'e.g. a SIP of 5000']) {
+    assert.equal(hasContactDetails(text), false, text);
+  }
 });
 
 test('three separate reports hide a post until a moderator decides', async () => {
