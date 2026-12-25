@@ -139,8 +139,8 @@ export function GoalsScene() {
         </p>
       )}
 
-      {loading && metrics.count === 0 ? (
-        <div className="h-56 animate-pulse rounded-3xl border border-border bg-card" />
+      {!goals.isLoaded ? (
+        loading && <div className="h-56 animate-pulse rounded-3xl border border-border bg-card" />
       ) : metrics.count === 0 ? (
         <div className="rounded-3xl border border-dashed border-border p-10 text-center">
           <p className="font-medium">No goals yet</p>

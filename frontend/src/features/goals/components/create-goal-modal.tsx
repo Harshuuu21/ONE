@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { chip, FIELD, LABEL, PRIMARY_BUTTON } from '@/components/ui/controls';
+import { FormError } from '@/components/ui/form-error';
 import { Sheet } from '@/components/ui/sheet';
 import { currency } from '@/lib/utils/currency';
 import { errorMessage } from '@/services/api';
@@ -145,7 +146,7 @@ function GoalForm({ onSubmit }: { onSubmit: CreateGoalModalProps['onSubmit'] }) 
           Put aside <strong>{currency(monthly)}</strong> a month to get there in {months} months.
         </p>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <FormError message={error} />
       <button disabled={saving || monthly === 0} className={`${PRIMARY_BUTTON} w-full`}>
         {saving ? 'Saving...' : 'Create goal'}
       </button>

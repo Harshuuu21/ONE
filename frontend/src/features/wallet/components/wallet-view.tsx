@@ -103,7 +103,9 @@ export function WalletView() {
             </button>
           )}
         </div>
-        {rows.length === 0 ? (
+        {rows.length === 0 && !seen.data ? (
+          seen.loading && <div className="h-40 animate-pulse rounded-3xl border border-border bg-card" />
+        ) : rows.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-border p-8 text-center">
             <Landmark className="mx-auto size-7 text-muted-foreground" />
             <p className="mt-3 font-medium">No balances yet</p>

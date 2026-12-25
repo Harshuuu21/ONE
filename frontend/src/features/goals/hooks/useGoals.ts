@@ -89,6 +89,7 @@ export function useGoals() {
     categoryFilter,
     setCategoryFilter,
     loading,
+    isLoaded: data !== null,
     error: actionError ?? loadError,
     actionLoading,
     metrics,

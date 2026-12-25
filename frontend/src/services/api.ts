@@ -23,6 +23,11 @@ export class ApiError extends Error {
   }
 }
 
+const UNREACHABLE = 'Cannot reach ONE right now. Check your connection and try again.';
+
+/** True when trying again later can help: no connection, or the server is down. */
+export const isTemporary = (error: unknown) => error instanceof ApiError && (error.status === 0 || error.status >= 500);
+
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 type Query = Record<string, string | number | boolean | null | undefined>;
 interface Options {
@@ -34,22 +39,29 @@ interface Options {
 /** Requests where a 401 is the answer itself, not an expired session. */
 const SIGN_IN_PATHS = /^\/auth\/(otp|identify|refresh|logout$|passkey\/login)/;
 
+/** A server that has not answered by then will not. */
+const TIMEOUT_MS = 30_000;
+
 let refreshing: Promise<boolean> | null = null;
 
-/** One refresh at a time: refresh tokens rotate, so parallel refreshes would end the session. */
+/**
+ * One refresh at a time: refresh tokens rotate, so parallel refreshes would end the session.
+ * False means the server refused. A server that is down throws, because the member is still signed in.
+ */
 function refreshSession(): Promise<boolean> {
   refreshing ??= fetch(`${API_BASE}/auth/refresh`, {
     method: 'POST',
     credentials: CREDENTIALS,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(refreshBody()),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   })
     .then(async (r) => {
-      if (!r.ok) return false;
+      if (r.status >= 400 && r.status < 500 && r.status !== 429) return false;
+      if (!r.ok) throw new Error(`Refresh failed with ${r.status}`);
       await startSession(((await r.json()) as { data: NativeSession }).data);
       return true;
     })
-    .catch(() => false)
     .finally(() => {
       refreshing = null;
     });
@@ -76,6 +88,7 @@ async function request<T>(method: Method, path: string, body?: unknown, options:
         ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
 
   let response: Response;
@@ -86,10 +99,12 @@ async function request<T>(method: Method, path: string, body?: unknown, options:
       if (response.status === 401) window.dispatchEvent(new Event(SESSION_ENDED));
     }
   } catch {
-    throw new ApiError('Cannot reach ONE right now. Check your connection and try again.', 0);
+    throw new ApiError(UNREACHABLE, 0);
   }
 
   const json = await response.json().catch(() => null);
+  // An answer that is not JSON comes from the web server while the API behind it restarts
+  if (!json && response.status >= 500) throw new ApiError(UNREACHABLE, 0);
   if (!response.ok || !json?.success) {
     const field = json?.errors?.[0]?.message;
     throw new ApiError(field || json?.message || 'Something went wrong. Please try again.', response.status, json?.details);

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { FIELD, LABEL, PRIMARY_BUTTON, chip } from '@/components/ui/controls';
+import { FormError } from '@/components/ui/form-error';
 import { Sheet } from '@/components/ui/sheet';
 import { currency } from '@/lib/utils/currency';
 import { errorMessage } from '@/services/api';
@@ -83,7 +84,7 @@ function PaceForm({ goal, onClose, onApplyPace }: GoalForecastModalProps & { goa
           .
         </p>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <FormError message={error} />
       <button disabled={saving || amount === goal.monthly} className={`${PRIMARY_BUTTON} w-full`}>
         {saving ? 'Saving...' : 'Save'}
       </button>
