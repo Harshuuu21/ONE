@@ -1,5 +1,7 @@
 # Putting the server online
 
+To use your own laptop instead, see [LAPTOP_SERVER.md](LAPTOP_SERVER.md).
+
 This puts ONE's server on [Render](https://render.com) and its database on [Neon](https://neon.com), both in Singapore. The app then works anywhere, not only next to your computer.
 
 It is for **private testing**. No SMS provider is connected, so only the numbers you invite can sign in, each with a code you give them. Sandbox mode stays off: it shows the sign-in code to anyone who asks, and the server refuses to start with it on a public address.
@@ -64,8 +66,24 @@ $env:DATABASE_URL = "your connection string"; npm --prefix backend run admin:gra
 - Neon's free database stops for the rest of the month if it uses up its monthly hours.
 - Render says not to use free servers for production. Move both to paid plans before a public launch.
 
+## Signing the app
+
+Google Play only accepts an app signed with your own key. Make it once, outside the project, and keep a copy somewhere safe. If you lose it, you may not be able to update the app.
+
+1. In Android Studio choose **Build**, then **Generate Signed App Bundle or APK**, then **Create new**.
+2. Create `frontend/android/keystore.properties` with these four lines. Git ignores this file.
+
+```
+storeFile=C:/path/to/your-key.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+3. Build with `./gradlew bundleRelease` in `frontend/android`.
+
 ## Before the public can use it
 
 - An SMS provider for sign-in codes. Indian rules need your sender name and message registered first (DLT).
 - A lawyer's view on keeping members' financial data in Singapore. Neither service lists a region in India.
-- Database backups, and a signed release of the app.
+- Database backups, and a [signed release](#signing-the-app) of the app.

@@ -1,6 +1,6 @@
 # Status
 
-Checked on 24 December 2026.
+Checked on 25 December 2026.
 
 - **Working**: used in a browser against the real backend, or covered by the automated tests.
 - **Sandbox**: works with simulated data and says so on screen. No outside provider is connected.
@@ -9,7 +9,7 @@ Checked on 24 December 2026.
 | Area | Status | Notes |
 | --- | --- | --- |
 | Mobile sign-in and sessions | Sandbox | No SMS is sent. The code is shown on screen, or on a public server each invited number has its own |
-| Passkeys | Not tested | Built on both sides, but needs a real device on `localhost:3000` |
+| Passkeys | Not tested | Built on both sides, but needs a real device |
 | Android app | Working | Tested on an Android 14 emulator. Android 15 and later, and real phones, are not tested yet |
 | Setup | Working | Name, age and terms; then tracking on Android |
 | Identity check | Hidden | Only used by lending, which is off |
@@ -23,14 +23,15 @@ Checked on 24 December 2026.
 | Recommendations | Working | Shown on the briefing |
 | Goals and forecast | Working | |
 | Trips | Working | Estimates come from a fixed list of destinations, not live prices |
-| Circles, feed, rules, reporting, blocking | Working | Reports are handled in the admin view |
-| Reputation | Working | Nothing awards moderation points yet |
+| Circles, feed, rules, reporting, blocking | Working | Reports are handled in the admin view. Phone numbers, UPI IDs, emails and links are refused in posts |
+| Reputation | Working | A report that a moderator upholds earns points |
 | Lending | On hold | Switched off with the `lending` feature flag. The sandbox cycle still passes its tests |
 | Loan disputes | API only | No button on screen yet |
 | AutoPay | Sandbox | No bank mandate is created |
 | Assistant | Working | Recognises set topics and answers from the engines. No language model is connected |
 | Search, notifications, preferences | Working | Notifications appear inside ONE. No push, SMS or email |
 | Event bus, replay, audit, feature flags, policies | Working | Admin API only, with no admin screen |
+| Server on this laptop | Working | Restarts itself after a crash, backs up daily, restore tested. Reachable from this computer only until a tunnel is set up. See [LAPTOP_SERVER.md](LAPTOP_SERVER.md) |
 | Hosting on Render and Neon | Rehearsed | Run in production mode on this computer with a new database. Not deployed yet. See [HOSTING.md](HOSTING.md) |
 | Docker Compose | Not tested | Docker was not available on the test machine |
 | Real SMS, KYC, Account Aggregator and payments | Not built | Each needs a provider contract and credentials |
@@ -47,7 +48,8 @@ Checked on 24 December 2026.
 
 - Google Play must approve reading messages. It needs a declaration form and a short video.
 - The terms and privacy pages are drafts and need a lawyer's review.
-- A server with https, an SMS provider, and a signing key for the app.
+- A server with https, an SMS provider, and a signing key for the app ([how to make one](HOSTING.md#signing-the-app)).
+- A support email in `NEXT_PUBLIC_SUPPORT_EMAIL`. Google Play also asks for the address of `/delete-account`.
 
 ## Differences from the original specification
 

@@ -14,7 +14,7 @@ Input: settled income and expenses from the last 90 days. Transfers, refunds, an
 
 | Figure | Formula |
 | --- | --- |
-| Monthly income or expenses | `total x 30.44 / max(days of history, 30.44)` |
+| Monthly income or expenses | `total of the last n x 30 days / n`, where n is the number of whole 30-day months of history (at least 1) |
 | Monthly essentials | The same, for rent, groceries, bills, medicine, insurance, transport, petrol and education |
 | Monthly surplus | `income - expenses - loan payments` |
 | Savings rate | `surplus / income` |
@@ -24,7 +24,7 @@ Input: settled income and expenses from the last 90 days. Transfers, refunds, an
 | Income or spending variation | Standard deviation / mean of complete 30-day blocks |
 | Confidence (0 to 100) | `60 x min(1, days / 60) + 25 x min(1, transactions / 30) + 15 if a balance is known` |
 
-Edge cases: less than a month of history counts as one month, so one salary is not multiplied up. Without income, the ratios are empty rather than zero. Variation needs at least two blocks.
+Edge cases: less than a month of history counts as one month, so one salary is not multiplied up. Part months are left out, so two salaries within 35 days are not read as a doubled income. Without any essential costs there is no emergency target. Without income, the ratios are empty rather than zero. Variation needs at least two blocks.
 
 ### Health score (0 to 100)
 

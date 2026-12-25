@@ -17,10 +17,12 @@ See [docs/STATUS.md](docs/STATUS.md) for what works today.
 - [x] Android app with automatic tracking, receipt scanning and a cash widget
 - [x] Circles as interest communities, with rules, reporting and blocking
 - [x] Shorter sign-up, new navigation and main screens
+- [x] A live server on the laptop, with restarts, backups and restore
 
 ## Next
 
-- [ ] Put the server online for private testing ([steps](docs/HOSTING.md))
+- [ ] Give the laptop server a public address ([steps](docs/LAPTOP_SERVER.md)), or host it ([steps](docs/HOSTING.md))
+- [ ] Make a signing key for the app
 - [ ] Try the Android app on real phones, with real bank messages and payment apps
 - [ ] Try passkeys on a real device
 - [ ] Try Docker Compose

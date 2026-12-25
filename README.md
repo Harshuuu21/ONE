@@ -144,7 +144,7 @@ To try tracking on an emulator, send it a bank message:
 adb emu sms send VM-HDFCBK "Rs.250.00 debited from a/c XX4091 on 24-12-26 to VPA shop@upi (UPI Ref No 634512345678)."
 ```
 
-To use a server on the internet instead, follow [docs/HOSTING.md](docs/HOSTING.md).
+To run a real server from your laptop, follow [docs/LAPTOP_SERVER.md](docs/LAPTOP_SERVER.md). For one on the internet, follow [docs/HOSTING.md](docs/HOSTING.md).
 
 ### Docker Compose
 
@@ -167,6 +167,7 @@ The tests use their own database (`one_db_test`) in the same private cluster.
 ## 📚 Documentation
 
 - [Status: what works, what is simulated, what is missing](docs/STATUS.md)
+- [Running it from your laptop](docs/LAPTOP_SERVER.md)
 - [Putting the server online](docs/HOSTING.md)
 - [API reference](docs/API.md)
 - [Algorithms and policies](docs/ALGORITHMS.md)

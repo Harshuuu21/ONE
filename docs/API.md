@@ -72,7 +72,7 @@ Only figures are accepted: amount, time, method, shop, reference and the last di
 | `GET /goals`, `POST /goals` **K**, `GET, PATCH, DELETE /goals/:id`, `POST /goals/:id/contribute` **K**, `POST /goals/regenerate` | Goals |
 | `GET /trips`, `/trips/suggestions`, `POST /trips` **K**, `PATCH, DELETE /trips/:id`, `POST /trips/:id/fund` **K**, `/trips/:id/expenses` **K** | Trips |
 | `GET /community/overview`, `/community/leaderboard` | Community home |
-| `/community/posts`, `/community/circles` | Posts and replies; circles with their threads |
+| `/community/posts`, `/community/circles`, `DELETE /community/replies/:id` | Posts and replies; circles with their threads |
 | `POST /community/rules/accept`, `/community/reports`, `GET /community/blocks`, `POST, DELETE /community/blocks/:userId` | Rules, reporting and blocking |
 | `GET /lending`, `/lending/summary`, `/lending/limit`, `/lending/:id`, `POST /lending` **K**, `POST /lending/:id/contribute` **K** | Sandbox lending |
 | `POST /lending/:id/accept`, `/repay`, `/dispute`, `DELETE /lending/:id` | Loan lifecycle. `repay` takes `idempotencyKey` in the body |
