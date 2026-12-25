@@ -18,24 +18,33 @@ export type Intent =
   | 'SPENDING'
   | 'BALANCE'
   | 'OVERVIEW'
+  | 'INCOME'
+  | 'LARGEST'
+  | 'ADVICE'
   | 'HELP';
 
 /** Checked in order, so specific questions win over general words such as "spend". */
 const PATTERNS: [Intent, RegExp][] = [
   ['LEND', /\b(lend|lending|back (a|this|someone)|community pool)\b/],
+  [
+    'ADVICE',
+    /\binvest in\b|\b(buy|sell)\b.*\b(shares?|stocks?|funds?|crypto|bitcoin|ipo|gold)\b|\b(best|which)\b.*\b(bank|loan|insurance|card|funds?|stocks?|shares?)\b.*\b(best|for|buy|take|get|should)\b/,
+  ],
+  ['LARGEST', /\b(biggest|largest|highest|most expensive)\b/],
   ['SUBSCRIPTIONS', /\b(subscriptions?|recurring|auto ?pay|memberships?)\b/],
   ['CASH', /\b(cash|atm)\b/],
   ['TRIP', /\b(trips?|travel|holiday|vacation|fly|flight)\b/],
   ['EMERGENCY_FUND', /\b(emergency|rainy day|safety net|buffer)\b/],
   ['GOAL', /\b(goals?|target|saving for|save for)\b/],
-  ['SAFE_TO_SPEND', /\b(safe(ly)?( to)? spend|can i (afford|spend|buy)|afford|how much can i)\b/],
+  ['SAFE_TO_SPEND', /\b(safe(ly)?( to)? spend|can i (afford|spend|buy)|afford|how much can i|kharch.* sakt[ai])\b/],
   ['DEBT', /\b(debts?|loans?|emis?|owe|borrow(ed)?|repay(ment)?s?)\b/],
   ['UPCOMING', /\b(upcoming|due|bills?|calendar|next payment)\b/],
   ['REPUTATION', /\b(reputation|trust score|my score)\b/],
   ['SUGGESTIONS', /\b(suggest|recommend|advice|advise|what should i|save more|improve|tips?)\b/],
-  ['SPENDING', /\b(spen(d|t|ding)|expenses?|categor(y|ies)|where.*money|cost)\b/],
-  ['BALANCE', /\b(balances?|accounts?|how much (money )?do i have|bank)\b/],
-  ['OVERVIEW', /\b(summar(y|ise|ize)|overview|trajectory|health|how am i doing|month|income|savings?)\b/],
+  ['INCOME', /\b(salary|income|earn(ed|ings?)?)\b/],
+  ['SPENDING', /\b(kharch[ae]?|spen(d|t|ding)|expenses?|categor(y|ies)|where.*money|cost)\b/],
+  ['BALANCE', /\b(balances?|accounts?|how much (money )?do i have|bank|paisa|paise)\b/],
+  ['OVERVIEW', /\b(summar(y|ise|ize)|overview|trajectory|health|how am i doing|month|savings?)\b/],
 ];
 
 export function detectIntent(text: string): Intent {

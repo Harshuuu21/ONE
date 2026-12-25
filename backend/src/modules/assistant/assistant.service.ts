@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database.js';
 import { formatDay, startOfMonth } from '../../shared/utils/dates.js';
 import { inr, num, sum } from '../../shared/utils/money.js';
-import { BankAccountsService } from '../bank-accounts/bank-accounts.service.js';
+import { AccountService } from '../accounts/account.service.js';
 import { DashboardService } from '../dashboard/dashboard.service.js';
 import { FeatureFlagService } from '../feature-flags/feature-flag.service.js';
 import { categoryLabel } from '../financial-intelligence/financial-intelligence.engine.js';
@@ -26,7 +26,10 @@ interface Answer {
 
 const HISTORY = 50;
 const HELP =
-  'I can explain your balance, spending, safe-to-spend amount, goals, trips, loans, subscriptions, cash, upcoming payments and emergency fund. Try "How much can I safely spend?" or "What did I spend on food last month?"';
+  'I can explain your balance, income, spending, safe-to-spend amount, goals, trips, loans, subscriptions, cash, upcoming payments and emergency fund. Try "How much can I safely spend?" or "What did I spend on food last month?"';
+
+const ADVICE =
+  'I do not recommend shares, funds, banks, loans or insurance. ONE is not a licensed adviser. I can tell you what you can afford, for example: "Can I afford ₹5,000?"';
 
 const VERDICT: Record<Decision, string> = {
   YES: 'Yes, that looks comfortable.',
@@ -106,6 +109,12 @@ export class AssistantService {
         return this.cash(userId);
       case 'BALANCE':
         return this.balance(userId);
+      case 'INCOME':
+        return this.income(userId);
+      case 'LARGEST':
+        return this.largest(userId, question);
+      case 'ADVICE':
+        return Promise.resolve({ text: ADVICE });
       case 'OVERVIEW':
         return this.overview(userId);
       case 'HELP':
@@ -190,12 +199,13 @@ export class AssistantService {
       FinancialIntelligenceService.getPicture(userId),
     ]);
     if (picture.dataSource === 'NONE' || plan.current == null) {
-      return { text: 'Link an account first, so I can see your balance and essential costs.' };
+      return { text: 'I do not know your balance yet. It appears once an alert from your bank mentions it.' };
     }
+    if (plan.shortfall == null) return { text: `${plan.reasoning.join(' ')} I need those to work out an emergency fund.`, context: { plan } };
     const status =
       plan.shortfall === 0
         ? 'Your emergency fund is complete.'
-        : `You are ${inr(plan.shortfall ?? 0)} short of it.${plan.monthsToTarget ? ` Saving ${inr(plan.suggestedMonthly)} a month gets there in about ${plan.monthsToTarget} months.` : ''}`;
+        : `You are ${inr(plan.shortfall)} short of it.${plan.monthsToTarget ? ` Saving ${inr(plan.suggestedMonthly)} a month gets there in about ${plan.monthsToTarget} months.` : ''}`;
     return {
       text: `${plan.reasoning.join(' ')} That makes the target ${inr(plan.targetAmount)}, and ${inr(plan.current)} is available now. ${status}`,
       context: { plan },
@@ -234,7 +244,7 @@ export class AssistantService {
   private static async reputation(userId: string): Promise<Answer> {
     const profile = await ReputationService.getProfile(userId);
     return {
-      text: `Your reputation is ${profile.score} out of ${profile.max}, "${profile.title}". Repaying on time, reaching goals and helping other members raise it.`,
+      text: `Your reputation is ${profile.score} out of ${profile.max}, "${profile.title}". Reaching goals and helping other members raise it.`,
       context: { score: profile.score },
     };
   }
@@ -319,16 +329,45 @@ export class AssistantService {
     };
   }
 
+  /** Balances come from linked banks and from bank alerts, so each one says how old it is. */
   private static async balance(userId: string): Promise<Answer> {
-    const { accounts, totalBalance } = await BankAccountsService.list(userId);
-    if (accounts.length === 0) return { text: 'No bank account is linked yet. You can link one under Wallet.' };
+    const accounts = (await AccountService.list(userId)).filter(
+      (a) => a.isConnected && (a.accountType === 'SAVINGS' || a.accountType === 'CHECKING')
+    );
+    if (accounts.length === 0) {
+      return { text: 'I do not know your balance yet. It appears once an alert from your bank mentions it.' };
+    }
+    const { picture } = await FinancialIntelligenceService.getPicture(userId);
+    const total = sum(accounts.map((a) => a.balance));
     return {
-      text: `${inr(totalBalance)} across ${accounts.length} account${accounts.length === 1 ? '' : 's'}:\n${accounts
-        .map((a) => `${a.bankName} ${a.accountNumberMasked.slice(-4)}: ${inr(a.balance)}`)
+      text: `${inr(total)} across ${accounts.length} account${accounts.length === 1 ? '' : 's'}:\n${accounts
+        .map((a) => `${a.bankName} ${a.accountNumberMasked.slice(-4)}: ${inr(a.balance)}${a.balanceAt ? `, as of ${formatDay(a.balanceAt)}` : ''}`)
         .join('\n')}`,
-      context: { totalBalance, accounts: accounts.map((a) => a.id) },
-      dataSource: accounts.some((a) => a.accountRefNumber?.startsWith('SANDBOX_')) ? 'DEMO' : 'LIVE',
+      context: { total, accounts: accounts.map((a) => a.id) },
+      dataSource: picture.dataSource,
     };
+  }
+
+  private static async income(userId: string): Promise<Answer> {
+    const { picture, transactions } = await FinancialIntelligenceService.getPicture(userId);
+    const latest = transactions
+      .filter((t) => t.type === 'INCOME' && t.status === 'COMPLETED')
+      .sort((a, b) => b.date.getTime() - a.date.getTime())
+      .slice(0, 3);
+    if (latest.length === 0) return { text: 'I have not seen any money come in yet.' };
+    return {
+      text: `About ${inr(picture.monthlyIncome)} comes in each month. Latest:\n${latest
+        .map((t) => `${formatDay(t.date)}: ${t.merchant ?? t.title}, ${inr(t.amount)}`)
+        .join('\n')}`,
+      context: { monthlyIncome: picture.monthlyIncome },
+      dataSource: picture.dataSource,
+    };
+  }
+
+  /** The largest payments in the period asked about, or this month. */
+  private static async largest(userId: string, question: string): Promise<Answer> {
+    const answer = await this.spendingAt(userId, extractPeriod(question, new Date()) ? question : `${question} this month`);
+    return answer ?? { text: 'I found no spending this month.' };
   }
 
   private static async overview(userId: string): Promise<Answer> {
