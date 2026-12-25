@@ -14,8 +14,9 @@ const STEPS = IS_MOBILE_APP ? (['about', 'tracking', 'ready'] as const) : (['abo
 /** Asks for the least ONE can work with: a name, an age check, and on Android the permission to find payments. */
 export function SetupFlow() {
   const router = useRouter()
-  const { refreshUser } = useAuthContext()
-  const [index, setIndex] = useState(0)
+  const { user, refreshUser } = useAuthContext()
+  // Someone who left halfway has already given their name and accepted the terms
+  const [index, setIndex] = useState(user?.termsAcceptedAt ? 1 : 0)
   const step = STEPS[index]
   const next = () => setIndex((i) => i + 1)
 
