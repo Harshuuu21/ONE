@@ -6,6 +6,7 @@
  *   npm run live -- invite <number>   let someone sign in, with a code of their own
  *   npm run live -- uninvite <number>
  *   npm run live -- practice <6 digits>|off   that code signs in every number, with sample data and test banks
+ *   npm run live -- wifi on|off   let phones on the same Wi-Fi in, only while practising
  *   npm run live -- address <https://...>   the public address people reach it at
  *   npm run live -- backup            save the database now (also done every day)
  *   npm run live -- restore <file>    bring a backup back
@@ -17,6 +18,7 @@
 import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import {
   cpSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
@@ -39,6 +41,8 @@ const PRACTICE_DB = 'one_practice';
 const TASK = 'ONE live server';
 const DAY_MS = 86_400_000;
 const BACKUPS_KEPT = 14;
+/** Offered at /one-preview.apk while the Wi-Fi is let in, so a phone can install the app without a cable. */
+const PREVIEW_APP = 'one-preview.apk';
 const LOG_LIMIT = 10 * 1024 * 1024;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -68,12 +72,18 @@ function ensureSettings() {
   });
 }
 
+/** This computer's own addresses on the networks it is connected to. */
+const wifiAddresses = () =>
+  Object.values(os.networkInterfaces()).flat()
+    .filter((a) => a.family === 'IPv4' && /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(a.address))
+    .map((a) => `http://${a.address}:${WEB_PORT}`);
+
 const isPublic = (url) => new URL(url).hostname !== 'localhost';
 
 const cluster = () => createCluster({ databaseUrl: readSettings().DATABASE_URL, dataDir: at('database'), extraDatabases: [PRACTICE_DB] });
 
 function serverEnv() {
-  const { PUBLIC_URL, PRACTICE_CODE = '', ...secrets } = readSettings();
+  const { PUBLIC_URL, PRACTICE_CODE = '', WIFI, ...secrets } = readSettings();
   const database = new URL(secrets.DATABASE_URL);
   if (PRACTICE_CODE) database.pathname = `/${PRACTICE_DB}`;
   return {
@@ -91,7 +101,7 @@ function serverEnv() {
     ORIGIN: PUBLIC_URL,
     RP_ID: new URL(PUBLIC_URL).hostname,
     // The addresses the Android app's own screens use
-    EXTRA_CLIENT_URLS: 'https://localhost,http://localhost',
+    EXTRA_CLIENT_URLS: ['https://localhost', 'http://localhost', ...(WIFI === 'on' ? wifiAddresses() : [])].join(','),
   };
 }
 
@@ -289,9 +299,13 @@ async function run() {
   }
 
   const api = keepRunning('server', ['dist/server.js'], { cwd: at('app', 'server'), env: serverEnv() }, note);
+  const isOnWifi = readSettings().WIFI === 'on';
+  const offered = at('app', 'web', 'public', PREVIEW_APP);
+  rmSync(offered, { force: true });
+  if (isOnWifi && existsSync(at(PREVIEW_APP))) cpSync(at(PREVIEW_APP), offered);
   const web = keepRunning('website', ['server.js'], {
     cwd: at('app', 'web'),
-    env: { ...process.env, NODE_ENV: 'production', PORT: String(WEB_PORT), HOSTNAME: '127.0.0.1' },
+    env: { ...process.env, NODE_ENV: 'production', PORT: String(WEB_PORT), HOSTNAME: isOnWifi ? '0.0.0.0' : '127.0.0.1' },
   }, note);
   note('Started');
 
@@ -358,8 +372,9 @@ async function status() {
   say(isRunning() ? ((await isHealthy()) ? 'Running and healthy' : 'Running but not answering') : 'Not running');
   say(`Address: ${readSettings().PUBLIC_URL}`);
   say(`Invited numbers: ${invited}`);
-  const { PRACTICE_CODE } = readSettings();
+  const { PRACTICE_CODE, WIFI } = readSettings();
   say(`Practice: ${PRACTICE_CODE ? `on, every number signs in with ${PRACTICE_CODE}` : 'off'}`);
+  say(`Phones on this Wi-Fi: ${WIFI === 'on' ? wifiAddresses().join(' or ') : 'not let in'}`);
   say(`Last backup: ${newest ? statSync(newest).mtime.toLocaleString() : 'none yet'}`);
   say(`Starts with Windows: ${hasTask() ? 'yes' : 'no'}`);
 }
@@ -416,8 +431,19 @@ async function setPractice(code) {
   if (code !== 'off' && isPublic(settings.PUBLIC_URL)) {
     throw new Error('Other people can reach this address, so practice stays off: its code would open every account');
   }
-  saveSettings({ ...settings, PRACTICE_CODE: code === 'off' ? '' : code });
+  // The Wi-Fi is only ever let in to made-up data
+  saveSettings({ ...settings, ...(code === 'off' ? { PRACTICE_CODE: '', WIFI: 'off' } : { PRACTICE_CODE: code }) });
   say(code === 'off' ? 'Practice is off. Only invited numbers can sign in' : `Practice is on. Every number signs in with ${code}`);
+  await restartIfRunning();
+}
+
+async function setWifi(choice) {
+  ensureSettings();
+  if (!['on', 'off'].includes(choice)) throw new Error('Say "wifi on" or "wifi off"');
+  const settings = readSettings();
+  if (choice === 'on' && !settings.PRACTICE_CODE) throw new Error('Turn on practice first. Messages on the Wi-Fi are not encrypted, so it is for made-up data only');
+  saveSettings({ ...settings, WIFI: choice });
+  say(choice === 'on' ? `Phones on this Wi-Fi can open ${wifiAddresses().join(' or ')}` : 'Only this computer can open it');
   await restartIfRunning();
 }
 
@@ -427,7 +453,7 @@ async function setAddress(address) {
   if (url.protocol !== 'https:' && isPublic(url)) throw new Error('A public address must start with https://');
   const settings = { ...readSettings(), PUBLIC_URL: url.origin };
   if (isPublic(url) && settings.PRACTICE_CODE) {
-    settings.PRACTICE_CODE = '';
+    Object.assign(settings, { PRACTICE_CODE: '', WIFI: 'off' });
     say('Practice is now off, because other people can reach this address');
   }
   saveSettings(settings);
@@ -450,6 +476,7 @@ const commands = {
   invite: () => changeInvites(value, true),
   uninvite: () => changeInvites(value, false),
   practice: () => setPractice(value),
+  wifi: () => setWifi(value),
   address: () => setAddress(value),
 };
 
