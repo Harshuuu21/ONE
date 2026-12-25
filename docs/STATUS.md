@@ -8,13 +8,13 @@ Checked on 25 December 2026.
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Mobile sign-in and sessions | Sandbox | No SMS is sent. The code is shown on screen, or on a public server each invited number has its own |
+| Mobile sign-in and sessions | Sandbox | No SMS is sent. In practice mode every number uses one fixed code. On a public server each invited number has its own |
 | Passkeys | Not tested | Built on both sides, but needs a real device |
-| Android app | Working | Tested on an Android 14 emulator. Android 15 and later, and real phones, are not tested yet |
+| Android app | Working | Tested on an Android 14 emulator and on one real phone with Android 17 |
 | Setup | Working | Name, age and terms; then tracking on Android |
 | Identity check | Hidden | Only used by lending, which is off |
 | Bank linking, consent, sync | Sandbox | Four invented banks. Setu and OneMoney are listed as unavailable |
-| Payments from bank messages | Working on emulator | UPI, cards, NEFT, RTGS, IMPS, cheques, ATM, AutoPay and more, tested with messages written to match bank wording. Needs trying with real ones |
+| Payments from bank messages | Working on emulator | UPI, cards, NEFT, RTGS, IMPS, cheques, ATM, AutoPay and more, tested with messages written to match bank wording. A made-up message can be tried inside the app in practice mode. Not yet seen a real message arrive |
 | Payments from app notifications | Partly tested | Tested through the Messages app. PhonePe, Google Pay and the others need a real phone |
 | Receipt scanning, cash widget, cash wallet | Working on emulator | Read on the phone. The photo is not uploaded |
 | Transactions and categories | Working | |
@@ -31,7 +31,7 @@ Checked on 25 December 2026.
 | Assistant | Working | Recognises set topics and answers from the engines. No language model is connected |
 | Search, notifications, preferences | Working | Notifications appear inside ONE. No push, SMS or email |
 | Event bus, replay, audit, feature flags, policies | Working | Admin API only, with no admin screen |
-| Server on this laptop | Working | Restarts itself after a crash, backs up daily, restore tested. Reachable from this computer only until a tunnel is set up. See [LAPTOP_SERVER.md](LAPTOP_SERVER.md) |
+| Server on this laptop | Working | Restarts itself after a crash, backs up daily, restore tested. Phones on the same Wi-Fi can use it in practice mode. Other places need a tunnel. See [LAPTOP_SERVER.md](LAPTOP_SERVER.md) |
 | Hosting on Render and Neon | Rehearsed | Run in production mode on this computer with a new database. Not deployed yet. See [HOSTING.md](HOSTING.md) |
 | Docker Compose | Not tested | Docker was not available on the test machine |
 | Real SMS, KYC, Account Aggregator and payments | Not built | Each needs a provider contract and credentials |
