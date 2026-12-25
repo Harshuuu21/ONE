@@ -132,6 +132,7 @@ final class PaymentQueue {
                 .put("accountHint", p.accountHint)
                 .put("bank", p.bank)
                 .put("balance", p.balance)
+                .put("isTest", p.isTest ? true : null)
                 .put("occurredAt", iso.format(new Date(p.occurredAt)))
                 .put(SEND_AFTER, p.sendAfter == 0 ? null : p.sendAfter);
         } catch (JSONException e) {

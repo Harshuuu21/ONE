@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { prisma } from '../config/database.js';
+import { ENV } from '../config/env.js';
 import { Client, makeAdmin, newMobile, signUp, useApi } from './harness.js';
 
 useApi();
@@ -108,4 +109,20 @@ test('errors carry a correlation id and hide internals', async () => {
 test('health checks report the database', async () => {
   assert.equal((await new Client().request('GET', '/health/live')).status, 200);
   assert.equal((await new Client().request('GET', '/health/ready')).body.checks.database, true);
+});
+
+test('a fixed practice code signs in any number, again and again', async () => {
+  const saved = { ...ENV };
+  Object.assign(ENV, { OTP_SANDBOX_CODE: '123456', OTP_COOLDOWN_SECONDS: 45 });
+  try {
+    const mobileNumber = newMobile();
+    for (let i = 0; i < 12; i++) {
+      const client = new Client();
+      const reply = await client.ok('POST', '/auth/otp/request', { mobileNumber });
+      assert.deepEqual([reply.devMockOtp, reply.cooldownSeconds], ['123456', 0]);
+      await client.ok('POST', '/auth/otp/verify', { mobileNumber, otp: '123456' });
+    }
+  } finally {
+    Object.assign(ENV, saved);
+  }
 });

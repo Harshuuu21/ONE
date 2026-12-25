@@ -143,11 +143,11 @@ function Frame({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-5 pb-32 pt-3 lg:pb-16 lg:pt-6">{children}</main>
+      <main className="mx-auto w-full max-w-5xl px-5 pb-32 pt-3 typing:pb-4 lg:pb-16 lg:pt-6">{children}</main>
 
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden [@media(orientation:portrait)_and_(max-height:480px)]:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl typing:hidden lg:hidden"
       >
         <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center">
           <PhoneTab item={PHONE_TABS[0]} pathname={pathname} />

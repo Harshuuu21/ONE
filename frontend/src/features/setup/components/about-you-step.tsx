@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { OneOrb } from '@/components/common/one-mark'
 import { FIELD, LABEL, PRIMARY_BUTTON } from '@/components/ui/controls'
+import { FormError } from '@/components/ui/form-error'
 import { useAuthContext } from '@/contexts/AuthProvider'
 import { AuthApi } from '@/features/authentication/services/authApi'
 import { errorMessage } from '@/services/api'
@@ -70,7 +71,7 @@ export function AboutYouStep({ onNext }: { onNext: () => void }) {
           .
         </span>
       </label>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <FormError message={error} />
       <button disabled={saving || !isAccepted || !name.trim()} className={`${PRIMARY_BUTTON} w-full`}>
         {saving ? 'Saving...' : 'Continue'}
       </button>

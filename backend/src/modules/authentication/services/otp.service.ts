@@ -11,7 +11,7 @@ export interface SendOtpResult {
   mobileNumber: string;
   expiresInSeconds: number;
   cooldownSeconds: number;
-  /** Returned only in sandbox mode or with a test code, where no SMS is sent. */
+  /** Returned only in sandbox mode, where no SMS is sent. */
   devMockOtp?: string;
   /** True in private testing, where the member already has a code of their own. */
   usesInviteCode?: boolean;
@@ -23,7 +23,6 @@ export class OtpService {
   }
 
   private static matches(otp: string, mobileNumber: string, otpHash: string): boolean {
-    if (ENV.SANDBOX_MODE && ENV.OTP_SANDBOX_CODE && otp === ENV.OTP_SANDBOX_CODE) return true;
     return crypto.timingSafeEqual(Buffer.from(this.hashOtp(otp, mobileNumber)), Buffer.from(otpHash));
   }
 
@@ -38,8 +37,8 @@ export class OtpService {
   static async requestOtp(rawMobile: string): Promise<SendOtpResult> {
     const mobileNumber = this.normalizeMobile(rawMobile);
     const inviteCode = ENV.SANDBOX_MODE ? undefined : ENV.INVITED_TESTERS.get(mobileNumber);
-    const testCode = ENV.SANDBOX_MODE || inviteCode ? '' : ENV.TEST_LOGIN_CODE;
-    if (!ENV.SANDBOX_MODE && !inviteCode && !testCode) {
+    const fixedCode = ENV.SANDBOX_MODE ? ENV.OTP_SANDBOX_CODE : '';
+    if (!ENV.SANDBOX_MODE && !inviteCode) {
       if (ENV.INVITED_TESTERS.size > 0) {
         throw new ForbiddenError('ONE is in private testing. This number has not been invited yet');
       }
@@ -48,8 +47,8 @@ export class OtpService {
       throw new ServiceUnavailableError('SMS verification is not available yet');
     }
 
-    // The test code is the same every time and shown on screen, so there is nothing to wait for
-    const cooldownSeconds = testCode ? 0 : ENV.OTP_COOLDOWN_SECONDS;
+    // A fixed code is shown on screen, so there is nothing to wait for
+    const cooldownSeconds = fixedCode ? 0 : ENV.OTP_COOLDOWN_SECONDS;
     const latest = await prisma.otpVerification.findFirst({
       where: { mobileNumber },
       orderBy: { createdAt: 'desc' },
@@ -65,11 +64,11 @@ export class OtpService {
     const lastHour = await prisma.otpVerification.count({
       where: { mobileNumber, createdAt: { gte: new Date(Date.now() - 3_600_000) } },
     });
-    if (!testCode && lastHour >= MAX_REQUESTS_PER_HOUR) {
+    if (!fixedCode && lastHour >= MAX_REQUESTS_PER_HOUR) {
       throw new TooManyRequestsError('Too many codes were asked for with this number. Please try again after 1 hour');
     }
 
-    const otp = inviteCode || testCode || crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
+    const otp = inviteCode || fixedCode || crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
     await prisma.$transaction([
       prisma.otpVerification.updateMany({ where: { mobileNumber, isUsed: false }, data: { isUsed: true } }),
       prisma.otpVerification.create({

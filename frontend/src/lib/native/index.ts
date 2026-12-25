@@ -40,6 +40,8 @@ interface OneNativePlugin {
   openNotificationAccess(): Promise<void>;
   enableTracking(input: { token: string; apiUrl: string }): Promise<NativeTracking>;
   disableTracking(): Promise<NativeTracking>;
+  /** Handles a made-up bank message like one that just arrived. */
+  tryMessage(input: { sender: string; text: string }): Promise<{ wasFound: boolean }>;
 
   /** Reads a photo on the phone. The photo is deleted afterwards and never leaves the phone. */
   readReceipt(input: { path: string }): Promise<ScannedReceipt>;

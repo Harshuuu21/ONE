@@ -55,15 +55,15 @@ export function rateLimiter(options: RateLimitOptions) {
   };
 }
 
-/** Everyone can see the test code, so there is nothing to guess and testers sign in as often as they like. */
-const usesTestCode = () => Boolean(ENV.TEST_LOGIN_CODE);
+/** The sandbox's fixed code is no secret, so there is nothing to guess and testers sign in as often as they like. */
+const usesFixedCode = () => ENV.SANDBOX_MODE && Boolean(ENV.OTP_SANDBOX_CODE);
 
 // Pre-configured rate limiters for sensitive auth endpoints
 export const otpRequestLimiter = rateLimiter({
   windowMs: 5 * 60 * 1000, // 5 minutes
   max: 5,
   message: 'Too many codes were asked for from this address.',
-  skip: usesTestCode,
+  skip: usesFixedCode,
   keyGenerator: (req) => `${req.ip}_${req.body?.mobileNumber || ''}`,
 });
 
@@ -71,7 +71,7 @@ export const otpVerifyLimiter = rateLimiter({
   windowMs: 5 * 60 * 1000, // 5 minutes
   max: 10,
   message: 'Too many verification attempts.',
-  skip: usesTestCode,
+  skip: usesFixedCode,
   keyGenerator: (req) => `${req.ip}_${req.body?.mobileNumber || ''}`,
 });
 

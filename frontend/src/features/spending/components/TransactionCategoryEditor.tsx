@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { chip, PRIMARY_BUTTON } from '@/components/ui/controls';
+import { FormError } from '@/components/ui/form-error';
 import { Sheet } from '@/components/ui/sheet';
 import { errorMessage } from '@/services/api';
 import { SpendingApi } from '../services/spendingApi';
@@ -102,7 +103,7 @@ function Editor({ transaction, onClose }: { transaction: EditableTransaction; on
           Always use this for {transaction.merchant}
         </label>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <FormError message={error} />
       <button
         type="button"
         onClick={save}

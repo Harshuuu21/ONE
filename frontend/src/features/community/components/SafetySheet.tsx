@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Ban } from 'lucide-react';
 import { FIELD, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ui/controls';
+import { FormError } from '@/components/ui/form-error';
 import { Sheet } from '@/components/ui/sheet';
 import { errorMessage } from '@/services/api';
 import type { CommunityState } from '../hooks/useCommunity';
@@ -98,7 +99,7 @@ function SafetyForm({
         maxLength={500}
         className={`${FIELD} resize-none`}
       />
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <FormError message={error} />
       <button
         type="button"
         disabled={!reason || saving}

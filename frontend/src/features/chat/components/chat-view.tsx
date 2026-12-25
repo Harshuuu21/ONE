@@ -46,6 +46,13 @@ export function ChatView() {
     if (messages.length > 1) endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [messages.length])
 
+  // The keyboard makes the page shorter, so the latest answer is brought back into view
+  useEffect(() => {
+    const showLatest = () => endRef.current?.scrollIntoView({ block: 'nearest' })
+    window.addEventListener('resize', showLatest)
+    return () => window.removeEventListener('resize', showLatest)
+  }, [])
+
   const handleSend = async (text: string) => {
     const content = text.trim()
     if (!content || isTyping) return
@@ -74,8 +81,10 @@ export function ChatView() {
   }
 
   return (
-    <div className="flex flex-col mx-auto h-[calc(100dvh-13rem)] max-w-3xl lg:h-[calc(100dvh-8rem)]">
-      <SceneHeader title="Ask ONE" subtitle="Questions about your own money. The answers come from your records, not guesses." />
+    <div className="flex flex-col mx-auto h-[calc(100dvh-13rem)] max-w-3xl typing:h-[calc(100dvh-5.5rem)] lg:h-[calc(100dvh-8rem)]">
+      <div className="typing:hidden">
+        <SceneHeader title="Ask ONE" subtitle="Questions about your own money. The answers come from your records, not guesses." />
+      </div>
 
       {/* Messages area */}
       <div className="flex-1 overflow-y-auto space-y-4 pr-2 pt-4">

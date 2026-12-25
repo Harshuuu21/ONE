@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { Tag, Trash2 } from 'lucide-react';
+import { ConfirmDelete } from '@/components/ui/confirm-delete';
 import { FIELD, LABEL, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ui/controls';
+import { FormError } from '@/components/ui/form-error';
 import { Sheet } from '@/components/ui/sheet';
 import { formatDate, formatTime } from '@/lib/utils/date';
 import { errorMessage } from '@/services/api';
@@ -53,6 +55,7 @@ function Details({
   const [rupees, setRupees] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const run = async (action: () => Promise<unknown>) => {
     setSaving(true);
@@ -119,24 +122,32 @@ function Details({
         </form>
       )}
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      <div className="flex flex-wrap gap-2">
-        {t.type === 'EXPENSE' && (
-          <button type="button" onClick={() => onEditCategory(t)} className={`${SECONDARY_BUTTON} flex-1`}>
-            <Tag className="size-4" /> Change category
-          </button>
-        )}
-        {REMOVABLE.includes(t.source) && !t.isDemo && (
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => run(() => ActivityService.remove(t.id))}
-            className={`${SECONDARY_BUTTON} flex-1 text-destructive`}
-          >
-            <Trash2 className="size-4" /> Delete
-          </button>
-        )}
-      </div>
+      <FormError message={error} />
+      {isDeleting ? (
+        <ConfirmDelete
+          question="Delete this entry for good?"
+          busy={saving}
+          onKeep={() => setIsDeleting(false)}
+          onDelete={() => run(() => ActivityService.remove(t.id))}
+        />
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {t.type === 'EXPENSE' && (
+            <button type="button" onClick={() => onEditCategory(t)} className={`${SECONDARY_BUTTON} flex-1`}>
+              <Tag className="size-4" /> Change category
+            </button>
+          )}
+          {REMOVABLE.includes(t.source) && !t.isDemo && (
+            <button
+              type="button"
+              onClick={() => setIsDeleting(true)}
+              className={`${SECONDARY_BUTTON} flex-1 text-destructive`}
+            >
+              <Trash2 className="size-4" /> Delete
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

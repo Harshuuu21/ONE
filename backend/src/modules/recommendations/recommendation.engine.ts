@@ -30,7 +30,8 @@ interface Input {
   emergency: EmergencyFundPlan;
   goals: GoalPace[];
   spikes: { category: string; extra: number }[];
-  hasLinkedAccount: boolean;
+  /** The way ONE could learn about this member's money, when it has none yet. */
+  missingSource: 'TRACKING' | 'BANK' | null;
 }
 
 const MINIMUM_CONFIDENCE = 30;
@@ -42,7 +43,20 @@ export function recommend(input: Input): RecommendationDraft[] {
   const add = (draft: Omit<RecommendationDraft, 'confidence'>) =>
     drafts.push({ ...draft, confidence: picture.confidence });
 
-  if (!input.hasLinkedAccount) {
+  if (input.missingSource === 'TRACKING') {
+    add({
+      type: 'TURN_ON_TRACKING',
+      title: 'Turn on automatic tracking',
+      body: 'ONE needs your income and spending to give advice that fits you.',
+      priority: picture.dataSource === 'NONE' ? 95 : 40,
+      impactAmount: null,
+      actionLabel: 'Turn on',
+      actionHref: '/tracking',
+      reasoning: ['No phone is sending payments to ONE.'],
+      dedupeKey: 'TURN_ON_TRACKING',
+    });
+  }
+  if (input.missingSource === 'BANK') {
     add({
       type: 'LINK_ACCOUNT',
       title: 'Link a bank account',

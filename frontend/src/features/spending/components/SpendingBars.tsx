@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { chip } from '@/components/ui/controls';
+import { FormError } from '@/components/ui/form-error';
 import { useResource } from '@/hooks/useResource';
 import { currency } from '@/lib/utils/currency';
 import { SpendingApi } from '../services/spendingApi';
@@ -36,7 +37,7 @@ export function SpendingBars({ limit, canChoosePeriod = false }: { limit?: numbe
           ))}
         </div>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <FormError message={error} />
       {!data && !error && <div className="h-40 animate-pulse rounded-2xl bg-secondary" />}
       {data && shown.length === 0 && (
         <p className="py-2 text-center text-sm text-muted-foreground">Nothing spent in this time.</p>

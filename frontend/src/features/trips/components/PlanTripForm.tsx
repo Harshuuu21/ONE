@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { FIELD, LABEL, PRIMARY_BUTTON } from '@/components/ui/controls'
+import { FormError } from '@/components/ui/form-error'
 import { errorMessage } from '@/services/api'
 import type { BudgetTier, TripPlan } from '../types'
 
@@ -79,7 +80,7 @@ export function PlanTripForm({
           <option value="PREMIUM">Premium</option>
         </select>
       </label>
-      {error && <p className="col-span-2 text-sm text-destructive">{error}</p>}
+      <FormError message={error} className="col-span-2" />
       <div className="col-span-2 pt-2">
         <button
           disabled={saving}

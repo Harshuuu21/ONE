@@ -1,6 +1,7 @@
 'use client';
 
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ui/controls';
+import { FormError } from '@/components/ui/form-error';
 import { Sheet } from '@/components/ui/sheet';
 import type { DiscoveredAccount } from '@/features/bank-accounts/types';
 import { CONSENT_TERMS } from '../constants';
@@ -62,7 +63,7 @@ export function ConsentReviewModal({
           </div>
         ))}
       </dl>
-      {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
+      <FormError message={error} className="mt-3" />
     </Sheet>
   );
 }

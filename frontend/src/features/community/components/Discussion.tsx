@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { Ellipsis, Heart, Send, Trash2 } from 'lucide-react';
+import { ConfirmDelete } from '@/components/ui/confirm-delete';
 import { FIELD } from '@/components/ui/controls';
+import { useAuth } from '@/hooks/useAuth';
 import { timeAgo } from '@/lib/utils/date';
 import type { CommunityPost, SafetyTarget } from '../types';
 import { MemberAvatar } from './MemberAvatar';
@@ -16,13 +18,17 @@ interface DiscussionProps {
   /** Resolves to whether the reply was posted, so an unsent one stays in the box. */
   onReply: (id: string, content: string) => Promise<boolean>;
   onDelete: (id: string) => void;
+  onDeleteReply: (id: string) => void;
   onSafety: (target: SafetyTarget) => void;
   actionLoading: string | null;
 }
 
 /** One post with its replies. Used for the feed and for discussions inside circles. */
-export function Discussion({ post, onHelpful, onReply, onDelete, onSafety, actionLoading }: DiscussionProps) {
+export function Discussion({ post, onHelpful, onReply, onDelete, onDeleteReply, onSafety, actionLoading }: DiscussionProps) {
+  const { user } = useAuth();
   const [draft, setDraft] = useState('');
+  /** The post or reply the member is about to delete. */
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const isReplying = actionLoading === `reply_${post.id}`;
 
   const send = async (event: React.FormEvent) => {
@@ -43,7 +49,7 @@ export function Discussion({ post, onHelpful, onReply, onDelete, onSafety, actio
           </p>
         </div>
         {post.isAuthor ? (
-          <button type="button" onClick={() => onDelete(post.id)} aria-label="Delete post" className={ICON_BUTTON}>
+          <button type="button" onClick={() => setDeletingId(post.id)} aria-label="Delete post" className={ICON_BUTTON}>
             <Trash2 className="size-4" />
           </button>
         ) : (
@@ -57,6 +63,17 @@ export function Discussion({ post, onHelpful, onReply, onDelete, onSafety, actio
           </button>
         )}
       </div>
+
+      {deletingId === post.id && (
+        <div className="mt-3">
+          <ConfirmDelete
+            question="Delete this post and its replies for good?"
+            busy={actionLoading === `delete_${post.id}`}
+            onKeep={() => setDeletingId(null)}
+            onDelete={() => onDelete(post.id)}
+          />
+        </div>
+      )}
 
       <h3 className="mt-3 font-serif text-lg font-medium leading-snug">{post.title}</h3>
       <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{post.content}</p>
@@ -74,7 +91,15 @@ export function Discussion({ post, onHelpful, onReply, onDelete, onSafety, actio
       </button>
 
       <div className="mt-4 space-y-3 border-t border-border pt-4">
-        {post.replyList.map((reply) => (
+        {post.replyList.map((reply) => deletingId === reply.id ? (
+          <ConfirmDelete
+            key={reply.id}
+            question="Delete your reply for good?"
+            busy={actionLoading === `delete_${reply.id}`}
+            onKeep={() => setDeletingId(null)}
+            onDelete={() => onDeleteReply(reply.id)}
+          />
+        ) : (
           <div key={reply.id} className="flex gap-2.5">
             <MemberAvatar name={reply.author} size={30} />
             <div className="min-w-0 flex-1 rounded-2xl bg-secondary/60 px-3.5 py-2.5">
@@ -84,14 +109,20 @@ export function Discussion({ post, onHelpful, onReply, onDelete, onSafety, actio
               </p>
               <p className="mt-0.5 text-sm leading-relaxed">{reply.content}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => onSafety({ type: 'REPLY', id: reply.id, author: { id: reply.authorId, name: reply.author } })}
-              aria-label={`Report or block ${reply.author}`}
-              className={ICON_BUTTON}
-            >
-              <Ellipsis className="size-4" />
-            </button>
+            {reply.authorId === user?.id ? (
+              <button type="button" onClick={() => setDeletingId(reply.id)} aria-label="Delete your reply" className={ICON_BUTTON}>
+                <Trash2 className="size-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onSafety({ type: 'REPLY', id: reply.id, author: { id: reply.authorId, name: reply.author } })}
+                aria-label={`Report or block ${reply.author}`}
+                className={ICON_BUTTON}
+              >
+                <Ellipsis className="size-4" />
+              </button>
+            )}
           </div>
         ))}
         <form onSubmit={send} className="flex items-center gap-2">

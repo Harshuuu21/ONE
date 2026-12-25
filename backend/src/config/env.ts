@@ -19,13 +19,6 @@ export function parseTesters(value: string | undefined): Map<string, string> {
   );
 }
 
-/** One sign-in code for every number, so nothing is spent on SMS while testing. */
-export function parseTestCode(value: string | undefined): string {
-  const code = (value || '').trim();
-  if (code && !/^\d{6}$/.test(code)) throw new Error('TEST_LOGIN_CODE must be 6 digits');
-  return code;
-}
-
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:3000';
 
@@ -49,8 +42,6 @@ export const ENV = {
   TRUST_PROXY_HOPS: parseInt(process.env.TRUST_PROXY_HOPS || '0', 10),
   /** Private testing: with no SMS provider, only these numbers can sign in, each with its own code. */
   INVITED_TESTERS: parseTesters(process.env.INVITED_TESTERS),
-  /** Lets any number sign in with this code and shows it on screen. Refused on a public server. */
-  TEST_LOGIN_CODE: parseTestCode(process.env.TEST_LOGIN_CODE),
   DATABASE_URL: process.env.DATABASE_URL || '',
   LOG_LEVEL: process.env.LOG_LEVEL || 'info',
   JWT_SECRET: process.env.JWT_SECRET || DEFAULT_JWT_SECRET,
@@ -64,7 +55,7 @@ export const ENV = {
   ORIGIN: process.env.ORIGIN || CLIENT_URL,
 
   // One-time passwords
-  /** Fixed OTP accepted in sandbox mode only. Empty disables it. */
+  /** Sandbox mode only: the same code for every number, every time. Empty makes a new one each time. */
   OTP_SANDBOX_CODE: process.env.OTP_SANDBOX_CODE || '',
   OTP_EXPIRES_MINUTES: parseInt(process.env.OTP_EXPIRES_MINUTES || '5', 10),
   OTP_MAX_ATTEMPTS: parseInt(process.env.OTP_MAX_ATTEMPTS || '3', 10),
@@ -78,10 +69,9 @@ export function assertProductionConfig() {
   if (ENV.JWT_SECRET === DEFAULT_JWT_SECRET || ENV.JWT_REFRESH_SECRET === DEFAULT_REFRESH_SECRET) {
     throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must be set to private values in production');
   }
-  // Both of these tell the sign-in code to whoever asks, so anyone could open any account
-  if (!/^http:\/\/localhost(:\d+)?$/.test(ENV.CLIENT_URL)) {
-    if (ENV.SANDBOX_MODE) throw new Error('SANDBOX_MODE must be off on a public server');
-    if (ENV.TEST_LOGIN_CODE) throw new Error('TEST_LOGIN_CODE must be empty on a public server');
+  // Sandbox mode returns the sign-in code to whoever asks, so anyone could open any account
+  if (ENV.SANDBOX_MODE && !/^http:\/\/localhost(:\d+)?$/.test(ENV.CLIENT_URL)) {
+    throw new Error('SANDBOX_MODE must be off on a public server');
   }
 }
 

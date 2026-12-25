@@ -16,6 +16,8 @@ final class Payment {
     String accountHint;
     String bank;
     Double balance;
+    /** Made up by the member to see how tracking works. The server labels it and only takes it in practice mode. */
+    boolean isTest;
     long occurredAt;
     String eventId;
     /** Kept on the phone until this moment, so a wrong tap on the widget can still be undone. */

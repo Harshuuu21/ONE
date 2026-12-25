@@ -16,8 +16,8 @@ export function useCommunity() {
   const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
   const [isCreateCircleOpen, setIsCreateCircleOpen] = useState(false);
   const [safetyTarget, setSafetyTarget] = useState<SafetyTarget | null>(null);
-  /** What to do once the rules are accepted. The rules sheet is open while this is set. */
-  const [afterRules, setAfterRules] = useState<(() => void) | null>(null);
+  /** What waits for the rules to be accepted. The rules sheet is open while this is set. */
+  const [waiting, setWaiting] = useState<{ go: () => void; cancel?: () => void } | null>(null);
 
   /** Saves, then shows what the server now holds. Errors are thrown to the form that called it. */
   const save = async <T,>(label: string, action: () => Promise<T>): Promise<T> => {
@@ -45,19 +45,24 @@ export function useCommunity() {
   /** Anything other members can read needs the community rules first. */
   const withRules = (action: () => void) => {
     if (overview?.rulesAccepted) action();
-    else setAfterRules(() => action);
+    else setWaiting({ go: action });
   };
   const write = (label: string, action: () => Promise<unknown>): Promise<boolean> => {
     if (overview?.rulesAccepted) return run(label, action);
-    // The text stays in the box, so it can be sent once the rules are accepted
-    setAfterRules(() => () => undefined);
-    return Promise.resolve(false);
+    // Sent as soon as the rules are accepted. If they are not, the text stays in the box
+    return new Promise((resolve) =>
+      setWaiting({ go: () => void run(label, action).then(resolve), cancel: () => resolve(false) })
+    );
   };
 
   const acceptRules = async () => {
     if (!(await run('rules', SafetyService.acceptRules))) return;
-    afterRules?.();
-    setAfterRules(null);
+    waiting?.go();
+    setWaiting(null);
+  };
+  const closeRules = () => {
+    waiting?.cancel?.();
+    setWaiting(null);
   };
 
   return {
@@ -83,6 +88,7 @@ export function useCommunity() {
     toggleHelpful: (id: string) => run(`helpful_${id}`, () => CommunityService.toggleHelpful(id)),
     addReply: (id: string, content: string) => write(`reply_${id}`, () => CommunityService.addReply(id, content)),
     deletePost: (id: string) => run(`delete_${id}`, () => CommunityService.deletePost(id)),
+    deleteReply: (id: string) => run(`delete_${id}`, () => CommunityService.deleteReply(id)),
 
     selectedCircle: overview?.circles.find((c) => c.id === selectedCircleId) ?? null,
     selectCircle: setSelectedCircleId,
@@ -104,8 +110,8 @@ export function useCommunity() {
     deleteThread: (circleId: string, threadId: string) =>
       run(`delete_${threadId}`, () => CommunityService.deleteThread(circleId, threadId)),
 
-    isRulesOpen: afterRules !== null,
-    closeRules: () => setAfterRules(null),
+    isRulesOpen: waiting !== null,
+    closeRules,
     acceptRules,
     safetyTarget,
     setSafetyTarget,

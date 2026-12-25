@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database.js';
+import { ENV } from '../../config/env.js';
 import { EventBus } from '../../shared/events/event-bus.js';
-import { NotFoundError, UnauthorizedError } from '../../shared/errors/index.js';
+import { BadRequestError, NotFoundError, UnauthorizedError } from '../../shared/errors/index.js';
 import { DAY_MS, startOfMonth } from '../../shared/utils/dates.js';
 import { PolicyConfig } from '../policies/policy.registry.js';
 import { PolicyService } from '../policies/policy.service.js';
@@ -24,17 +25,20 @@ export class CaptureService {
   static async registerDevice(userId: string, { installId, name }: RegisterDeviceInput) {
     const token = `cap_${crypto.randomBytes(32).toString('hex')}`;
     const state = { name, tokenHash: hash(token), revokedAt: null };
-    const { id } = await prisma.captureDevice.upsert({
-      where: { userId_installId: { userId, installId } },
-      create: { userId, installId, ...state },
-      update: state,
+    return prisma.$transaction(async (tx) => {
+      const { id } = await tx.captureDevice.upsert({
+        where: { userId_installId: { userId, installId } },
+        create: { userId, installId, ...state },
+        update: state,
+      });
+      // A phone reports for one member at a time
+      await tx.captureDevice.updateMany({
+        where: { installId, userId: { not: userId }, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await EventBus.publish(tx, { type: 'phones.changed', userId });
+      return { deviceId: id, token };
     });
-    // A phone reports for one member at a time
-    await prisma.captureDevice.updateMany({
-      where: { installId, userId: { not: userId }, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-    return { deviceId: id, token };
   }
 
   static async authenticate(token: string) {
@@ -46,16 +50,22 @@ export class CaptureService {
 
   /** `id` is the device's id, or the install id when a phone disconnects itself. */
   static async revokeDevice(userId: string, id: string) {
-    const { count } = await prisma.captureDevice.updateMany({
-      where: { OR: [{ id }, { installId: id }], userId, revokedAt: null },
-      data: { revokedAt: new Date() },
+    await prisma.$transaction(async (tx) => {
+      const { count } = await tx.captureDevice.updateMany({
+        where: { OR: [{ id }, { installId: id }], userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (count === 0) throw new NotFoundError('Phone not found');
+      await EventBus.publish(tx, { type: 'phones.changed', userId });
     });
-    if (count === 0) throw new NotFoundError('Phone not found');
     return this.status(userId);
   }
 
   static async revokeAllDevices(userId: string) {
-    await prisma.captureDevice.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+    await prisma.$transaction(async (tx) => {
+      await tx.captureDevice.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      await EventBus.publish(tx, { type: 'phones.changed', userId });
+    });
   }
 
   /** What automatic tracking is doing for this member. */
@@ -80,6 +90,7 @@ export class CaptureService {
       }),
     ]);
     return {
+      isPractice: ENV.SANDBOX_MODE,
       devices,
       lastAlertAt: last?.createdAt ?? null,
       thisMonth: byMethod.map((m) => ({ method: m.paymentMethod ?? 'OTHER', count: m._count._all })),
@@ -90,6 +101,7 @@ export class CaptureService {
   // --- Payments --------------------------------------------------------------
 
   static async ingest(userId: string, payments: CapturedPayment[]) {
+    if (!ENV.SANDBOX_MODE && payments.some((p) => p.isTest)) throw new BadRequestError('Test payments are only taken in practice mode');
     const { config } = await PolicyService.get('capture');
     const ordered = [...payments].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
     const results: { eventId: string; outcome: Outcome; transactionId: string | null }[] = [];
@@ -167,7 +179,7 @@ export class CaptureService {
           occurredAt,
         },
       });
-      if (outcome !== 'IGNORED') await this.updateBalance(tx, userId, p, transactionId);
+      if (outcome !== 'IGNORED' && !p.isTest) await this.updateBalance(tx, userId, p, transactionId);
       if (outcome === 'CREATED' && isForeign(p)) {
         await EventBus.publish(tx, {
           type: 'payment.needs-review',
@@ -180,7 +192,7 @@ export class CaptureService {
     });
   }
 
-  /** Recorded payments of the same size. Demo rows never mix with real alerts. */
+  /** Recorded payments of the same size. Made-up ones never mix with real alerts. */
   private static async candidates(
     tx: Tx,
     userId: string,
@@ -193,7 +205,7 @@ export class CaptureService {
     return tx.transaction.findMany({
       where: {
         userId,
-        isDemo: false,
+        isDemo: Boolean(p.isTest),
         date: { gte: new Date(at - reach), lte: new Date(at + reach) },
         ...amount,
       },
@@ -234,6 +246,7 @@ export class CaptureService {
         upiId: p.upiId,
         paymentMethod: p.method,
         accountHint: p.accountHint,
+        isDemo: Boolean(p.isTest),
         status: isForeign(p) || p.status === 'PENDING' ? 'PENDING' : 'COMPLETED',
         date: new Date(p.occurredAt),
         ...(isExpense && {

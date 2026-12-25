@@ -14,6 +14,7 @@ export function PostDetailModal({ community }: { community: CommunityState }) {
           onHelpful={community.toggleHelpful}
           onReply={community.addReply}
           onDelete={community.deletePost}
+          onDeleteReply={community.deleteReply}
           onSafety={community.setSafetyTarget}
           actionLoading={community.actionLoading}
         />

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { chip, FIELD, LABEL, PRIMARY_BUTTON } from '@/components/ui/controls';
+import { FormError } from '@/components/ui/form-error';
 import { Sheet } from '@/components/ui/sheet';
 import { errorMessage } from '@/services/api';
 import type { CommunityState } from '../hooks/useCommunity';
@@ -68,7 +69,7 @@ export function CreateCircleModal({ community }: { community: CommunityState }) 
             className={`${FIELD} resize-none`}
           />
         </label>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        <FormError message={error} />
         <button disabled={community.actionLoading === 'create_circle'} className={`${PRIMARY_BUTTON} w-full`}>
           {community.actionLoading === 'create_circle' ? 'Creating...' : 'Create circle'}
         </button>

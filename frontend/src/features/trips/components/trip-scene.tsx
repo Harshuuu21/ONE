@@ -7,6 +7,7 @@ import { ChevronRight, MessagesSquare, Plus } from 'lucide-react'
 import { PlanTabs } from '@/components/common/plan-tabs'
 import { SceneHeader } from '@/components/common/scene-header'
 import { chip, CHIP_ROW, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ui/controls'
+import { FormError } from '@/components/ui/form-error'
 import { Sheet } from '@/components/ui/sheet'
 import { useResource } from '@/hooks/useResource'
 import { currency } from '@/lib/utils/currency'
@@ -68,7 +69,7 @@ export function TripScene() {
         }
       />
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <FormError message={error} />
       {loading && !trips && <div className="h-64 animate-pulse rounded-3xl border border-border bg-card" />}
 
       {trips && trips.length > 1 && (

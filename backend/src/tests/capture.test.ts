@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ENV } from '../config/env.js';
 import { decide } from '../modules/capture/capture.engine.js';
 import { Client, makeAdmin, settle, signUp, useApi } from './harness.js';
 
@@ -236,4 +237,25 @@ test('a member whose phone is connected is not asked to link a bank', async () =
   assert.ok(!(await suggested()).includes('LINK_ACCOUNT'));
   await client.ok('DELETE', `/capture/devices/${deviceId}`);
   assert.ok((await suggested()).includes('LINK_ACCOUNT'));
+});
+
+test('a made-up payment is labelled as sample data and refused outside practice mode', async () => {
+  const client = await signUp();
+  const send = await phone(client);
+  const [tried] = await send(alert({ isTest: true, merchant: 'Sharma Stores', accountHint: '4091', bank: 'HDFC Bank', balance: 900 }));
+  assert.equal(tried.outcome, 'CREATED');
+  // A real payment of the same size a moment later stays separate
+  const [real] = await send(alert({ merchant: 'Sharma Stores' }));
+  assert.equal(real.outcome, 'CREATED');
+  const isDemo = Object.fromEntries((await list(client)).map((t: any) => [t.id, t.isDemo]));
+  assert.deepEqual(isDemo, { [tried.transactionId]: true, [real.transactionId]: false });
+  assert.equal((await client.ok('GET', '/accounts')).length, 0);
+
+  const { token } = await client.ok('POST', '/capture/devices', { installId: `install-${client.userId}`, name: 'Test phone' });
+  ENV.SANDBOX_MODE = false;
+  try {
+    await new Client(token).fails(400, 'POST', '/capture/payments', { payments: [alert({ isTest: true })] });
+  } finally {
+    ENV.SANDBOX_MODE = true;
+  }
 });

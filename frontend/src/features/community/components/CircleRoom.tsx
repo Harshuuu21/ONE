@@ -15,7 +15,7 @@ export function CircleRoom({ community }: { community: CommunityState }) {
       isOpen={circle !== null}
       onClose={() => community.selectCircle(null)}
       title={circle?.name ?? ''}
-      subtitle={circle && `${circle.topic} · ${circle.memberCount} ${circle.memberCount === 1 ? 'member' : 'members'}`}
+      subtitle={circle && `${circle.topic === circle.name ? '' : `${circle.topic} · `}${circle.memberCount} ${circle.memberCount === 1 ? 'member' : 'members'}`}
       isTall
     >
       {circle && (
@@ -59,6 +59,7 @@ export function CircleRoom({ community }: { community: CommunityState }) {
                 onHelpful={(id) => community.toggleThreadHelpful(circle.id, id)}
                 onReply={(id, content) => community.addThreadReply(circle.id, id, content)}
                 onDelete={(id) => community.deleteThread(circle.id, id)}
+                onDeleteReply={community.deleteReply}
                 onSafety={community.setSafetyTarget}
                 actionLoading={actionLoading}
               />

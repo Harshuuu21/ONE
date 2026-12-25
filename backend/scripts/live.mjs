@@ -5,7 +5,7 @@
  *   npm run live -- start | stop | status
  *   npm run live -- invite <number>   let someone sign in, with a code of their own
  *   npm run live -- uninvite <number>
- *   npm run live -- test-code <6 digits>|off   one code for every number, only while the address is this computer
+ *   npm run live -- practice <6 digits>|off   that code signs in every number, with sample data and test banks
  *   npm run live -- address <https://...>   the public address people reach it at
  *   npm run live -- backup            save the database now (also done every day)
  *   npm run live -- restore <file>    bring a backup back
@@ -34,6 +34,8 @@ const STOP = at('stop');
 const WEB_PORT = 4000;
 const API_PORT = 4001;
 const DB_PORT = 5434;
+/** Practice has its own database, so made-up data never mixes with the members' own. It is not backed up. */
+const PRACTICE_DB = 'one_practice';
 const TASK = 'ONE live server';
 const DAY_MS = 86_400_000;
 const BACKUPS_KEPT = 14;
@@ -68,15 +70,19 @@ function ensureSettings() {
 
 const isPublic = (url) => new URL(url).hostname !== 'localhost';
 
-const cluster = () => createCluster({ databaseUrl: readSettings().DATABASE_URL, dataDir: at('database') });
+const cluster = () => createCluster({ databaseUrl: readSettings().DATABASE_URL, dataDir: at('database'), extraDatabases: [PRACTICE_DB] });
 
 function serverEnv() {
-  const { PUBLIC_URL, ...secrets } = readSettings();
+  const { PUBLIC_URL, PRACTICE_CODE = '', ...secrets } = readSettings();
+  const database = new URL(secrets.DATABASE_URL);
+  if (PRACTICE_CODE) database.pathname = `/${PRACTICE_DB}`;
   return {
     ...process.env,
     ...secrets,
     NODE_ENV: 'production',
-    SANDBOX_MODE: 'false',
+    DATABASE_URL: database.href,
+    SANDBOX_MODE: String(Boolean(PRACTICE_CODE)),
+    OTP_SANDBOX_CODE: PRACTICE_CODE,
     HOST: '127.0.0.1',
     PORT: String(API_PORT),
     // Only the tunnel's own entry is trusted: the website passes this header on as it came
@@ -352,7 +358,8 @@ async function status() {
   say(isRunning() ? ((await isHealthy()) ? 'Running and healthy' : 'Running but not answering') : 'Not running');
   say(`Address: ${readSettings().PUBLIC_URL}`);
   say(`Invited numbers: ${invited}`);
-  say(`Test code: ${readSettings().TEST_LOGIN_CODE || 'off'}`);
+  const { PRACTICE_CODE } = readSettings();
+  say(`Practice: ${PRACTICE_CODE ? `on, every number signs in with ${PRACTICE_CODE}` : 'off'}`);
   say(`Last backup: ${newest ? statSync(newest).mtime.toLocaleString() : 'none yet'}`);
   say(`Starts with Windows: ${hasTask() ? 'yes' : 'no'}`);
 }
@@ -402,13 +409,15 @@ async function changeInvites(number, add) {
   await restartIfRunning();
 }
 
-async function setTestCode(code) {
+async function setPractice(code) {
   ensureSettings();
   const settings = readSettings();
-  if (code !== 'off' && !/^\d{6}$/.test(code ?? '')) throw new Error('Say "test-code 123456" or "test-code off"');
-  if (code !== 'off' && isPublic(settings.PUBLIC_URL)) throw new Error('Other people can reach this address, so a shared code would open every account');
-  saveSettings({ ...settings, TEST_LOGIN_CODE: code === 'off' ? '' : code });
-  say(code === 'off' ? 'Only invited numbers can sign in' : `Any number can sign in with the code ${code}`);
+  if (code !== 'off' && !/^\d{6}$/.test(code ?? '')) throw new Error('Say "practice 123456" or "practice off"');
+  if (code !== 'off' && isPublic(settings.PUBLIC_URL)) {
+    throw new Error('Other people can reach this address, so practice stays off: its code would open every account');
+  }
+  saveSettings({ ...settings, PRACTICE_CODE: code === 'off' ? '' : code });
+  say(code === 'off' ? 'Practice is off. Only invited numbers can sign in' : `Practice is on. Every number signs in with ${code}`);
   await restartIfRunning();
 }
 
@@ -417,9 +426,9 @@ async function setAddress(address) {
   const url = new URL(address);
   if (url.protocol !== 'https:' && isPublic(url)) throw new Error('A public address must start with https://');
   const settings = { ...readSettings(), PUBLIC_URL: url.origin };
-  if (isPublic(url) && settings.TEST_LOGIN_CODE) {
-    settings.TEST_LOGIN_CODE = '';
-    say('The test code is now off, because other people can reach this address');
+  if (isPublic(url) && settings.PRACTICE_CODE) {
+    settings.PRACTICE_CODE = '';
+    say('Practice is now off, because other people can reach this address');
   }
   saveSettings(settings);
   say(`People reach it at ${url.origin}`);
@@ -440,7 +449,7 @@ const commands = {
   autostart: () => autostart(value),
   invite: () => changeInvites(value, true),
   uninvite: () => changeInvites(value, false),
-  'test-code': () => setTestCode(value),
+  practice: () => setPractice(value),
   address: () => setAddress(value),
 };
 

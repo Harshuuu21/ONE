@@ -2,6 +2,8 @@
 @import 'tw-animate-css';
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* A phone whose keyboard is open: the space left is almost as wide as it is tall */
+@custom-variant typing (@media (max-width: 600px) and (min-aspect-ratio: 7/10));
 
 @theme inline {
   --font-heading: var(--font-fraunces), 'Georgia', serif;

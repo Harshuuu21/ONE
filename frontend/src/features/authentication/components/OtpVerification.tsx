@@ -142,15 +142,15 @@ export function OtpVerification({
           {usesInviteCode ? 'Enter your invite code' : 'Enter the code'}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {usesInviteCode ? 'The 6 digits you were given for' : 'Sent to'} <span className="font-mono text-foreground font-semibold">{mobileNumber}</span>
+          {usesInviteCode ? 'The 6 digits you were given for' : devMockOtp ? 'Signing in as' : 'Sent to'} <span className="font-mono text-foreground font-semibold">{mobileNumber}</span>
         </p>
       </div>
 
-      {/* Dev helper indicator if devMockOtp is supplied */}
+      {/* Nothing is sent while testing, so the code is shown here */}
       {devMockOtp && (
         <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/20 text-center">
           <p className="text-xs text-primary font-mono font-medium">
-            Test mode, your code is <span className="underline font-bold">{devMockOtp}</span>
+            Practice mode. No SMS is sent. Your code is <span className="underline font-bold">{devMockOtp}</span>
           </p>
         </div>
       )}

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { PRIMARY_BUTTON } from '@/components/ui/controls';
+import { FormError } from '@/components/ui/form-error';
 import type { AAProvider } from '../types';
 
 interface AAProviderSelectorProps {
@@ -42,7 +43,7 @@ export function AAProviderSelector({ providers, onContinue, loading = false, err
           </button>
         ))}
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <FormError message={error} />
       <button
         type="button"
         onClick={() => selectedId && onContinue(selectedId)}

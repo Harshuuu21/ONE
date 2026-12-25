@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ui/controls';
+import { FormError } from '@/components/ui/form-error';
 import { Sheet } from '@/components/ui/sheet';
 import { AAProviderSelector } from '@/features/account-aggregator/components/AAProviderSelector';
 import { useAccountAggregator } from '@/features/account-aggregator/hooks/useAccountAggregator';
@@ -95,7 +96,7 @@ export function ConnectBankDialog({ isOpen, onClose }: { isOpen: boolean; onClos
             ) : (
               <p className="py-6 text-center text-sm text-muted-foreground">Every account found is already linked.</p>
             )}
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            <FormError message={error} />
             <div className="flex gap-2">
               <button type="button" onClick={() => setStep('SELECT_PROVIDER')} className={SECONDARY_BUTTON}>
                 Back

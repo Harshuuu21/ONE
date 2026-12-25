@@ -10,7 +10,7 @@ export function LeaderboardSection({ data }: { data: LeaderboardData }) {
         <Trophy className="size-5 text-primary shrink-0" />
         <div>
           <p className="font-medium text-primary">
-            Rank #{data.myRank} · Top {data.myPercentile}% of your community
+            Rank #{data.myRank}{data.myPercentile <= 50 && ` · Top ${data.myPercentile}% of your community`}
           </p>
           <p className="text-sm text-muted-foreground">
             Your reputation score ({data.myScore}) grows as you help others and finish your goals.

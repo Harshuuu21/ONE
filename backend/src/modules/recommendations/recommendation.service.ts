@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database.js';
 import { NotFoundError } from '../../shared/errors/index.js';
 import { num, round2 } from '../../shared/utils/money.js';
+import { AAProviderFactory } from '../account-aggregator/adapters/providers/provider.factory.js';
 import { FinancialIntelligenceService } from '../financial-intelligence/financial-intelligence.service.js';
 import { emergencyFund, recommendedBudget } from '../planning/planning.engine.js';
 import { monthsUntil } from '../planning/planning.service.js';
@@ -25,19 +26,22 @@ export class RecommendationService {
 
   /** Recomputes suggestions. Ones that no longer apply expire; dismissed ones stay dismissed. */
   static async refresh(userId: string) {
-    const [{ picture }, policy, goals, signals, linked] = await Promise.all([
+    const [{ picture }, policy, goals, signals, linked, phones] = await Promise.all([
       FinancialIntelligenceService.getPicture(userId),
       PolicyService.get('planning'),
       prisma.goal.findMany({ where: { userId, isCompleted: false } }),
       prisma.financialSignal.findMany({ where: { userId, isActive: true, type: 'SPENDING_SPIKE' } }),
       prisma.account.count({ where: { userId, isConnected: true } }),
+      prisma.captureDevice.count({ where: { userId, revokedAt: null } }),
     ]);
     const ctx = { picture, policy: policy.config, policyVersion: policy.version };
+    // Only what the member can really do right now is suggested
+    const canLinkBank = AAProviderFactory.list().some((provider) => provider.isAvailable);
     const drafts = recommend({
       picture,
       budget: recommendedBudget(ctx),
       emergency: emergencyFund(ctx),
-      hasLinkedAccount: linked > 0,
+      missingSource: linked + phones > 0 ? null : canLinkBank ? 'BANK' : 'TRACKING',
       spikes: signals.map((s) => {
         const evidence = s.evidence as { category: string; extra: number };
         return { category: evidence.category, extra: evidence.extra };

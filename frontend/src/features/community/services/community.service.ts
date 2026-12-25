@@ -19,6 +19,7 @@ export const CommunityService = {
   toggleHelpful: (postId: string) => api.post(`/community/posts/${postId}/helpful`),
   addReply: (postId: string, content: string) => api.post(`/community/posts/${postId}/replies`, { content }),
   deletePost: (postId: string) => api.delete(`/community/posts/${postId}`),
+  deleteReply: (replyId: string) => api.delete(`/community/replies/${replyId}`),
 
   createCircle: (input: CreateCirclePayload) => api.post<Circle>('/community/circles', input),
   toggleJoinCircle: (circleId: string) => api.post(`/community/circles/${circleId}/join`),

@@ -27,6 +27,8 @@ const paymentSchema = z.object({
   accountHint: z.string().regex(/^\d{2,6}$/).optional(),
   bank: z.string().trim().max(60).optional(),
   balance: z.number().min(-1_000_000_000).max(1_000_000_000).optional(),
+  /** Made up by the member to try tracking. Taken in sandbox mode only, and stored as sample data. */
+  isTest: z.boolean().optional(),
   occurredAt: z.string().datetime(),
 });
 

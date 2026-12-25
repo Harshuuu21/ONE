@@ -83,7 +83,7 @@ export function ReputationScene() {
                 </ProgressRing>
               </div>
               <p className="mt-5 font-serif text-2xl font-medium">{reputation.title}</p>
-              <p className="mt-1 text-sm text-primary">Top {reputation.percentile}% of members</p>
+              {reputation.percentile <= 50 && <p className="mt-1 text-sm text-primary">Top {reputation.percentile}% of members</p>}
             </div>
 
             {/* facets */}

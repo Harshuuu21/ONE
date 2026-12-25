@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { CirclePlus, Radio, Target, type LucideIcon } from 'lucide-react'
 import { PRIMARY_BUTTON } from '@/components/ui/controls'
+import { FormError } from '@/components/ui/form-error'
 import { IS_MOBILE_APP } from '@/lib/native'
 import { errorMessage } from '@/services/api'
 
@@ -49,7 +50,7 @@ export function ReadyStep({ onFinish }: { onFinish: () => Promise<void> }) {
           </li>
         ))}
       </ul>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <FormError message={error} />
       <button type="button" onClick={finish} disabled={saving} className={`${PRIMARY_BUTTON} w-full`}>
         {saving ? 'Opening...' : 'Open ONE'}
       </button>

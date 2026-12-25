@@ -96,7 +96,8 @@ export function CirclesSection({ circles, community }: { circles: Circle[]; comm
                     {circle.name}
                   </button>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {circle.topic} · {circle.memberCount} {circle.memberCount === 1 ? 'member' : 'members'}
+                    {circle.topic !== circle.name && `${circle.topic} · `}
+                    {circle.memberCount} {circle.memberCount === 1 ? 'member' : 'members'}
                     {circle.isDemo &&' · Demo'}
                   </p>
                 </div>

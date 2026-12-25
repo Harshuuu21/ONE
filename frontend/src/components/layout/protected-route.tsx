@@ -13,7 +13,10 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const needsSetup = Boolean(user && !user.termsAcceptedAt && !pathname.startsWith('/setup'));
 
   useEffect(() => {
-    if (!loading && !user && !connectionError) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (!loading && !user && !connectionError) {
+      // People log out from the settings, so the next sign-in starts at home
+      router.replace(pathname.startsWith('/settings') ? '/login' : `/login?next=${encodeURIComponent(pathname)}`);
+    }
     if (needsSetup) router.replace('/setup');
   }, [user, loading, connectionError, needsSetup, router, pathname]);
 

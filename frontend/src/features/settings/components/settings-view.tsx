@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -22,6 +22,7 @@ import { SceneHeader } from '@/components/common/scene-header';
 import { ThemeSegmentedControl } from '@/components/common/theme-control';
 import { useAuthContext } from '@/contexts/AuthProvider';
 import { useResource } from '@/hooks/useResource';
+import { IS_MOBILE_APP } from '@/lib/native';
 import { SettingsService } from '../services/settings.service';
 import { AccountForm } from './AccountForm';
 import { ConnectedBanksSettings } from './ConnectedBanksSettings';
@@ -45,11 +46,13 @@ const SECTIONS: Section[] = [
   { title: 'About your money', note: 'Work, income and interests', icon: Sprout, content: <FinancialProfileSettings /> },
   { title: 'Banks and consent', note: 'Linked banks and what ONE may read', icon: Building2, content: <ConnectedBanksSettings /> },
   { title: 'Notifications and privacy', note: 'What ONE tells you and shows others', icon: Bell, content: <NotificationSettings /> },
-  { title: 'Sign-in and security', note: 'Passkeys and signed-in devices', icon: Shield, content: <SecuritySettings /> },
+  { title: 'Sign-in and security', note: IS_MOBILE_APP ? 'Where you are signed in' : 'Passkeys and signed-in devices', icon: Shield, content: <SecuritySettings /> },
   { title: 'Reputation', note: 'How your score is built', icon: Trophy, content: <ReputationScene /> },
   { title: 'Appearance', note: 'Light or dark', icon: Moon, content: <ThemeSegmentedControl /> },
   { title: 'Sample data', note: 'Made-up payments for trying ONE', icon: FlaskConical, content: <DemoDataSettings />, isSandboxOnly: true },
 ];
+
+const anchor = (title: string) => `#${title.toLowerCase().replaceAll(' ', '-')}`;
 
 const ROW = 'flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-secondary/40';
 
@@ -69,18 +72,32 @@ function Row({ title, note, icon: Icon }: Pick<Section, 'title' | 'note' | 'icon
 }
 
 export function SettingsView() {
-  const [openTitle, setOpenTitle] = useState<string | null>(null);
+  const [openAnchor, setOpenAnchor] = useState('');
   const setup = useResource('setup-status', SettingsService.getSetupStatus);
   const { user, logout } = useAuthContext();
   const router = useRouter();
-  const open = SECTIONS.find((s) => s.title === openTitle);
+  const open = SECTIONS.find((s) => anchor(s.title) === openAnchor);
+
+  // Each part has its own place in the history, so the back button returns to this list
+  useEffect(() => {
+    const read = () => setOpenAnchor(window.location.hash);
+    read();
+    window.addEventListener('popstate', read);
+    return () => window.removeEventListener('popstate', read);
+  }, []);
+
+  const show = (section: Section) => {
+    window.history.pushState(null, '', anchor(section.title));
+    setOpenAnchor(anchor(section.title));
+    window.scrollTo(0, 0);
+  };
 
   if (open) {
     return (
       <div className="max-w-2xl">
         <button
           type="button"
-          onClick={() => setOpenTitle(null)}
+          onClick={() => window.history.back()}
           className="-ml-2 mb-2 inline-flex min-h-11 items-center gap-2 px-2 text-sm font-medium text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" /> Settings
@@ -111,7 +128,7 @@ export function SettingsView() {
           <Row title="Automatic tracking" note="How ONE finds your payments" icon={Radio} />
         </Link>
         {SECTIONS.filter((s) => !s.isSandboxOnly || setup.data?.isSandbox).map((section) => (
-          <button key={section.title} type="button" onClick={() => setOpenTitle(section.title)} className={ROW}>
+          <button key={section.title} type="button" onClick={() => show(section)} className={ROW}>
             <Row {...section} />
           </button>
         ))}

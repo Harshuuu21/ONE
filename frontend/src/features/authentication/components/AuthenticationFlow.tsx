@@ -37,6 +37,7 @@ export function AuthenticationFlow({ initialStep = 'MOBILE_INPUT' }: Authenticat
   const [mobileNumber, setMobileNumber] = useState<string>('');
   const [devMockOtp, setDevMockOtp] = useState<string | undefined>();
   const [usesInviteCode, setUsesInviteCode] = useState(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState<number>();
   const [identifyError, setIdentifyError] = useState<string | null>(null);
 
   const loading = authLoading || passkeyLoading;
@@ -64,6 +65,7 @@ export function AuthenticationFlow({ initialStep = 'MOBILE_INPUT' }: Authenticat
     const res = await requestOtp(mobile);
     setDevMockOtp(res.devMockOtp);
     setUsesInviteCode(Boolean(res.usesInviteCode));
+    setCooldownSeconds(res.cooldownSeconds);
     setStep('OTP_INPUT');
   };
 
@@ -139,6 +141,7 @@ export function AuthenticationFlow({ initialStep = 'MOBILE_INPUT' }: Authenticat
             <OtpVerification
               mobileNumber={mobileNumber}
               devMockOtp={devMockOtp}
+              cooldownSeconds={cooldownSeconds}
               usesInviteCode={usesInviteCode}
               onVerify={handleOtpVerify}
               onResend={() => sendOtp(mobileNumber)}

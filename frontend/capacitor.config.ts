@@ -9,7 +9,8 @@ const config: CapacitorConfig = {
   webDir: 'out',
   // The screens and the server must both use http, or both https
   server: { androidScheme: isLocalServer ? 'http' : 'https' },
-  android: { adjustMarginsForEdgeToEdge: 'auto', backgroundColor: '#fbfaf6' },
+  // MainActivity leaves room for the bars and the keyboard
+  android: { adjustMarginsForEdgeToEdge: 'disable', backgroundColor: '#fbfaf6' },
 };
 
 export default config;
