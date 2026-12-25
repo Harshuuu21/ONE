@@ -10,6 +10,10 @@ import { requestLogger } from './middleware/requestLogger.js';
 import healthRoutes from './modules/health/health.routes.js';
 import routes from './routes/index.js';
 import { NotFoundError } from './shared/errors/index.js';
+import './shared/utils/error-messages.js';
+
+/** PostgreSQL cannot store the NUL character, and no real text contains it. */
+const withoutNulls = (_key: string, value: unknown) => (typeof value === 'string' ? value.replaceAll('\0', '') : value);
 
 export const createApp = (): Express => {
   const app = express();
@@ -26,7 +30,7 @@ export const createApp = (): Express => {
       exposedHeaders: ['X-Correlation-Id'],
     })
   );
-  app.use(express.json({ limit: '200kb' }));
+  app.use(express.json({ limit: '200kb', reviver: withoutNulls }));
   app.use(cookieParser());
   app.use(requestLogger);
 
